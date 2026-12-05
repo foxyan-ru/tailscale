@@ -1,0 +1,109 @@
+import { cached } from "./cache";
+import {
+  CG_BASE,
+  MARKET_TTL_SECONDS,
+  RANGE_DAYS,
+  type Range,
+} from "./constants";
+import { ApiError, UpstreamError } from "./errors";
+import { coalesce, fetchUpstream } from "./http";
+import type { CoinGeckoSearchResponse, Env, Market, VolumePoint } from "./types";
+
+type Params = Record<string, string | number | boolean | undefined>;
+
+function buildUrl(path: string, params: Params = {}): string {
+  const url = new URL(`${CG_BASE}${path}`);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) url.searchParams.set(key, String(value));
+  }
+  return url.toString();
+}
+
+export async function cgFetch<T>(env: Env, path: string, params: Params = {}): Promise<T> {
+  if (!env.COINGECKO_API_KEY) {
+    throw new ApiError(500, "not_configured", "CoinGecko API key is not configured");
+  }
+
+  const url = buildUrl(path, params);
+  return coalesce(url, async () => {
+    const response = await fetchUpstream(url, {
+      headers: {
+        accept: "application/json",
+        "x-cg-pro-api-key": env.COINGECKO_API_KEY,
+        "user-agent": "tailride-proxy/1.0",
+      },
+    });
+    const text = await response.text();
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new UpstreamError(502, "upstream_invalid_json", "Upstream returned invalid JSON");
+    }
+  });
+}
+
+export function cgCached<T>(
+  env: Env,
+  path: string,
+  params: Params,
+  ttlSeconds: number,
+): Promise<T> {
+  const url = buildUrl(path, params);
+  return cached(`cg:${url}`, ttlSeconds, () => cgFetch<T>(env, path, params));
+}
+
+export function getMarkets(env: Env, ids: string[]): Promise<Market[]> {
+  const sorted = Array.from(new Set(ids)).sort();
+  return cgCached<Market[]>(
+    env,
+    "/coins/markets",
+    {
+      vs_currency: "usd",
+      ids: sorted.join(","),
+      sparkline: "false",
+      price_change_percentage: "24h",
+    },
+    MARKET_TTL_SECONDS,
+  );
+}
+
+export function searchCoins(env: Env, query: string): Promise<CoinGeckoSearchResponse> {
+  return cgCached<CoinGeckoSearchResponse>(env, "/search", { query }, 300);
+}
+
+export interface MarketChart {
+  prices: Array<[number, number]>;
+  total_volumes: VolumePoint[];
+}
+
+export function getMarketChart(env: Env, id: string, range: Range): Promise<MarketChart> {
+  return cgCached<MarketChart>(
+    env,
+    `/coins/${id}/market_chart`,
+    { vs_currency: "usd", days: RANGE_DAYS[range] },
+    300,
+  );
+}
+
+export async function getOhlc(
+  env: Env,
+  id: string,
+  range: Range,
+): Promise<Array<[number, number, number, number, number]>> {
+  try {
+    return await cgCached<Array<[number, number, number, number, number]>>(
+      env,
+      `/coins/${id}/ohlc`,
+      { vs_currency: "usd", days: RANGE_DAYS[range] },
+      300,
+    );
+  } catch (error) {
+    if (error instanceof UpstreamError && (error.status === 400 || error.status === 404)) return [];
+    throw error;
+  }
+}
+
+export async function validateCoinExists(env: Env, id: string): Promise<boolean> {
+  const markets = await getMarkets(env, [id]);
+  return markets.some((market) => market.id === id);
+}

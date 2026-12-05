@@ -1,0 +1,306 @@
+import { cached } from "./cache";
+import {
+  BASE58_RE,
+  DAILY_MAX_TRENDING,
+  ONCHAIN_HOLDERS_TTL_SECONDS,
+  ONCHAIN_INFO_TTL_SECONDS,
+  ONCHAIN_POOLS_TTL_SECONDS,
+  ONCHAIN_TRENDING_TTL_SECONDS,
+  SEARCH_TTL_SECONDS,
+  SOLANA_NETWORK,
+  SOL_MINT,
+  USDC_MINT,
+  type Range,
+} from "./constants";
+import { ApiError, UpstreamError } from "./errors";
+import { cgFetch } from "./coingecko";
+import type {
+  Env,
+  OnchainHolder,
+  OnchainPool,
+  OnchainTokenInfo,
+  VolumePoint,
+} from "./types";
+
+interface ListResponse<T> {
+  data: T[];
+}
+
+interface HolderResponse {
+  data: {
+    attributes: {
+      holders: OnchainHolder[];
+    };
+  };
+}
+
+interface HoldersChartResponse {
+  data: {
+    attributes: {
+      token_holders_list: Array<[string, number]>;
+    };
+  };
+}
+
+interface OhlcvResponse {
+  data: {
+    attributes: {
+      ohlcv_list: Array<[number, number, number, number, number, number]>;
+    };
+  };
+  meta?: {
+    base?: { name?: string; symbol?: string; address?: string };
+    quote?: { name?: string; symbol?: string; address?: string };
+  };
+}
+
+interface LiquidityEventsResponse {
+  data: Array<{
+    id: string;
+    type: string;
+    attributes: Record<string, unknown>;
+  }>;
+}
+
+function onchainPath(path: string): string {
+  return `/onchain/networks/${SOLANA_NETWORK}${path}`;
+}
+
+function mintFromRelationship(id: string | undefined): string | null {
+  if (!id) return null;
+  const prefix = `${SOLANA_NETWORK}_`;
+  return id.startsWith(prefix) ? id.slice(prefix.length) : null;
+}
+
+function numeric(value: string | number | null | undefined): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function poolMint(pool: OnchainPool): string | null {
+  return mintFromRelationship(pool.relationships?.base_token?.data?.id);
+}
+
+export async function searchSolanaPools(env: Env, query: string): Promise<OnchainPool[]> {
+  const response = await cached(
+    `cg:onchain:search:${query.toLowerCase()}`,
+    SEARCH_TTL_SECONDS,
+    () =>
+      cgFetch<ListResponse<OnchainPool>>(env, "/onchain/search/pools", {
+        query,
+        network: SOLANA_NETWORK,
+      }),
+  );
+  return response.data ?? [];
+}
+
+export function getTrendingSolanaPools(env: Env): Promise<OnchainPool[]> {
+  return cached(
+    "cg:onchain:trending:solana",
+    ONCHAIN_TRENDING_TTL_SECONDS,
+    async () => {
+      const response = await cgFetch<ListResponse<OnchainPool>>(
+        env,
+        `/onchain/networks/${SOLANA_NETWORK}/trending_pools`,
+        { duration: "24h", page: 1 },
+      );
+      return response.data ?? [];
+    },
+  );
+}
+
+export async function trendingCandidates(
+  env: Env,
+): Promise<Array<{ key: string; name: string; mint: string }>> {
+  try {
+    const pools = await getTrendingSolanaPools(env);
+    const seen = new Set<string>();
+    const candidates: Array<{ key: string; name: string; mint: string }> = [];
+
+    for (const pool of pools) {
+      const mint = poolMint(pool);
+      if (!mint || seen.has(mint) || mint === SOL_MINT || mint === USDC_MINT) continue;
+      seen.add(mint);
+      candidates.push({
+        key: `onchain:${SOLANA_NETWORK}:${mint}`,
+        name: pool.attributes.name,
+        mint,
+      });
+      if (candidates.length >= DAILY_MAX_TRENDING) break;
+    }
+
+    return candidates;
+  } catch {
+    return [];
+  }
+}
+
+export async function getTokenPools(env: Env, mint: string): Promise<OnchainPool[]> {
+  const response = await cached(
+    `cg:onchain:pools:${mint}`,
+    ONCHAIN_POOLS_TTL_SECONDS,
+    () =>
+      cgFetch<ListResponse<OnchainPool>>(env, onchainPath(`/tokens/${mint}/pools`), {
+        page: 1,
+      }),
+  );
+  return response.data ?? [];
+}
+
+export function selectTopPool(pools: OnchainPool[]): OnchainPool | null {
+  if (!pools.length) return null;
+  return [...pools].sort((a, b) => {
+    const reserveDiff = numeric(b.attributes.reserve_in_usd) - numeric(a.attributes.reserve_in_usd);
+    if (reserveDiff !== 0) return reserveDiff;
+    return numeric(b.attributes.volume_usd?.h24) - numeric(a.attributes.volume_usd?.h24);
+  })[0]!;
+}
+
+export async function getTokenInfo(env: Env, mint: string): Promise<OnchainTokenInfo | null> {
+  const response = await cached(
+    `cg:onchain:info:${mint}`,
+    ONCHAIN_INFO_TTL_SECONDS,
+    () => cgFetch<ListResponse<OnchainTokenInfo & { type?: string }>>(env, onchainPath(`/tokens/${mint}/info`)),
+  );
+
+  const match = response.data?.find((item) => item.address === mint);
+  return match ?? null;
+}
+
+export async function getTopHolders(env: Env, mint: string): Promise<OnchainHolder[] | null> {
+  try {
+    const response = await cached(
+      `cg:onchain:top_holders:${mint}`,
+      ONCHAIN_HOLDERS_TTL_SECONDS,
+      () => cgFetch<HolderResponse>(env, onchainPath(`/tokens/${mint}/top_holders`)),
+    );
+    return response.data?.attributes?.holders ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getHoldersChart(
+  env: Env,
+  mint: string,
+  range: Range,
+): Promise<Array<[number, number]> | null> {
+  const days = range === "7d" || range === "30d" || range === "90d" ? "30" : "max";
+  try {
+    const response = await cached(
+      `cg:onchain:holders_chart:${mint}:${days}`,
+      ONCHAIN_HOLDERS_TTL_SECONDS,
+      () =>
+        cgFetch<HoldersChartResponse>(env, onchainPath(`/tokens/${mint}/holders_chart`), {
+          days,
+        }),
+    );
+    const list = response.data?.attributes?.token_holders_list ?? [];
+    return list
+      .map(([timestamp, count]) => [Date.parse(timestamp), Number(count)] as [number, number])
+      .filter(([timestamp, count]) => Number.isFinite(timestamp) && Number.isFinite(count));
+  } catch {
+    return null;
+  }
+}
+
+export async function getLiquidityEvents(
+  env: Env,
+  poolAddress: string,
+): Promise<LiquidityEventsResponse["data"] | null> {
+  try {
+    const response = await cached(
+      `cg:onchain:liquidity_events:${poolAddress}`,
+      300,
+      () =>
+        cgFetch<LiquidityEventsResponse>(
+          env,
+          onchainPath(`/pools/${poolAddress}/liquidity_events`),
+          { per_page: 50 },
+        ),
+    );
+    return response.data ?? [];
+  } catch (error) {
+    if (error instanceof UpstreamError && (error.status === 400 || error.status === 404)) return null;
+    return null;
+  }
+}
+
+export interface PoolOhlcv {
+  candles: Array<[number, number, number, number, number]>;
+  volumes: VolumePoint[];
+  base?: { name?: string; symbol?: string; address?: string };
+  quote?: { name?: string; symbol?: string; address?: string };
+}
+
+function ohlcvParams(range: Range): { timeframe: string; aggregate: string; limit: number } {
+  switch (range) {
+    case "7d":
+      return { timeframe: "hour", aggregate: "1", limit: 1000 };
+    case "30d":
+      return { timeframe: "hour", aggregate: "1", limit: 1000 };
+    case "90d":
+      return { timeframe: "day", aggregate: "1", limit: 1000 };
+    case "1y":
+      return { timeframe: "day", aggregate: "1", limit: 1000 };
+    case "max":
+      return { timeframe: "day", aggregate: "1", limit: 1000 };
+  }
+}
+
+export async function getPoolOhlcv(
+  env: Env,
+  poolAddress: string,
+  range: Range,
+): Promise<PoolOhlcv> {
+  const params = ohlcvParams(range);
+  const response = await cached(
+    `cg:onchain:ohlcv:${poolAddress}:${range}`,
+    ONCHAIN_POOLS_TTL_SECONDS,
+    () =>
+      cgFetch<OhlcvResponse>(env, onchainPath(`/pools/${poolAddress}/ohlcv/${params.timeframe}`), {
+        aggregate: params.aggregate,
+        limit: params.limit,
+        currency: "usd",
+        token: "base",
+      }),
+  );
+
+  const rows = [...(response.data?.attributes?.ohlcv_list ?? [])].sort((a, b) => a[0] - b[0]);
+  const candles: Array<[number, number, number, number, number]> = [];
+  const volumes: VolumePoint[] = [];
+
+  for (const [timestamp, open, high, low, close, volume] of rows) {
+    const values = [open, high, low, close, volume];
+    if (!values.every((value) => Number.isFinite(Number(value)))) continue;
+    candles.push([timestamp * 1_000, Number(open), Number(high), Number(low), Number(close)]);
+    volumes.push([timestamp * 1_000, Number(volume)]);
+  }
+
+  return {
+    candles,
+    volumes,
+    base: response.meta?.base,
+    quote: response.meta?.quote,
+  };
+}
+
+export async function validateSolanaMint(env: Env, mint: string): Promise<boolean> {
+  if (!BASE58_RE.test(mint)) return false;
+  if (mint === SOL_MINT || mint === USDC_MINT) return true;
+
+  try {
+    const info = await getTokenInfo(env, mint);
+    return info !== null;
+  } catch (error) {
+    if (error instanceof UpstreamError && error.status === 404) return false;
+    if (error instanceof ApiError) throw error;
+    return false;
+  }
+}
+
+export function assertSolanaMint(mint: string): void {
+  if (!BASE58_RE.test(mint)) {
+    throw new ApiError(400, "invalid_mint", "Mint must be a base58 Solana address");
+  }
+}
