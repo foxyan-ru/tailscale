@@ -2,7 +2,7 @@ import bs58 from "bs58";
 import { z } from "zod";
 import { COURSE_HASH_RE, RIDE_MAX_AGE_SECONDS } from "./constants";
 import { ApiError } from "./errors";
-import type { AppContext } from "./types";
+import type { Env } from "./types";
 
 const RideMessageSchema = z
   .object({
@@ -104,7 +104,7 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 export async function submitRide(
-  ctx: AppContext,
+  env: Env,
   raw: unknown,
   now = Date.now(),
 ): Promise<{ ok: true; rank: number }> {
@@ -113,17 +113,15 @@ export async function submitRide(
   const courseHash = message.courseHash.toLowerCase();
   const createdAt = new Date(now).toISOString();
 
-  let inserted: { id: number } | null = null;
+  let id: number;
   try {
-    inserted = ctx.db
-      .prepare(
-        `INSERT INTO rides (nonce, course_hash, public_key, survival_bp, points, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)
-         RETURNING id`,
-      )
-      .get(message.nonce, courseHash, publicKey, message.survivalBp, message.points, createdAt) as {
-      id: number;
-    } | null;
+    const inserted = await env.DB.prepare(
+      `INSERT INTO rides (nonce, course_hash, public_key, survival_bp, points, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(message.nonce, courseHash, publicKey, message.survivalBp, message.points, createdAt)
+      .run();
+    id = Number(inserted.meta.last_row_id);
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new ApiError(409, "duplicate_nonce", "This ride nonce has already been submitted");
@@ -131,22 +129,21 @@ export async function submitRide(
     throw error;
   }
 
-  if (!inserted) {
+  if (!Number.isFinite(id) || id <= 0) {
     throw new ApiError(500, "insert_failed", "Unable to store ride");
   }
 
-  const rankRow = ctx.db
-    .prepare(
-      `SELECT COUNT(*) + 1 AS rank
-       FROM rides
-       WHERE course_hash = ?
-         AND (
-           survival_bp > ?
-           OR (survival_bp = ? AND points > ?)
-           OR (survival_bp = ? AND points = ? AND (created_at < ? OR (created_at = ? AND id < ?)))
-         )`,
-    )
-    .get(
+  const rankRow = await env.DB.prepare(
+    `SELECT COUNT(*) + 1 AS rank
+     FROM rides
+     WHERE course_hash = ?
+       AND (
+         survival_bp > ?
+         OR (survival_bp = ? AND points > ?)
+         OR (survival_bp = ? AND points = ? AND (created_at < ? OR (created_at = ? AND id < ?)))
+       )`,
+  )
+    .bind(
       courseHash,
       message.survivalBp,
       message.survivalBp,
@@ -155,8 +152,9 @@ export async function submitRide(
       message.points,
       createdAt,
       createdAt,
-      inserted.id,
-    ) as { rank: number } | null;
+      id,
+    )
+    .first<{ rank: number }>();
 
   return { ok: true, rank: Number(rankRow?.rank ?? 1) };
 }
@@ -169,7 +167,7 @@ interface LeaderboardRow {
 }
 
 export async function getLeaderboard(
-  ctx: AppContext,
+  env: Env,
   courseHash: string,
 ): Promise<{
   course: string;
@@ -181,20 +179,22 @@ export async function getLeaderboard(
   }
 
   const normalized = courseHash.toLowerCase();
-  const rows = ctx.db
-    .prepare(
-      `SELECT public_key, survival_bp, points, created_at
-       FROM rides
-       WHERE course_hash = ?
-       ORDER BY survival_bp DESC, points DESC, created_at ASC, id ASC
-       LIMIT 50`,
-    )
-    .all(normalized) as LeaderboardRow[];
+  const rows = await env.DB.prepare(
+    `SELECT public_key, survival_bp, points, created_at
+     FROM rides
+     WHERE course_hash = ?
+     ORDER BY survival_bp DESC, points DESC, created_at ASC, id ASC
+     LIMIT 50`,
+  )
+    .bind(normalized)
+    .all<LeaderboardRow>();
+
+  const results = rows.results ?? [];
 
   return {
     course: normalized,
-    count: rows.length,
-    rides: rows.map((row, index) => ({
+    count: results.length,
+    rides: results.map((row, index) => ({
       rank: index + 1,
       publicKey: row.public_key,
       survivalBp: row.survival_bp,

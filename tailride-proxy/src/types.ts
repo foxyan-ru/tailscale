@@ -1,16 +1,9 @@
-import type { Database } from "bun:sqlite";
 import type { Kind, Range } from "./constants";
 
 export interface Env {
   COINGECKO_API_KEY: string;
-  DB_PATH: string;
-  PORT: number;
-  HOST: string;
-}
-
-export interface AppContext {
-  env: Env;
-  db: Database;
+  DB: D1Database;
+  DAILY_KV: KVNamespace;
 }
 
 export type Candle = [number, number, number, number, number];

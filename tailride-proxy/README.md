@@ -1,34 +1,68 @@
 # Tailride Proxy
 
-Bun-only HTTP proxy for Tailride. It combines CoinGecko Pro, GeckoTerminal on-chain data, and Jupiter Swap API V2 behind a small, cacheable API. It uses Bun's built-in HTTP server, test runner, WebCrypto, and SQLite driver.
+Cloudflare Workers proxy for Tailride. It combines CoinGecko Pro, GeckoTerminal on-chain data, and Jupiter Swap API V2 behind a small, cacheable API.
+
+Runtime: Cloudflare Workers, D1, KV, and the Workers Cache API.
+Tooling: Bun only. Do not use npm, npx, pnpm, or yarn.
 
 ## Requirements
 
 - Bun 1.4 or newer
+- A Cloudflare account with Workers, D1, and KV enabled
 - A CoinGecko Pro API key
 
-Do not use npm, npx, or node to install or run this service.
-
-## Setup
+## Install
 
 ```sh
 bun install
-cp .env.example .env
 ```
 
-Set `COINGECKO_API_KEY` in `.env`. Bun loads `.env` automatically.
+## Cloudflare setup
+
+Create the D1 database and KV namespace:
 
 ```sh
-bun run start
+bunx wrangler d1 create tailride
+bunx wrangler kv namespace create DAILY_KV
 ```
 
-Development mode:
+Copy the returned IDs into `wrangler.toml`:
+
+- `database_id` under `[[d1_databases]]`
+- `id` under `[[kv_namespaces]]`
+
+Apply the D1 migration:
 
 ```sh
+bunx wrangler d1 migrations apply tailride --remote
+```
+
+Store the CoinGecko key as a Worker secret:
+
+```sh
+bunx wrangler secret put COINGECKO_API_KEY
+```
+
+Deploy:
+
+```sh
+bunx wrangler deploy
+```
+
+The cron trigger in `wrangler.toml` runs at `00:05 UTC` and precomputes the daily course into KV.
+
+## Local development
+
+Create `.dev.vars` from `.dev.vars.example` and set `COINGECKO_API_KEY`.
+
+```sh
+bunx wrangler d1 migrations apply tailride --local
 bun run dev
 ```
 
-Checks:
+`wrangler dev` provides local D1 and KV bindings. `.dev.vars` is gitignored.
+
+## Checks
 
 ```sh
 bun run typecheck
@@ -36,164 +70,77 @@ bun run build
 bun test
 ```
 
-The server listens on `http://0.0.0.0:3000` by default. Configuration:
+`bun run build` runs `wrangler deploy --dry-run` and writes the Worker bundle to `dist/`.
 
-| Variable | Default | Purpose |
+## Bindings
+
+| Binding | Type | Purpose |
 | --- | --- | --- |
-| `COINGECKO_API_KEY` | none | CoinGecko Pro key sent as `x-cg-pro-api-key` |
-| `PORT` | `3000` | HTTP port |
-| `HOST` | `0.0.0.0` | Bind host |
-| `DB_PATH` | `./data/tailride.sqlite` | Bun SQLite database file |
+| `DB` | D1 | Signed rides and leaderboard |
+| `DAILY_KV` | KV | Daily course cache, key `daily:<YYYY-MM-DD>`, TTL 172800 seconds |
+| `COINGECKO_API_KEY` | Secret | Sent upstream as `x-cg-pro-api-key` |
 
-SQLite tables and indexes are created on startup. The database stores signed rides, leaderboard data, and the daily course cache.
+D1 table:
+
+```sql
+rides (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nonce TEXT NOT NULL UNIQUE,
+  course_hash TEXT NOT NULL,
+  public_key TEXT NOT NULL,
+  survival_bp INTEGER NOT NULL,
+  points INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+)
+```
 
 ## Endpoints
 
-### `GET /health`
+- `GET /health`
+- `GET /v1/search?q=`
+- `GET /v1/course?key=&range=7d|30d|90d|1y|max`
+- `GET /v1/daily`
+- `GET /v1/featured`
+- `POST /v1/rides`
+- `GET /v1/leaderboard?course=`
+- `POST /v1/swap/quote`
+- `POST /v1/swap/build`
 
-Returns service status and runtime information.
+Course keys are `coin:<coingecko-id>` or `onchain:solana:<mint>`.
 
-### `GET /v1/search?q=<query>`
+Every JSON response includes `Powered by CoinGecko API` attribution. On-chain responses also include `On-chain data provided by GeckoTerminal`.
 
-Searches CoinGecko coins and Solana pools. Results include:
-
-```json
-{
-  "query": "bonk",
-  "results": [
-    {
-      "key": "coin:bonk",
-      "kind": "coin",
-      "name": "Bonk",
-      "symbol": "BONK",
-      "logoUrl": "https://...",
-      "marketCapRank": 50,
-      "network": null,
-      "address": null
-    }
-  ],
-  "onchain": false,
-  "attribution": "Powered by CoinGecko API"
-}
-```
-
-When any result is on-chain, the response also includes `onchainAttribution`.
-
-### `GET /v1/course?key=<key>&range=<range>`
-
-Builds a price-history course. Supported keys:
-
-- `coin:<coingecko-id>`
-- `onchain:solana:<mint>`
-
-Supported ranges: `7d`, `30d`, `90d`, `1y`, `max`.
+Errors use:
 
 ```json
 {
-  "key": "coin:bitcoin",
-  "kind": "coin",
-  "range": "30d",
-  "courseHash": "64-character hex",
-  "currency": "usd",
-  "candles": [[1700000000000, 42000, 42500, 41800, 42400]],
-  "volumes": [[1700000000000, 100]],
-  "meta": {
-    "name": "Bitcoin",
-    "symbol": "BTC",
-    "priceUsd": 43000,
-    "candleQuality": "ohlc",
-    "candleCount": 1
-  },
-  "generatedAt": "2026-12-05T00:00:00.000Z",
-  "attribution": "Powered by CoinGecko API"
+  "error": {
+    "code": "invalid_request",
+    "message": "Description"
+  }
 }
 ```
-
-On-chain courses add `onchain: true` and `onchainAttribution`, plus pool, security, holder, and liquidity metadata. Optional on-chain fields are `null` when unavailable.
-
-Coin metadata comes from `/coins/markets`, not `/coins/{id}?market_data=true`, because some valid assets return 404 on the latter endpoint.
-
-### `GET /v1/daily`
-
-Returns the deterministic daily mystery course for the current UTC date. It uses a 30-day range, a date-derived course hash, and is persisted in SQLite. A scheduled task precomputes the next course at 00:05 UTC.
-
-### `GET /v1/featured`
-
-Returns six featured market cards from `/coins/markets`.
-
-### `POST /v1/rides`
-
-Accepts a signed ride:
-
-```json
-{
-  "message": "{\"courseHash\":\"...64 hex...\",\"survivalBp\":9000,\"points\":1234,\"issuedAt\":1764892800,\"nonce\":\"nonce-12345\"}",
-  "signature": "base58-encoded 64-byte Ed25519 signature",
-  "publicKey": "base58-encoded 32-byte Ed25519 public key"
-}
-```
-
-The signature must cover the exact `message` string. `issuedAt` must be within 600 seconds of server time. Nonces are unique. Duplicate nonces return `409`. Successful submissions return `201` with `{ "ok": true, "rank": 1 }`.
-
-### `GET /v1/leaderboard?course=<courseHash>`
-
-Returns the top 50 rides ordered by `survivalBp` descending, `points` descending, then oldest first.
-
-### `POST /v1/swap/quote`
-
-```json
-{
-  "inputMint": "So11111111111111111111111111111111111111112",
-  "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-  "amount": "100000000",
-  "slippageBps": 50
-}
-```
-
-Proxies Jupiter Swap API V2 `GET /order` without a taker.
-
-### `POST /v1/swap/build`
-
-Same body plus `publicKey`. Proxies Jupiter `GET /order` with `taker` so the response contains an assembled base64 transaction for the client to sign.
-
-Jupiter quotes are keyless but limited to roughly 0.5 requests per second. The proxy validates mints against CoinGecko on-chain token info. SOL and USDC are always accepted.
 
 ## Caching and limits
 
-- In-memory TTL cache with in-flight request coalescing.
-- Search: 5 minutes.
-- Course: 15 minutes.
-- Featured and markets: 15 minutes and 5 minutes.
-- On-chain pools/OHLCV: 5 minutes.
-- Token info: 10 minutes.
-- Holders: 15 minutes.
-- Daily courses: 2 days in SQLite.
-- 60 requests per minute per client IP.
-- 16 KB JSON body limit.
-- 10-second upstream timeout with two retries.
-- CORS is open; `OPTIONS` returns `204`.
+- Cache API namespaces: CoinGecko, on-chain, course, and search keys are distinct.
+- In-memory fallback and in-flight coalescing support Bun tests and isolate reuse.
+- Rate limit: 60 requests per minute per IP, except `/health`.
+- Request body limit: 16KB.
+- Upstream timeout: 10 seconds with retries for 429 and 5xx.
 
-## Attribution
+## Ride verification
 
-Every JSON response includes:
+Rides are signed with Ed25519 over strict JSON:
 
 ```json
-{ "attribution": "Powered by CoinGecko API" }
+{
+  "courseHash": "<64 hex chars>",
+  "survivalBp": 9000,
+  "points": 1234,
+  "issuedAt": 1700000000,
+  "nonce": "unique-value"
+}
 ```
 
-On-chain course, daily, and search responses also include:
-
-```json
-{ "onchainAttribution": "On-chain data provided by GeckoTerminal" }
-```
-
-## Deployment
-
-Run the service with Bun behind a reverse proxy:
-
-```sh
-bun install
-COINGECKO_API_KEY=... bun run start
-```
-
-The process serves HTTP directly and persists SQLite under `DB_PATH`. Ensure the data directory is writable and backed up.
+Signatures and public keys are base58 encoded. `issuedAt` must be within 600 seconds of the Worker clock. Nonces are unique in D1.

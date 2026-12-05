@@ -44,18 +44,20 @@ export async function cgFetch<T>(env: Env, path: string, params: Params = {}): P
 
 export function cgCached<T>(
   env: Env,
+  ctx: ExecutionContext,
   path: string,
   params: Params,
   ttlSeconds: number,
 ): Promise<T> {
   const url = buildUrl(path, params);
-  return cached(`cg:${url}`, ttlSeconds, () => cgFetch<T>(env, path, params));
+  return cached(`cg:${url}`, ttlSeconds, () => cgFetch<T>(env, path, params), ctx);
 }
 
-export function getMarkets(env: Env, ids: string[]): Promise<Market[]> {
+export function getMarkets(env: Env, ctx: ExecutionContext, ids: string[]): Promise<Market[]> {
   const sorted = Array.from(new Set(ids)).sort();
   return cgCached<Market[]>(
     env,
+    ctx,
     "/coins/markets",
     {
       vs_currency: "usd",
@@ -67,8 +69,12 @@ export function getMarkets(env: Env, ids: string[]): Promise<Market[]> {
   );
 }
 
-export function searchCoins(env: Env, query: string): Promise<CoinGeckoSearchResponse> {
-  return cgCached<CoinGeckoSearchResponse>(env, "/search", { query }, 300);
+export function searchCoins(
+  env: Env,
+  ctx: ExecutionContext,
+  query: string,
+): Promise<CoinGeckoSearchResponse> {
+  return cgCached<CoinGeckoSearchResponse>(env, ctx, "/search", { query }, 300);
 }
 
 export interface MarketChart {
@@ -76,9 +82,15 @@ export interface MarketChart {
   total_volumes: VolumePoint[];
 }
 
-export function getMarketChart(env: Env, id: string, range: Range): Promise<MarketChart> {
+export function getMarketChart(
+  env: Env,
+  ctx: ExecutionContext,
+  id: string,
+  range: Range,
+): Promise<MarketChart> {
   return cgCached<MarketChart>(
     env,
+    ctx,
     `/coins/${id}/market_chart`,
     { vs_currency: "usd", days: RANGE_DAYS[range] },
     300,
@@ -87,12 +99,14 @@ export function getMarketChart(env: Env, id: string, range: Range): Promise<Mark
 
 export async function getOhlc(
   env: Env,
+  ctx: ExecutionContext,
   id: string,
   range: Range,
 ): Promise<Array<[number, number, number, number, number]>> {
   try {
     return await cgCached<Array<[number, number, number, number, number]>>(
       env,
+      ctx,
       `/coins/${id}/ohlc`,
       { vs_currency: "usd", days: RANGE_DAYS[range] },
       300,
@@ -103,7 +117,11 @@ export async function getOhlc(
   }
 }
 
-export async function validateCoinExists(env: Env, id: string): Promise<boolean> {
-  const markets = await getMarkets(env, [id]);
+export async function validateCoinExists(
+  env: Env,
+  ctx: ExecutionContext,
+  id: string,
+): Promise<boolean> {
+  const markets = await getMarkets(env, ctx, [id]);
   return markets.some((market) => market.id === id);
 }
