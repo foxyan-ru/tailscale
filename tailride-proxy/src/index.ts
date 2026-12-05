@@ -8,7 +8,7 @@ import {
   classifyCoin,
 } from "./constants";
 import { getMarkets } from "./coingecko";
-import { buildCourse, getDailyCourse } from "./course";
+import { buildCourse, getDailyCourse, precomputeDaily } from "./course";
 import { ApiError, UpstreamError } from "./errors";
 import {
   apiError,
@@ -22,7 +22,7 @@ import {
 import { getLeaderboard, submitRide } from "./rides";
 import { searchAssets } from "./search";
 import { buildSwapTransaction, getSwapQuote } from "./swap";
-import type { AppContext, Env } from "./types";
+import type { Env } from "./types";
 
 interface RateBucket {
   count: number;
@@ -93,7 +93,11 @@ function requirePost(method: string): Response | null {
   return method === "POST" ? null : methodNotAllowed("POST");
 }
 
-async function handleGetCourse(env: Env, url: URL): Promise<Response> {
+async function handleGetCourse(
+  env: Env,
+  ctx: ExecutionContext,
+  url: URL,
+): Promise<Response> {
   const key = url.searchParams.get("key");
   if (!key) throw new ApiError(400, "missing_key", "key is required");
   const rangeParam = url.searchParams.get("range") ?? "30d";
@@ -101,27 +105,31 @@ async function handleGetCourse(env: Env, url: URL): Promise<Response> {
     throw new ApiError(400, "invalid_range", `range must be one of ${RANGES.join(", ")}`);
   }
 
-  const course = await buildCourse(env, key, rangeParam as Range);
+  const course = await buildCourse(env, ctx, key, rangeParam as Range);
   return json(course.onchain ? withOnchainAttribution(course) : course);
 }
 
-async function handleGetDaily(ctx: AppContext): Promise<Response> {
-  const course = await getDailyCourse(ctx.env, ctx, todayUtc());
+async function handleGetDaily(env: Env, ctx: ExecutionContext): Promise<Response> {
+  const course = await getDailyCourse(env, ctx, todayUtc());
   return json(course.onchain ? withOnchainAttribution(course) : course);
 }
 
-async function handleSearch(env: Env, url: URL): Promise<Response> {
+async function handleSearch(
+  env: Env,
+  ctx: ExecutionContext,
+  url: URL,
+): Promise<Response> {
   const query = (url.searchParams.get("q") ?? "").trim();
   if (!query) throw new ApiError(400, "missing_query", "q is required");
   if (query.length > 64) throw new ApiError(400, "invalid_query", "q must be at most 64 characters");
 
-  const result = await searchAssets(env, query);
+  const result = await searchAssets(env, ctx, query);
   return json(result.onchain ? withOnchainAttribution(result) : result);
 }
 
-async function handleFeatured(env: Env): Promise<Response> {
+async function handleFeatured(env: Env, ctx: ExecutionContext): Promise<Response> {
   const ids = FEATURED_KEYS.map((key) => key.slice("coin:".length));
-  const markets = await getMarkets(env, ids);
+  const markets = await getMarkets(env, ctx, ids);
   const byId = new Map(markets.map((market) => [market.id, market]));
 
   const items = FEATURED_KEYS.map((key) => {
@@ -142,16 +150,16 @@ async function handleFeatured(env: Env): Promise<Response> {
   return json({ items });
 }
 
-async function handleRides(request: Request, ctx: AppContext): Promise<Response> {
+async function handleRides(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
-  const result = await submitRide(ctx, body);
+  const result = await submitRide(env, body);
   return json(result, 201);
 }
 
-async function handleLeaderboard(ctx: AppContext, url: URL): Promise<Response> {
+async function handleLeaderboard(env: Env, url: URL): Promise<Response> {
   const course = url.searchParams.get("course");
   if (!course) throw new ApiError(400, "missing_course", "course is required");
-  const leaderboard = await getLeaderboard(ctx, course);
+  const leaderboard = await getLeaderboard(env, course);
   return json(leaderboard);
 }
 
@@ -188,7 +196,11 @@ function handleError(error: unknown): Response {
   return apiError(500, "internal_error", "Internal server error");
 }
 
-export async function handleRequest(request: Request, ctx: AppContext): Promise<Response> {
+export async function handleRequest(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   const started = Date.now();
   const requestId = crypto.randomUUID();
   const url = new URL(request.url);
@@ -204,7 +216,7 @@ export async function handleRequest(request: Request, ctx: AppContext): Promise<
         json({
           ok: true,
           service: "tailride-proxy",
-          runtime: "bun",
+          runtime: "cloudflare-workers",
           version: "1.0.0",
           time: new Date().toISOString(),
         });
@@ -213,30 +225,30 @@ export async function handleRequest(request: Request, ctx: AppContext): Promise<
       if (!limit.allowed) {
         response = apiError(429, "rate_limited", "Rate limit exceeded", rateHeaders(limit));
       } else if (url.pathname === "/v1/search") {
-        response = requireGet(method) ?? (await handleSearch(ctx.env, url));
+        response = requireGet(method) ?? (await handleSearch(env, ctx, url));
       } else if (url.pathname === "/v1/course") {
-        response = requireGet(method) ?? (await handleGetCourse(ctx.env, url));
+        response = requireGet(method) ?? (await handleGetCourse(env, ctx, url));
       } else if (url.pathname === "/v1/daily") {
-        response = requireGet(method) ?? (await handleGetDaily(ctx));
+        response = requireGet(method) ?? (await handleGetDaily(env, ctx));
       } else if (url.pathname === "/v1/featured") {
-        response = requireGet(method) ?? (await handleFeatured(ctx.env));
+        response = requireGet(method) ?? (await handleFeatured(env, ctx));
       } else if (url.pathname === "/v1/rides") {
-        response = requirePost(method) ?? (await handleRides(request, ctx));
+        response = requirePost(method) ?? (await handleRides(request, env));
       } else if (url.pathname === "/v1/leaderboard") {
-        response = requireGet(method) ?? (await handleLeaderboard(ctx, url));
+        response = requireGet(method) ?? (await handleLeaderboard(env, url));
       } else if (url.pathname === "/v1/swap/quote") {
         response =
           requirePost(method) ??
           (await (async () => {
             const body = await readJson(request);
-            return json(await getSwapQuote(ctx.env, body));
+            return json(await getSwapQuote(env, ctx, body));
           })());
       } else if (url.pathname === "/v1/swap/build") {
         response =
           requirePost(method) ??
           (await (async () => {
             const body = await readJson(request);
-            return json(await buildSwapTransaction(ctx.env, body));
+            return json(await buildSwapTransaction(env, ctx, body));
           })());
       } else {
         response = apiError(404, "not_found", "Route not found");
@@ -263,3 +275,27 @@ export async function handleRequest(request: Request, ctx: AppContext): Promise<
   );
   return response;
 }
+
+const worker = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return handleRequest(request, env, ctx);
+  },
+  async scheduled(
+    controller: ScheduledController,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<void> {
+    const date = todayUtc(new Date(controller.scheduledTime));
+    const course = await precomputeDaily(env, ctx, date);
+    console.log(
+      JSON.stringify({
+        level: "info",
+        message: "daily_precomputed",
+        date,
+        courseHash: course.courseHash,
+      }),
+    );
+  },
+} satisfies ExportedHandler<Env>;
+
+export default worker;

@@ -33,6 +33,7 @@ function parseSwap<T>(schema: z.ZodType<T, any>, raw: unknown): T {
 
 async function assertMints(
   env: Env,
+  ctx: ExecutionContext,
   inputMint: string,
   outputMint: string,
 ): Promise<void> {
@@ -41,8 +42,8 @@ async function assertMints(
   }
 
   const [inputOk, outputOk] = await Promise.all([
-    validateSolanaMint(env, inputMint),
-    validateSolanaMint(env, outputMint),
+    validateSolanaMint(env, ctx, inputMint),
+    validateSolanaMint(env, ctx, outputMint),
   ]);
 
   if (!inputOk || !outputOk) {
@@ -111,17 +112,25 @@ function baseParams(request: { inputMint: string; outputMint: string; amount: st
   };
 }
 
-export async function getSwapQuote(env: Env, raw: unknown): Promise<unknown> {
+export async function getSwapQuote(
+  env: Env,
+  ctx: ExecutionContext,
+  raw: unknown,
+): Promise<unknown> {
   const request = parseSwap(SwapBaseSchema, raw);
   checkAmount(request.amount);
-  await assertMints(env, request.inputMint, request.outputMint);
+  await assertMints(env, ctx, request.inputMint, request.outputMint);
   return jupiterOrder(baseParams(request));
 }
 
-export async function buildSwapTransaction(env: Env, raw: unknown): Promise<unknown> {
+export async function buildSwapTransaction(
+  env: Env,
+  ctx: ExecutionContext,
+  raw: unknown,
+): Promise<unknown> {
   const request = parseSwap<BuildRequest>(BuildSchema, raw);
   checkAmount(request.amount);
-  await assertMints(env, request.inputMint, request.outputMint);
+  await assertMints(env, ctx, request.inputMint, request.outputMint);
   return jupiterOrder({
     ...baseParams(request),
     taker: request.publicKey,

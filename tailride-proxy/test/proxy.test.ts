@@ -2,17 +2,27 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import bs58 from "bs58";
 import { clearMemoryCache } from "../src/cache";
 import { USDC_MINT, SOL_MINT } from "../src/constants";
-import { closeContext } from "../src/context";
 import { todayUtc } from "../src/http";
-import { checkRateLimit, handleRequest, resetRateLimitsForTest } from "../src/index";
-import type { AppContext } from "../src/types";
-import { installFetchMock, jsonResponse, makeContext } from "./helpers";
+import worker, { checkRateLimit, handleRequest, resetRateLimitsForTest } from "../src/index";
+import type { Env } from "../src/types";
+import {
+  installFetchMock,
+  jsonResponse,
+  makeEnv,
+  makeExecutionContext,
+  type TestExecutionContext,
+} from "./helpers";
 
-let ctx: AppContext;
+let env: Env;
+let ctx: TestExecutionContext;
+let closeEnv: () => void;
 let restoreFetch: (() => void) | null = null;
 
 beforeEach(() => {
-  ctx = makeContext();
+  const made = makeEnv();
+  env = made.env;
+  closeEnv = made.close;
+  ctx = makeExecutionContext();
   clearMemoryCache();
   resetRateLimitsForTest();
 });
@@ -20,22 +30,23 @@ beforeEach(() => {
 afterEach(() => {
   restoreFetch?.();
   restoreFetch = null;
-  closeContext(ctx);
+  closeEnv();
 });
 
 describe("http shell", () => {
   it("serves health with attribution", async () => {
-    const response = await handleRequest(new Request("http://localhost/health"), ctx);
+    const response = await worker.fetch(new Request("http://localhost/health"), env, ctx);
     expect(response.status).toBe(200);
     const body = (await response.json()) as Record<string, unknown>;
     expect(body.ok).toBe(true);
-    expect(body.runtime).toBe("bun");
+    expect(body.runtime).toBe("cloudflare-workers");
     expect(body.attribution).toBe("Powered by CoinGecko API");
   });
 
   it("handles CORS preflight", async () => {
     const response = await handleRequest(
       new Request("http://localhost/v1/course", { method: "OPTIONS" }),
+      env,
       ctx,
     );
     expect(response.status).toBe(204);
@@ -45,6 +56,7 @@ describe("http shell", () => {
   it("rejects unsupported methods", async () => {
     const response = await handleRequest(
       new Request("http://localhost/v1/course", { method: "POST" }),
+      env,
       ctx,
     );
     expect(response.status).toBe(405);
@@ -59,6 +71,7 @@ describe("http shell", () => {
       new Request("http://localhost/v1/nope", {
         headers: { "cf-connecting-ip": "203.0.113.10" },
       }),
+      env,
       ctx,
     );
     expect(response.status).toBe(429);
@@ -107,6 +120,7 @@ describe("course", () => {
 
     const response = await handleRequest(
       new Request("http://localhost/v1/course?key=coin:bitcoin&range=7d"),
+      env,
       ctx,
     );
     expect(response.status).toBe(200);
@@ -129,6 +143,7 @@ describe("course", () => {
   it("rejects invalid keys", async () => {
     const response = await handleRequest(
       new Request("http://localhost/v1/course?key=bad:key&range=30d"),
+      env,
       ctx,
     );
     expect(response.status).toBe(400);
@@ -173,7 +188,7 @@ describe("search", () => {
       return jsonResponse({ error: "unexpected" }, 500);
     });
 
-    const response = await handleRequest(new Request("http://localhost/v1/search?q=bonk"), ctx);
+    const response = await handleRequest(new Request("http://localhost/v1/search?q=bonk"), env, ctx);
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
       results: Array<{ key: string; kind: string }>;
@@ -224,6 +239,7 @@ describe("rides", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       }),
+      env,
       ctx,
     );
     expect(response.status).toBe(201);
@@ -233,6 +249,7 @@ describe("rides", () => {
 
     const leaderboard = await handleRequest(
       new Request(`http://localhost/v1/leaderboard?course=${courseHash}`),
+      env,
       ctx,
     );
     expect(leaderboard.status).toBe(200);
@@ -248,13 +265,14 @@ describe("rides", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    expect((await handleRequest(request, ctx)).status).toBe(201);
+    expect((await handleRequest(request, env, ctx)).status).toBe(201);
     const duplicate = await handleRequest(
       new Request("http://localhost/v1/rides", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       }),
+      env,
       ctx,
     );
     expect(duplicate.status).toBe(409);
@@ -278,6 +296,7 @@ describe("swap", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ inputMint: SOL_MINT, outputMint: USDC_MINT, amount: "100000000" }),
       }),
+      env,
       ctx,
     );
     expect(quote.status).toBe(200);
@@ -294,6 +313,7 @@ describe("swap", () => {
           publicKey: USDC_MINT,
         }),
       }),
+      env,
       ctx,
     );
     expect(build.status).toBe(200);
@@ -344,7 +364,7 @@ describe("daily", () => {
       return jsonResponse({ error: "unexpected" }, 500);
     });
 
-    const response = await handleRequest(new Request("http://localhost/v1/daily"), ctx);
+    const response = await handleRequest(new Request("http://localhost/v1/daily"), env, ctx);
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
       daily: boolean;
@@ -357,9 +377,8 @@ describe("daily", () => {
     expect(body.date).toBe(todayUtc());
     expect(body.courseHash).toMatch(/^[a-f0-9]{64}$/);
 
-    const row = ctx.db.prepare("SELECT COUNT(*) AS count FROM daily_courses").get() as {
-      count: number;
-    };
-    expect(row.count).toBe(1);
+    await ctx.flush();
+    const stored = await env.DAILY_KV.get(`daily:${todayUtc()}`, "json");
+    expect(stored).toBeTruthy();
   });
 });

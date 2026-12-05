@@ -22,7 +22,7 @@ import {
   selectTopPool,
   trendingCandidates,
 } from "./onchain";
-import type { AppContext, Candle, CourseResponse, Env, VolumePoint } from "./types";
+import type { Candle, CourseResponse, Env, VolumePoint } from "./types";
 
 interface ParsedKey {
   key: string;
@@ -121,14 +121,15 @@ function change24h(candles: Candle[]): number | null {
 
 async function buildCoinCourse(
   env: Env,
+  ctx: ExecutionContext,
   id: string,
   range: Range,
   courseHash: string,
 ): Promise<CourseResponse> {
   const [markets, chart, ohlc] = await Promise.all([
-    getMarkets(env, [id]).catch(() => []),
-    getMarketChart(env, id, range),
-    getOhlc(env, id, range),
+    getMarkets(env, ctx, [id]).catch(() => []),
+    getMarketChart(env, ctx, id, range),
+    getOhlc(env, ctx, id, range),
   ]);
 
   const market = markets.find((item) => item.id === id);
@@ -172,13 +173,14 @@ async function buildCoinCourse(
 
 async function buildOnchainCourse(
   env: Env,
+  ctx: ExecutionContext,
   mint: string,
   range: Range,
   courseHash: string,
 ): Promise<CourseResponse> {
   const [info, pools] = await Promise.all([
-    getTokenInfo(env, mint).catch(() => null),
-    getTokenPools(env, mint),
+    getTokenInfo(env, ctx, mint).catch(() => null),
+    getTokenPools(env, ctx, mint),
   ]);
 
   const pool = selectTopPool(pools);
@@ -187,10 +189,10 @@ async function buildOnchainCourse(
   }
 
   const [ohlcv, holders, holdersChart, liquidityEvents] = await Promise.all([
-    getPoolOhlcv(env, pool.attributes.address, range),
-    getTopHolders(env, mint),
-    getHoldersChart(env, mint, range),
-    getLiquidityEvents(env, pool.attributes.address),
+    getPoolOhlcv(env, ctx, pool.attributes.address, range),
+    getTopHolders(env, ctx, mint),
+    getHoldersChart(env, ctx, mint, range),
+    getLiquidityEvents(env, ctx, pool.attributes.address),
   ]);
 
   if (!ohlcv.candles.length) {
@@ -258,6 +260,7 @@ async function buildOnchainCourse(
 
 async function buildCourseUncached(
   env: Env,
+  ctx: ExecutionContext,
   key: string,
   range: Range,
   hashOverride?: string,
@@ -266,14 +269,24 @@ async function buildCourseUncached(
   const courseHash = hashOverride ?? (await sha256Hex(`${parsed.key}|${range}`));
 
   if (parsed.kind === "coin") {
-    return buildCoinCourse(env, parsed.id, range, courseHash);
+    return buildCoinCourse(env, ctx, parsed.id, range, courseHash);
   }
-  return buildOnchainCourse(env, parsed.id, range, courseHash);
+  return buildOnchainCourse(env, ctx, parsed.id, range, courseHash);
 }
 
-export function buildCourse(env: Env, key: string, range: Range): Promise<CourseResponse> {
+export function buildCourse(
+  env: Env,
+  ctx: ExecutionContext,
+  key: string,
+  range: Range,
+): Promise<CourseResponse> {
   const cacheKey = `course:${key}:${range}`;
-  return cached(cacheKey, COURSE_TTL_SECONDS, () => buildCourseUncached(env, key, range));
+  return cached(
+    cacheKey,
+    COURSE_TTL_SECONDS,
+    () => buildCourseUncached(env, ctx, key, range),
+    ctx,
+  );
 }
 
 function seedFromString(value: string): number {
@@ -302,8 +315,12 @@ export function pickDailyIndex(date: string, candidates: string[]): number {
   return Math.floor(random() * candidates.length);
 }
 
-export async function buildDailyCourse(env: Env, date: string): Promise<CourseResponse> {
-  const trending = await trendingCandidates(env);
+export async function buildDailyCourse(
+  env: Env,
+  ctx: ExecutionContext,
+  date: string,
+): Promise<CourseResponse> {
+  const trending = await trendingCandidates(env, ctx);
   const candidates = [...CURATED_KEYS, ...trending.map((candidate) => candidate.key)];
   const start = pickDailyIndex(date, candidates);
   if (start < 0) {
@@ -316,7 +333,7 @@ export async function buildDailyCourse(env: Env, date: string): Promise<CourseRe
   for (let offset = 0; offset < Math.min(candidates.length, 8); offset += 1) {
     const key = candidates[(start + offset) % candidates.length]!;
     try {
-      const course = await buildCourseUncached(env, key, DAILY_RANGE, hash);
+      const course = await buildCourseUncached(env, ctx, key, DAILY_RANGE, hash);
       return {
         ...course,
         courseHash: hash,
@@ -334,54 +351,44 @@ export async function buildDailyCourse(env: Env, date: string): Promise<CourseRe
     : new ApiError(500, "daily_unavailable", "Unable to build the daily course");
 }
 
-interface DailyRow {
-  payload: string;
+function dailyKey(date: string): string {
+  return `daily:${date}`;
 }
 
-function readDaily(ctx: AppContext, date: string): CourseResponse | null {
-  const row = ctx.db
-    .prepare("SELECT payload FROM daily_courses WHERE date = ?")
-    .get(date) as DailyRow | null;
-  if (!row) return null;
+async function readDaily(env: Env, date: string): Promise<CourseResponse | null> {
   try {
-    const parsed = JSON.parse(row.payload) as CourseResponse;
-    return parsed && typeof parsed === "object" ? parsed : null;
+    const stored = await env.DAILY_KV.get<CourseResponse>(dailyKey(date), "json");
+    return stored && typeof stored === "object" ? stored : null;
   } catch {
     return null;
   }
 }
 
-function writeDaily(ctx: AppContext, date: string, course: CourseResponse): void {
-  const cutoff = new Date(Date.now() - DAILY_TTL_SECONDS * 1_000).toISOString();
-  ctx.db.prepare("DELETE FROM daily_courses WHERE created_at < ?").run(cutoff);
-  ctx.db
-    .prepare(
-      `INSERT INTO daily_courses (date, payload, created_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT(date) DO UPDATE SET payload = excluded.payload, created_at = excluded.created_at`,
-    )
-    .run(date, JSON.stringify(course), new Date().toISOString());
+async function writeDaily(env: Env, date: string, course: CourseResponse): Promise<void> {
+  await env.DAILY_KV.put(dailyKey(date), JSON.stringify(course), {
+    expirationTtl: DAILY_TTL_SECONDS,
+  });
 }
 
 export async function getDailyCourse(
   env: Env,
-  ctx: AppContext,
+  ctx: ExecutionContext,
   date: string,
 ): Promise<CourseResponse> {
-  const stored = readDaily(ctx, date);
+  const stored = await readDaily(env, date);
   if (stored) return stored;
 
-  const course = await buildDailyCourse(env, date);
-  writeDaily(ctx, date, course);
+  const course = await buildDailyCourse(env, ctx, date);
+  ctx.waitUntil(writeDaily(env, date, course));
   return course;
 }
 
 export async function precomputeDaily(
   env: Env,
-  ctx: AppContext,
+  ctx: ExecutionContext,
   date: string,
 ): Promise<CourseResponse> {
-  const course = await buildDailyCourse(env, date);
-  writeDaily(ctx, date, course);
+  const course = await buildDailyCourse(env, ctx, date);
+  await writeDaily(env, date, course);
   return course;
 }

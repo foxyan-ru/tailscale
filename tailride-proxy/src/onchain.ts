@@ -81,7 +81,11 @@ export function poolMint(pool: OnchainPool): string | null {
   return mintFromRelationship(pool.relationships?.base_token?.data?.id);
 }
 
-export async function searchSolanaPools(env: Env, query: string): Promise<OnchainPool[]> {
+export async function searchSolanaPools(
+  env: Env,
+  ctx: ExecutionContext,
+  query: string,
+): Promise<OnchainPool[]> {
   const response = await cached(
     `cg:onchain:search:${query.toLowerCase()}`,
     SEARCH_TTL_SECONDS,
@@ -90,11 +94,15 @@ export async function searchSolanaPools(env: Env, query: string): Promise<Onchai
         query,
         network: SOLANA_NETWORK,
       }),
+    ctx,
   );
   return response.data ?? [];
 }
 
-export function getTrendingSolanaPools(env: Env): Promise<OnchainPool[]> {
+export function getTrendingSolanaPools(
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<OnchainPool[]> {
   return cached(
     "cg:onchain:trending:solana",
     ONCHAIN_TRENDING_TTL_SECONDS,
@@ -106,14 +114,16 @@ export function getTrendingSolanaPools(env: Env): Promise<OnchainPool[]> {
       );
       return response.data ?? [];
     },
+    ctx,
   );
 }
 
 export async function trendingCandidates(
   env: Env,
+  ctx: ExecutionContext,
 ): Promise<Array<{ key: string; name: string; mint: string }>> {
   try {
-    const pools = await getTrendingSolanaPools(env);
+    const pools = await getTrendingSolanaPools(env, ctx);
     const seen = new Set<string>();
     const candidates: Array<{ key: string; name: string; mint: string }> = [];
 
@@ -135,7 +145,11 @@ export async function trendingCandidates(
   }
 }
 
-export async function getTokenPools(env: Env, mint: string): Promise<OnchainPool[]> {
+export async function getTokenPools(
+  env: Env,
+  ctx: ExecutionContext,
+  mint: string,
+): Promise<OnchainPool[]> {
   const response = await cached(
     `cg:onchain:pools:${mint}`,
     ONCHAIN_POOLS_TTL_SECONDS,
@@ -143,6 +157,7 @@ export async function getTokenPools(env: Env, mint: string): Promise<OnchainPool
       cgFetch<ListResponse<OnchainPool>>(env, onchainPath(`/tokens/${mint}/pools`), {
         page: 1,
       }),
+    ctx,
   );
   return response.data ?? [];
 }
@@ -156,23 +171,37 @@ export function selectTopPool(pools: OnchainPool[]): OnchainPool | null {
   })[0]!;
 }
 
-export async function getTokenInfo(env: Env, mint: string): Promise<OnchainTokenInfo | null> {
+export async function getTokenInfo(
+  env: Env,
+  ctx: ExecutionContext,
+  mint: string,
+): Promise<OnchainTokenInfo | null> {
   const response = await cached(
     `cg:onchain:info:${mint}`,
     ONCHAIN_INFO_TTL_SECONDS,
-    () => cgFetch<ListResponse<OnchainTokenInfo & { type?: string }>>(env, onchainPath(`/tokens/${mint}/info`)),
+    () =>
+      cgFetch<ListResponse<OnchainTokenInfo & { type?: string }>>(
+        env,
+        onchainPath(`/tokens/${mint}/info`),
+      ),
+    ctx,
   );
 
   const match = response.data?.find((item) => item.address === mint);
   return match ?? null;
 }
 
-export async function getTopHolders(env: Env, mint: string): Promise<OnchainHolder[] | null> {
+export async function getTopHolders(
+  env: Env,
+  ctx: ExecutionContext,
+  mint: string,
+): Promise<OnchainHolder[] | null> {
   try {
     const response = await cached(
       `cg:onchain:top_holders:${mint}`,
       ONCHAIN_HOLDERS_TTL_SECONDS,
       () => cgFetch<HolderResponse>(env, onchainPath(`/tokens/${mint}/top_holders`)),
+      ctx,
     );
     return response.data?.attributes?.holders ?? null;
   } catch {
@@ -182,6 +211,7 @@ export async function getTopHolders(env: Env, mint: string): Promise<OnchainHold
 
 export async function getHoldersChart(
   env: Env,
+  ctx: ExecutionContext,
   mint: string,
   range: Range,
 ): Promise<Array<[number, number]> | null> {
@@ -194,6 +224,7 @@ export async function getHoldersChart(
         cgFetch<HoldersChartResponse>(env, onchainPath(`/tokens/${mint}/holders_chart`), {
           days,
         }),
+      ctx,
     );
     const list = response.data?.attributes?.token_holders_list ?? [];
     return list
@@ -206,6 +237,7 @@ export async function getHoldersChart(
 
 export async function getLiquidityEvents(
   env: Env,
+  ctx: ExecutionContext,
   poolAddress: string,
 ): Promise<LiquidityEventsResponse["data"] | null> {
   try {
@@ -218,6 +250,7 @@ export async function getLiquidityEvents(
           onchainPath(`/pools/${poolAddress}/liquidity_events`),
           { per_page: 50 },
         ),
+      ctx,
     );
     return response.data ?? [];
   } catch (error) {
@@ -250,6 +283,7 @@ function ohlcvParams(range: Range): { timeframe: string; aggregate: string; limi
 
 export async function getPoolOhlcv(
   env: Env,
+  ctx: ExecutionContext,
   poolAddress: string,
   range: Range,
 ): Promise<PoolOhlcv> {
@@ -264,6 +298,7 @@ export async function getPoolOhlcv(
         currency: "usd",
         token: "base",
       }),
+    ctx,
   );
 
   const rows = [...(response.data?.attributes?.ohlcv_list ?? [])].sort((a, b) => a[0] - b[0]);
@@ -285,12 +320,16 @@ export async function getPoolOhlcv(
   };
 }
 
-export async function validateSolanaMint(env: Env, mint: string): Promise<boolean> {
+export async function validateSolanaMint(
+  env: Env,
+  ctx: ExecutionContext,
+  mint: string,
+): Promise<boolean> {
   if (!BASE58_RE.test(mint)) return false;
   if (mint === SOL_MINT || mint === USDC_MINT) return true;
 
   try {
-    const info = await getTokenInfo(env, mint);
+    const info = await getTokenInfo(env, ctx, mint);
     return info !== null;
   } catch (error) {
     if (error instanceof UpstreamError && error.status === 404) return false;
