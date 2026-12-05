@@ -209,7 +209,9 @@ describe("rides", () => {
       "verify",
     ])) as CryptoKeyPair;
     const publicKey = bs58.encode(
-      new Uint8Array(await crypto.subtle.exportKey("raw", keyPair.publicKey)),
+      new Uint8Array(
+        (await crypto.subtle.exportKey("raw", keyPair.publicKey)) as ArrayBuffer,
+      ),
     );
     const message = JSON.stringify({
       courseHash,
