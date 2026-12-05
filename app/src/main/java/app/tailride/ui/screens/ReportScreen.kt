@@ -1,0 +1,558 @@
+package app.tailride.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.tailride.core.RideResult
+import app.tailride.core.RideVerdict
+import app.tailride.ui.components.AttributionFooter
+import app.tailride.ui.components.SampleSnapshotBanner
+import app.tailride.ui.components.StatCard
+import app.tailride.ui.components.TailrideButton
+import app.tailride.ui.share.ShareCardRenderer
+import app.tailride.ui.theme.BrightGreen
+import app.tailride.ui.theme.Crimson
+import app.tailride.ui.theme.DeepBlue
+import app.tailride.ui.theme.DeepPurple
+import app.tailride.ui.theme.ForestGreen
+import app.tailride.ui.theme.GeckoGreen
+import app.tailride.ui.theme.Lambo
+import app.tailride.ui.theme.LocalReduceMotion
+import app.tailride.ui.theme.MoonLight
+import app.tailride.ui.theme.MoonNight
+import app.tailride.ui.theme.MotionTokens
+import app.tailride.ui.theme.Pink
+import app.tailride.ui.theme.Plum
+import app.tailride.ui.theme.Purple
+import app.tailride.ui.theme.Sky
+import app.tailride.ui.theme.StarDust3
+import app.tailride.ui.theme.StarDust7
+import app.tailride.ui.theme.StarDust9
+import app.tailride.ui.theme.Tongue
+import app.tailride.ui.theme.Yellow
+import app.tailride.ui.theme.blendWithMoonNight
+import app.tailride.ui.theme.tabular
+import com.example.R
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun ReportScreen(
+  rideId: String,
+  loadRideResult: suspend (String) -> RideResult?,
+  onRideAgain: (assetKey: String, rangeCode: String, rookieAssist: Boolean) -> Unit,
+  onDone: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var rideResult by remember(rideId) { mutableStateOf<RideResult?>(null) }
+  var isLoading by remember(rideId) { mutableStateOf(true) }
+
+  LaunchedEffect(rideId) {
+    isLoading = true
+    rideResult = loadRideResult(rideId)
+    isLoading = false
+  }
+
+  if (isLoading) {
+    Box(modifier = modifier.fillMaxSize().background(MoonNight), contentAlignment = Alignment.Center) {
+      CircularProgressIndicator(color = GeckoGreen)
+    }
+    return
+  }
+
+  val result = rideResult
+  if (result == null) {
+    Column(
+      modifier = modifier.fillMaxSize().background(MoonNight).padding(24.dp),
+      verticalArrangement = Arrangement.Center,
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+        text = "Ride report not found.",
+        style = MaterialTheme.typography.headlineSmall,
+        color = MoonLight,
+      )
+      Spacer(modifier = Modifier.height(16.dp))
+      TailrideButton(text = "Back to Home", onClick = onDone)
+    }
+    return
+  }
+
+  ReportContent(
+    result = result,
+    onRideAgain = {
+      onRideAgain(result.asset.assetKey, result.range.code, result.rookieAssist)
+    },
+    onDone = onDone,
+    modifier = modifier,
+  )
+}
+
+@Composable
+private fun ReportContent(
+  result: RideResult,
+  onRideAgain: () -> Unit,
+  onDone: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val reduceMotion = LocalReduceMotion.current
+
+  val (targetBg, verdictAccent) =
+    when (result.verdict) {
+      RideVerdict.SMOOTH_CRUISER -> ForestGreen to BrightGreen
+      RideVerdict.BUMPY -> DeepBlue to Sky
+      RideVerdict.ROLLERCOASTER -> DeepPurple to Pink
+      RideVerdict.CLIFF_DIVER -> Crimson to Tongue
+      RideVerdict.RUG_SHAPED -> Plum to Pink
+    }
+
+  var revealed by remember(result.rideId) { mutableStateOf(reduceMotion) }
+  LaunchedEffect(result.rideId, reduceMotion) {
+    if (!reduceMotion) {
+      delay(40L)
+      revealed = true
+    }
+  }
+
+  val bgColor by
+    animateColorAsState(
+      targetValue = if (revealed) targetBg else MoonNight,
+      animationSpec =
+        tween(
+          durationMillis =
+            if (reduceMotion) MotionTokens.DURATION_FAST_MS else MotionTokens.DURATION_SLOW_MS,
+          easing = MotionTokens.StandardEasing,
+        ),
+      label = "verdict_bg",
+    )
+
+  val ringProgress by
+    animateFloatAsState(
+      targetValue = if (revealed) (result.survivalPct / 100f) else 0f,
+      animationSpec =
+        tween(
+          durationMillis =
+            if (reduceMotion) MotionTokens.DURATION_FAST_MS else MotionTokens.DURATION_CELEBRATE_MS,
+          easing = MotionTokens.StandardEasing,
+        ),
+      label = "survival_ring",
+    )
+
+  var confettiProgress by remember(result.rideId) { mutableFloatStateOf(0f) }
+  LaunchedEffect(result.rideId, result.survivalPct, reduceMotion) {
+    if (result.survivalPct == 100 && !reduceMotion) {
+      val start = System.currentTimeMillis()
+      while (confettiProgress < 1f) {
+        val elapsed = (System.currentTimeMillis() - start).toFloat()
+        confettiProgress = (elapsed / MotionTokens.DURATION_CONFETTI_MS).coerceIn(0f, 1f)
+        delay(16L)
+      }
+    }
+  }
+
+  var isSharing by remember { mutableStateOf(false) }
+
+  Box(modifier = modifier.fillMaxSize().background(bgColor)) {
+    Column(modifier = Modifier.fillMaxSize()) {
+      Column(
+        modifier =
+          Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        if (result.isSampleSnapshot) {
+          SampleSnapshotBanner(dateLabel = result.snapshotDateLabel)
+        }
+
+        if (result.survivalPct == 100 && reduceMotion) {
+          Surface(
+            shape = CircleShape,
+            color = BrightGreen.blendWithMoonNight(0.24f),
+            border = BorderStroke(1.dp, BrightGreen),
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+              Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = BrightGreen, modifier = Modifier.size(18.dp))
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                text = "Finished the entire track!",
+                style = MaterialTheme.typography.labelLarge,
+                color = MoonLight,
+              )
+            }
+          }
+        }
+
+        // Asset & Verdict header
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(
+            text = "${result.asset.name} (${result.asset.symbol}) · ${result.range.label}",
+            style = MaterialTheme.typography.labelLarge,
+            color = StarDust3,
+          )
+          Text(
+            text = result.verdict.title,
+            style = MaterialTheme.typography.displayMedium,
+            color = MoonLight,
+            modifier = Modifier.testTag("report_verdict_title"),
+          )
+          Text(
+            text = result.verdict.summary,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MoonLight,
+          )
+        }
+
+        // Big Survival % Ring
+        Box(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Box(modifier = Modifier.size(168.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+              val strokeW = 14.dp.toPx()
+              drawArc(
+                color = StarDust7,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+              )
+              drawArc(
+                color = verdictAccent,
+                startAngle = -90f,
+                sweepAngle = 360f * ringProgress,
+                useCenter = false,
+                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+              )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Text(
+                text = "${result.survivalPct}%",
+                style = MaterialTheme.typography.displayMedium.tabular,
+                color = MoonLight,
+                modifier = Modifier.testTag("report_survival_pct"),
+              )
+              Text(
+                text = "survived",
+                style = MaterialTheme.typography.bodySmall,
+                color = StarDust3,
+              )
+            }
+          }
+        }
+
+        // Plain-English sentence template
+        val worstInt = result.maxDropPct.roundToInt()
+        val underwaterInt = result.daysUnderwaterPct.roundToInt()
+        Surface(
+          shape = RoundedCornerShape(16.dp),
+          color = MoonNight.copy(alpha = 0.65f),
+          border = BorderStroke(1.dp, StarDust7),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text =
+                "If you had bought at the start of this ride, you would have been down $worstInt% at the worst moment and under your buy price for $underwaterInt% of the time.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MoonLight,
+            )
+            val recapText =
+              if (result.hazardsTotal > 0) {
+                val noun = if (result.hasLiquidityDrops) "liquidity drops" else "drops"
+                "You cleared ${result.hazardsCleared} of ${result.hazardsTotal} $noun."
+              } else {
+                "Calm track with 0 major drops."
+              }
+            Text(
+              text = recapText,
+              style = MaterialTheme.typography.labelLarge.tabular,
+              color = verdictAccent,
+              modifier = Modifier.testTag("report_hazard_recap"),
+            )
+          }
+        }
+
+        // Four StatCards with 60ms stagger
+        val cards =
+          listOf(
+            Triple("Worst drop", "-$worstInt%", Tongue),
+            Triple("Time underwater", "$underwaterInt%", MoonLight),
+            Triple(
+              "Return from start",
+              "${if (result.riddenReturnPct >= 0) "+" else ""}${result.riddenReturnPct.roundToInt()}%",
+              if (result.riddenReturnPct >= 0) BrightGreen else Tongue,
+            ),
+            Triple("Best day", "+${result.bestMovePct.roundToInt()}%", BrightGreen),
+          )
+
+        for (rowIdx in 0..1) {
+          AnimatedVisibility(
+            visible = revealed,
+            enter =
+              if (reduceMotion) {
+                fadeIn(MotionTokens.fastFadeTween())
+              } else {
+                fadeIn(tween(220, delayMillis = rowIdx * MotionTokens.STAT_CARD_STAGGER_MS)) +
+                  slideInVertically(
+                    tween(220, delayMillis = rowIdx * MotionTokens.STAT_CARD_STAGGER_MS),
+                  ) { 24 }
+              },
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              val first = cards[rowIdx * 2]
+              val second = cards[rowIdx * 2 + 1]
+              StatCard(
+                label = first.first,
+                value = first.second,
+                valueColor = first.third,
+                modifier = Modifier.weight(1f),
+              )
+              StatCard(
+                label = second.first,
+                value = second.second,
+                valueColor = second.third,
+                modifier = Modifier.weight(1f),
+              )
+            }
+          }
+        }
+
+        // Actions in lower half: Ride again, Seal this ride (disabled Phase 6), Buy (disabled Phase 7), Share
+        TailrideButton(
+          text = "Ride again",
+          onClick = onRideAgain,
+          testTag = "report_ride_again_button",
+        )
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          OutlinedButton(
+            onClick = {
+              if (!isSharing) {
+                isSharing = true
+                scope.launch {
+                  try {
+                    ShareCardRenderer.renderAndShare(context, result)
+                  } finally {
+                    isSharing = false
+                  }
+                }
+              }
+            },
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, StarDust7),
+            colors =
+              ButtonDefaults.outlinedButtonColors(
+                containerColor = StarDust9,
+                contentColor = MoonLight,
+              ),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier =
+              Modifier
+                .weight(1f)
+                .height(52.dp)
+                .testTag("report_share_button"),
+          ) {
+            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = if (isSharing) "Preparing" else "Share",
+              style = MaterialTheme.typography.labelLarge,
+            )
+          }
+
+          OutlinedButton(
+            onClick = onDone,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, StarDust7),
+            colors =
+              ButtonDefaults.outlinedButtonColors(
+                containerColor = StarDust9,
+                contentColor = MoonLight,
+              ),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier =
+              Modifier
+                .weight(1f)
+                .height(52.dp)
+                .testTag("report_done_button"),
+          ) {
+            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = "Home", style = MaterialTheme.typography.labelLarge)
+          }
+        }
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          OutlinedButton(
+            onClick = {},
+            enabled = false,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, StarDust7),
+            colors =
+              ButtonDefaults.outlinedButtonColors(
+                disabledContainerColor = StarDust9.copy(alpha = 0.6f),
+                disabledContentColor = StarDust3,
+              ),
+            modifier =
+              Modifier
+                .weight(1f)
+                .height(52.dp)
+                .testTag("report_seal_button"),
+          ) {
+            Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = "Seal ride (Phase 6)",
+              style = MaterialTheme.typography.labelMedium,
+            )
+          }
+
+          OutlinedButton(
+            onClick = {},
+            enabled = false,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, StarDust7),
+            colors =
+              ButtonDefaults.outlinedButtonColors(
+                disabledContainerColor = StarDust9.copy(alpha = 0.6f),
+                disabledContentColor = StarDust3,
+              ),
+            modifier =
+              Modifier
+                .weight(1f)
+                .height(52.dp)
+                .testTag("report_buy_button"),
+          ) {
+            Icon(
+              Icons.Rounded.ShoppingBag,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = "Buy (Phase 7)",
+              style = MaterialTheme.typography.labelMedium,
+            )
+          }
+        }
+
+        Text(
+          text = stringResource(R.string.disclaimer_nfa),
+          style = MaterialTheme.typography.bodySmall,
+          color = StarDust3,
+        )
+      }
+
+      AttributionFooter(showGeckoTerminal = result.onchainDataPresent)
+    }
+
+    // One confetti burst on 100% survival (<= 60 pieces, 1.4s, disabled when Reduce Motion is ON)
+    if (result.survivalPct == 100 && !reduceMotion && confettiProgress in 0.01f..0.99f) {
+      ConfettiBurstOverlay(progress = confettiProgress, modifier = Modifier.fillMaxSize())
+    }
+  }
+}
+
+@Composable
+private fun ConfettiBurstOverlay(
+  progress: Float,
+  modifier: Modifier = Modifier,
+) {
+  val palette = remember { listOf(BrightGreen, Yellow, Sky, Pink, Purple, Lambo) }
+  Canvas(modifier = modifier) {
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.28f
+    val count = 54
+    for (i in 0 until count) {
+      val angle = (i * 137.5f) * (Math.PI / 180.0)
+      val speed = 180f + (i % 7) * 55f
+      val px = cx + (cos(angle) * speed * progress).toFloat()
+      val py = cy + (sin(angle) * speed * progress + 360f * progress * progress).toFloat()
+      val alpha = (1f - progress).coerceIn(0f, 1f)
+      drawRect(
+        color = palette[i % palette.size].copy(alpha = alpha),
+        topLeft = Offset(px, py),
+        size = Size(10f, 14f),
+      )
+    }
+  }
+}

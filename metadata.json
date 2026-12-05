@@ -1,0 +1,6 @@
+{
+  "name": "Tailride",
+  "description": "Test-drive any token's real price history as a one-thumb game before you buy it.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

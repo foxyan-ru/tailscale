@@ -1,0 +1,351 @@
+package app.tailride.ui
+
+import android.net.Uri
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import app.tailride.ui.components.WalletNotInstalledDialog
+import app.tailride.ui.screens.AboutScreen
+import app.tailride.ui.screens.GarageScreen
+import app.tailride.ui.screens.HomeScreen
+import app.tailride.ui.screens.MyRidesScreen
+import app.tailride.ui.screens.ReportScreen
+import app.tailride.ui.screens.RideScreen
+import app.tailride.ui.theme.GeckoGreen
+import app.tailride.ui.theme.LocalReduceMotion
+import app.tailride.ui.theme.MoonLight
+import app.tailride.ui.theme.MoonNight
+import app.tailride.ui.theme.MotionTokens
+import app.tailride.ui.theme.StarDust3
+import app.tailride.ui.theme.StarDust7
+import app.tailride.ui.theme.StarDust9
+import app.tailride.ui.theme.blendWithMoonNight
+import app.tailride.ui.theme.rememberEffectiveReduceMotion
+import com.example.R
+import kotlin.math.roundToInt
+
+object TailrideRoutes {
+  const val HOME = "home"
+  const val GARAGE = "garage/{assetKey}"
+  const val RIDE = "ride/{assetKey}/{range}?rookieAssist={rookieAssist}"
+  const val REPORT = "report/{rideId}"
+  const val MY_RIDES = "myrides"
+  const val ABOUT = "about"
+
+  fun garage(assetKey: String): String = "garage/${Uri.encode(assetKey)}"
+
+  fun ride(assetKey: String, range: String, rookieAssist: Boolean = true): String =
+    "ride/${Uri.encode(assetKey)}/${Uri.encode(range)}?rookieAssist=$rookieAssist"
+
+  fun report(rideId: String): String = "report/${Uri.encode(rideId)}"
+}
+
+private data class BottomNavTab(
+  val route: String,
+  val labelRes: Int,
+  val activeIcon: ImageVector,
+  val inactiveIcon: ImageVector,
+  val testTag: String,
+)
+
+private val TopLevelTabs =
+  listOf(
+    BottomNavTab(
+      route = TailrideRoutes.HOME,
+      labelRes = R.string.nav_home,
+      activeIcon = Icons.Rounded.Explore,
+      inactiveIcon = Icons.Outlined.Explore,
+      testTag = "nav_home",
+    ),
+    BottomNavTab(
+      route = TailrideRoutes.MY_RIDES,
+      labelRes = R.string.nav_my_rides,
+      activeIcon = Icons.Rounded.History,
+      inactiveIcon = Icons.Outlined.History,
+      testTag = "nav_my_rides",
+    ),
+    BottomNavTab(
+      route = TailrideRoutes.ABOUT,
+      labelRes = R.string.nav_about,
+      activeIcon = Icons.Rounded.Info,
+      inactiveIcon = Icons.Outlined.Info,
+      testTag = "nav_about",
+    ),
+  )
+
+@Composable
+fun TailrideApp(viewModel: MainViewModel) {
+  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val walletState by viewModel.walletState.collectAsStateWithLifecycle()
+  val rookieAssist by viewModel.rookieAssist.collectAsStateWithLifecycle()
+  val reduceMotionPref by viewModel.reduceMotionEnabled.collectAsStateWithLifecycle()
+  val rideHistory by viewModel.rideHistory.collectAsStateWithLifecycle()
+  val effectiveReduceMotion = rememberEffectiveReduceMotion(reduceMotionPref)
+  val navController = rememberNavController()
+  val navBackStackEntry by navController.currentBackStackEntryAsState()
+  val currentRoute = navBackStackEntry?.destination?.route
+  val snackbarHostState = remember { SnackbarHostState() }
+
+  LaunchedEffect(uiState.walletMessage) {
+    uiState.walletMessage?.let { msg ->
+      snackbarHostState.showSnackbar(msg)
+      viewModel.clearWalletMessage()
+    }
+  }
+
+  val showBottomBar =
+    currentRoute == TailrideRoutes.HOME ||
+      currentRoute == TailrideRoutes.MY_RIDES ||
+      currentRoute == TailrideRoutes.ABOUT
+
+  val slidePx = with(LocalDensity.current) { MotionTokens.ScreenSlideDistance.toPx().roundToInt() }
+
+  CompositionLocalProvider(LocalReduceMotion provides effectiveReduceMotion) {
+    Scaffold(
+      containerColor = MoonNight,
+      contentWindowInsets = WindowInsets.safeDrawing,
+      snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+      bottomBar = {
+        if (showBottomBar) {
+          Column(modifier = Modifier.background(StarDust9)) {
+            HorizontalDivider(thickness = 1.dp, color = StarDust7)
+            NavigationBar(
+              containerColor = StarDust9,
+              tonalElevation = 0.dp,
+            ) {
+              TopLevelTabs.forEach { tab ->
+                val selected = currentRoute == tab.route
+                NavigationBarItem(
+                  selected = selected,
+                  onClick = {
+                    if (!selected) {
+                      navController.navigate(tab.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                          saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                      }
+                    }
+                  },
+                  icon = {
+                    Icon(
+                      imageVector = if (selected) tab.activeIcon else tab.inactiveIcon,
+                      contentDescription = stringResource(tab.labelRes),
+                    )
+                  },
+                  label = {
+                    Text(
+                      text = stringResource(tab.labelRes),
+                      style = MaterialTheme.typography.labelSmall,
+                    )
+                  },
+                  colors =
+                    NavigationBarItemDefaults.colors(
+                      selectedIconColor = GeckoGreen,
+                      selectedTextColor = MoonLight,
+                      indicatorColor = GeckoGreen.blendWithMoonNight(0.12f),
+                      unselectedIconColor = StarDust3,
+                      unselectedTextColor = StarDust3,
+                    ),
+                  modifier = Modifier.testTag(tab.testTag),
+                )
+              }
+            }
+          }
+        }
+      },
+    ) { innerPadding ->
+      NavHost(
+        navController = navController,
+        startDestination = TailrideRoutes.HOME,
+        modifier = Modifier.fillMaxSize().padding(innerPadding),
+        enterTransition = {
+          if (effectiveReduceMotion) {
+            fadeIn(animationSpec = MotionTokens.fastFadeTween())
+          } else {
+            fadeIn(animationSpec = MotionTokens.standardTween()) +
+              slideInHorizontally(animationSpec = MotionTokens.slideOffsetTween()) { slidePx }
+          }
+        },
+        exitTransition = {
+          if (effectiveReduceMotion) {
+            fadeOut(animationSpec = MotionTokens.fastFadeTween())
+          } else {
+            fadeOut(animationSpec = MotionTokens.standardTween()) +
+              slideOutHorizontally(animationSpec = MotionTokens.slideOffsetTween()) { -slidePx }
+          }
+        },
+        popEnterTransition = {
+          if (effectiveReduceMotion) {
+            fadeIn(animationSpec = MotionTokens.fastFadeTween())
+          } else {
+            fadeIn(animationSpec = MotionTokens.standardTween()) +
+              slideInHorizontally(animationSpec = MotionTokens.slideOffsetTween()) { -slidePx }
+          }
+        },
+        popExitTransition = {
+          if (effectiveReduceMotion) {
+            fadeOut(animationSpec = MotionTokens.fastFadeTween())
+          } else {
+            fadeOut(animationSpec = MotionTokens.standardTween()) +
+              slideOutHorizontally(animationSpec = MotionTokens.slideOffsetTween()) { slidePx }
+          }
+        },
+      ) {
+        composable(TailrideRoutes.HOME) {
+          HomeScreen(
+            uiState = uiState,
+            walletState = walletState,
+            onSearchQueryChanged = viewModel::onSearchQueryChanged,
+            onWalletClick = viewModel::onWalletChipClick,
+            onAssetClick = { asset ->
+              navController.navigate(TailrideRoutes.garage(asset.assetKey))
+            },
+          )
+        }
+
+        composable(
+          route = TailrideRoutes.GARAGE,
+          arguments = listOf(navArgument("assetKey") { type = NavType.StringType }),
+        ) { backStackEntry ->
+          val assetKey = Uri.decode(backStackEntry.arguments?.getString("assetKey").orEmpty())
+          GarageScreen(
+            assetKey = assetKey,
+            rookieAssist = rookieAssist,
+            onRookieAssistChanged = viewModel::setRookieAssist,
+            walletState = walletState,
+            loadCourse = viewModel::loadCourse,
+            onBack = { navController.popBackStack() },
+            onWalletClick = viewModel::onWalletChipClick,
+            onStartRide = { key, range, assistEnabled ->
+              navController.navigate(TailrideRoutes.ride(key, range.code, assistEnabled))
+            },
+          )
+        }
+
+        composable(
+          route = TailrideRoutes.RIDE,
+          arguments =
+            listOf(
+              navArgument("assetKey") { type = NavType.StringType },
+              navArgument("range") { type = NavType.StringType },
+              navArgument("rookieAssist") {
+                type = NavType.BoolType
+                defaultValue = true
+              },
+            ),
+        ) { backStackEntry ->
+          val assetKey = Uri.decode(backStackEntry.arguments?.getString("assetKey").orEmpty())
+          val range = Uri.decode(backStackEntry.arguments?.getString("range").orEmpty())
+          val assistEnabled = backStackEntry.arguments?.getBoolean("rookieAssist") ?: true
+          RideScreen(
+            assetKey = assetKey,
+            rangeCode = range,
+            rookieAssist = assistEnabled,
+            walletState = walletState,
+            loadCourse = viewModel::loadCourse,
+            onBack = { navController.popBackStack() },
+            onRideCompleted = { result ->
+              viewModel.recordCompletedRide(result)
+              navController.navigate(TailrideRoutes.report(result.rideId)) {
+                popUpTo(TailrideRoutes.RIDE) { inclusive = true }
+              }
+            },
+          )
+        }
+
+        composable(
+          route = TailrideRoutes.REPORT,
+          arguments = listOf(navArgument("rideId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+          val rideId = Uri.decode(backStackEntry.arguments?.getString("rideId").orEmpty())
+          ReportScreen(
+            rideId = rideId,
+            loadRideResult = viewModel::loadRideResult,
+            onRideAgain = { key, rangeCode, assistEnabled ->
+              navController.navigate(TailrideRoutes.ride(key, rangeCode, assistEnabled)) {
+                popUpTo(TailrideRoutes.REPORT) { inclusive = true }
+              }
+            },
+            onDone = {
+              navController.popBackStack(TailrideRoutes.HOME, inclusive = false)
+            },
+          )
+        }
+
+        composable(TailrideRoutes.MY_RIDES) {
+          MyRidesScreen(
+            rides = rideHistory,
+            onRideClick = { rideId ->
+              navController.navigate(TailrideRoutes.report(rideId))
+            },
+            onBrowseHome = {
+              navController.navigate(TailrideRoutes.HOME) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                  saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+              }
+            },
+          )
+        }
+
+        composable(TailrideRoutes.ABOUT) {
+          AboutScreen(
+            reduceMotionEnabled = reduceMotionPref,
+            onReduceMotionChanged = viewModel::setReduceMotion,
+          )
+        }
+      }
+    }
+
+    if (uiState.showWalletNotInstalledDialog) {
+      WalletNotInstalledDialog(onDismiss = viewModel::dismissWalletDialog)
+    }
+  }
+}

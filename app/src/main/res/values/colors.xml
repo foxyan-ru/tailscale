@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="moon_night">#FF0D1217</color>
+    <color name="moon_light">#FFFFFFFF</color>
+    <color name="gecko_green">#FF4BCC00</color>
+    <color name="ic_launcher_bg">#FF0D1216</color>
+</resources>

@@ -1,0 +1,1212 @@
+package app.tailride.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.tailride.core.Course
+import app.tailride.core.EndReason
+import app.tailride.core.HazardType
+import app.tailride.core.LoadedCourse
+import app.tailride.core.RideResult
+import app.tailride.core.TimeRange
+import app.tailride.core.WalletState
+import app.tailride.data.CourseLoadResult
+import app.tailride.game.RideSession
+import app.tailride.game.RiderSnapshot
+import app.tailride.game.Stats
+import app.tailride.game.Tuning
+import app.tailride.ui.components.AttributionFooter
+import app.tailride.ui.components.SampleSnapshotBanner
+import app.tailride.ui.components.TailrideButton
+import app.tailride.ui.theme.Amber
+import app.tailride.ui.theme.BrightGreen
+import app.tailride.ui.theme.DeepBlue
+import app.tailride.ui.theme.DeepPurple
+import app.tailride.ui.theme.GeckoGreen
+import app.tailride.ui.theme.JetBrainsMonoFontFamily
+import app.tailride.ui.theme.Lambo
+import app.tailride.ui.theme.LocalReduceMotion
+import app.tailride.ui.theme.MoonLight
+import app.tailride.ui.theme.MoonNight
+import app.tailride.ui.theme.MotionTokens
+import app.tailride.ui.theme.Pink
+import app.tailride.ui.theme.Plum
+import app.tailride.ui.theme.Purple
+import app.tailride.ui.theme.Rust
+import app.tailride.ui.theme.Sky
+import app.tailride.ui.theme.StarDust3
+import app.tailride.ui.theme.StarDust7
+import app.tailride.ui.theme.StarDust8
+import app.tailride.ui.theme.StarDust9
+import app.tailride.ui.theme.Tongue
+import app.tailride.ui.theme.Yellow
+import app.tailride.ui.theme.assetAccentForKey
+import app.tailride.ui.theme.blendWithMoonNight
+import app.tailride.ui.theme.tabular
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private const val CHUNK_BINS = 40
+private const val PARTICLE_POOL_SIZE = 28
+
+private class TerrainChunk(
+  val startX: Float,
+  val endX: Float,
+  val fillPath: Path,
+  val risingPath: Path,
+  val fallingPath: Path,
+  val ticksPath: Path,
+  val cliffPath: Path,
+  val pumpPath: Path,
+  val mudX: FloatArray,
+  val mudY: FloatArray,
+)
+
+private class ChasmVisual(
+  val startX: Float,
+  val endX: Float,
+  val canvasRimY: Float,
+  val isEnd: Boolean,
+)
+
+private class BoostVisual(
+  val x: Float,
+  val canvasY: Float,
+)
+
+private class CheckpointVisual(
+  val x: Float,
+  val canvasY: Float,
+)
+
+private class CourseRenderCache(course: Course, terrain: app.tailride.game.TerrainLookup) {
+  val chunks: List<TerrainChunk>
+  val chasms: List<ChasmVisual>
+  val boosts: List<BoostVisual>
+  val checkpoints: List<CheckpointVisual>
+  val starXNorm: FloatArray
+  val starYNorm: FloatArray
+  val starRadius: FloatArray
+  val hillXNorm: FloatArray
+  val hillYNorm: FloatArray
+
+  init {
+    val xs = course.x
+    val ys = course.y
+    val n = xs.size
+    var minCanvasY = Float.POSITIVE_INFINITY
+    var maxCanvasY = Float.NEGATIVE_INFINITY
+    for (i in 0 until n) {
+      val cy = -ys[i] // Canvas +y is down, world +y is up
+      if (cy < minCanvasY) minCanvasY = cy
+      if (cy > maxCanvasY) maxCanvasY = cy
+    }
+    val bottomY = maxCanvasY + 1400f
+
+    val cliffBins = BooleanArray(n)
+    val pumpBins = BooleanArray(n)
+    val mudBins = BooleanArray(n)
+    val boostList = ArrayList<BoostVisual>()
+    val chasmList = ArrayList<ChasmVisual>()
+
+    for (h in course.hazards) {
+      when (h.type) {
+        HazardType.CLIFF -> cliffBins[h.binIndex.coerceIn(0, n - 1)] = true
+        HazardType.PUMP -> pumpBins[h.binIndex.coerceIn(0, n - 1)] = true
+        HazardType.MUD -> {
+          val lo = h.binIndex.coerceIn(0, n - 1)
+          val hi = h.endBinIndex.coerceIn(lo, n - 1)
+          for (k in lo..hi) mudBins[k] = true
+        }
+        HazardType.BOOST -> {
+          val idx = h.binIndex.coerceIn(0, n - 1)
+          boostList += BoostVisual(xs[idx], -ys[idx])
+        }
+        HazardType.CHASM,
+        HazardType.END_OF_LINE -> Unit
+      }
+    }
+
+    for (k in terrain.chasmStartX.indices) {
+      val sx = terrain.chasmStartX[k]
+      val ex = terrain.chasmEndX[k]
+      val ry = -terrain.chasmRimY[k]
+      val isEnd = ex >= terrain.maxX - 2f
+      chasmList += ChasmVisual(sx, ex, ry, isEnd)
+    }
+
+    val chunkList = ArrayList<TerrainChunk>()
+    var startBin = 0
+    while (startBin < n - 1) {
+      val endBin = min(n - 1, startBin + CHUNK_BINS)
+      val fillPath = Path()
+      val risingPath = Path()
+      val fallingPath = Path()
+      val ticksPath = Path()
+      val cliffPath = Path()
+      val pumpPath = Path()
+      val mudXs = ArrayList<Float>()
+      val mudYs = ArrayList<Float>()
+
+      var fillingSubpath = false
+      var subpathStartX = xs[startBin]
+
+      for (i in startBin until endBin) {
+        val x0 = xs[i]
+        val y0 = -ys[i]
+        val x1 = xs[i + 1]
+        val y1 = -ys[i + 1]
+        val midX = (x0 + x1) * 0.5f
+        val inChasm = terrain.chasmIndexAt(midX) >= 0
+
+        if (inChasm) {
+          if (fillingSubpath) {
+            fillPath.lineTo(x0, bottomY)
+            fillPath.lineTo(subpathStartX, bottomY)
+            fillPath.close()
+            fillingSubpath = false
+          }
+          continue
+        }
+
+        if (!fillingSubpath) {
+          subpathStartX = x0
+          fillPath.moveTo(x0, y0)
+          fillingSubpath = true
+        }
+        fillPath.lineTo(x1, y1)
+
+        val rising = ys[i + 1] >= ys[i]
+        val targetStroke = if (rising) risingPath else fallingPath
+        targetStroke.moveTo(x0, y0)
+        targetStroke.lineTo(x1, y1)
+
+        if (i % 4 == 0) {
+          val tickOffset = if (rising) -6f else 6f
+          ticksPath.moveTo(x1, y1)
+          ticksPath.lineTo(x1, y1 + tickOffset)
+        }
+
+        if (cliffBins[i + 1]) {
+          cliffPath.moveTo(x0, y0 - 3f)
+          cliffPath.lineTo(midX, (y0 + y1) * 0.5f - 10f)
+          cliffPath.lineTo(x1, y1 - 3f)
+        }
+
+        if (pumpBins[i + 1]) {
+          pumpPath.moveTo(x0, y0)
+          pumpPath.lineTo(x1, y1 - 6f)
+        }
+
+        if (mudBins[i]) {
+          mudXs += x0 + 3f
+          mudYs += y0 + 5f
+          mudXs += midX
+          mudYs += (y0 + y1) * 0.5f + 9f
+        }
+      }
+
+      if (fillingSubpath) {
+        fillPath.lineTo(xs[endBin], bottomY)
+        fillPath.lineTo(subpathStartX, bottomY)
+        fillPath.close()
+      }
+
+      chunkList +=
+        TerrainChunk(
+          startX = xs[startBin],
+          endX = xs[endBin],
+          fillPath = fillPath,
+          risingPath = risingPath,
+          fallingPath = fallingPath,
+          ticksPath = ticksPath,
+          cliffPath = cliffPath,
+          pumpPath = pumpPath,
+          mudX = mudXs.toFloatArray(),
+          mudY = mudYs.toFloatArray(),
+        )
+      startBin = endBin
+    }
+
+    chunks = chunkList
+    chasms = chasmList
+    boosts = boostList
+    checkpoints =
+      course.checkpoints.map { cpBin ->
+        val idx = cpBin.coerceIn(0, n - 1)
+        CheckpointVisual(xs[idx], -ys[idx])
+      }
+
+    // Deterministic parallax starfield and distant ridges
+    starXNorm = FloatArray(28) { idx -> ((idx * 37 + 11) % 100) / 100f }
+    starYNorm = FloatArray(28) { idx -> ((idx * 53 + 7) % 62) / 100f }
+    starRadius = FloatArray(28) { idx -> if (idx % 3 == 0) 2.5f else 1.5f }
+    hillXNorm = FloatArray(14) { idx -> idx / 13f }
+    hillYNorm = FloatArray(14) { idx -> 0.62f + ((idx * 19) % 14) / 100f }
+  }
+}
+
+private class Particle {
+  var active: Boolean = false
+  var x: Float = 0f
+  var y: Float = 0f
+  var vx: Float = 0f
+  var vy: Float = 0f
+  var life: Float = 0f
+  var maxLife: Float = 0.5f
+  var radius: Float = 4f
+  var kind: Int = 0 // 0=dust(StarDust3), 1=perfectStar(Yellow/Pink), 2=speedLine(Sky)
+}
+
+private class RideVisualState {
+  val snapshot = RiderSnapshot()
+  val particles = Array(PARTICLE_POOL_SIZE) { Particle() }
+  var particleCursor = 0
+  var squashTimer = 0f
+  var perfectPulseTimer = 0f
+  var perfectPulseX = 0f
+  var perfectPulseY = 0f
+  var crashFlashTimer = 0f
+  var rookieBannerTimer = 0f
+  var lastProcessedNormalTick = -1
+  var lastProcessedPerfectTick = -1
+  var lastProcessedBoostTick = -1
+  var lastProcessedRookieTick = -1
+  var lastProcessedCrashTick = -1
+
+  fun spawnParticle(x: Float, y: Float, vx: Float, vy: Float, life: Float, radius: Float, kind: Int) {
+    val p = particles[particleCursor]
+    particleCursor = (particleCursor + 1) % PARTICLE_POOL_SIZE
+    p.active = true
+    p.x = x
+    p.y = y
+    p.vx = vx
+    p.vy = vy
+    p.life = life
+    p.maxLife = life
+    p.radius = radius
+    p.kind = kind
+  }
+
+  fun updateParticles(dt: Float) {
+    for (i in particles.indices) {
+      val p = particles[i]
+      if (!p.active) continue
+      p.life -= dt
+      if (p.life <= 0f) {
+        p.active = false
+      } else {
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+      }
+    }
+    if (squashTimer > 0f) squashTimer = (squashTimer - dt).coerceAtLeast(0f)
+    if (perfectPulseTimer > 0f) perfectPulseTimer = (perfectPulseTimer - dt).coerceAtLeast(0f)
+    if (crashFlashTimer > 0f) crashFlashTimer = (crashFlashTimer - dt).coerceAtLeast(0f)
+    if (rookieBannerTimer > 0f) rookieBannerTimer = (rookieBannerTimer - dt).coerceAtLeast(0f)
+  }
+}
+
+@Composable
+fun RideScreen(
+  assetKey: String,
+  rangeCode: String,
+  rookieAssist: Boolean,
+  walletState: WalletState,
+  loadCourse: suspend (String, TimeRange) -> CourseLoadResult,
+  onBack: () -> Unit,
+  onRideCompleted: (RideResult) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val range = remember(rangeCode) { TimeRange.fromCode(rangeCode) }
+  var loadResult by remember { mutableStateOf<CourseLoadResult?>(null) }
+
+  LaunchedEffect(assetKey, range) {
+    loadResult = loadCourse(assetKey, range)
+  }
+
+  Column(modifier = modifier.fillMaxSize().background(MoonNight)) {
+    when (val res = loadResult) {
+      null -> {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+          CircularProgressIndicator(color = GeckoGreen)
+        }
+      }
+      is CourseLoadResult.Error -> {
+        Column(
+          modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+          verticalArrangement = Arrangement.Center,
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Text(res.message, style = MaterialTheme.typography.bodyLarge, color = StarDust3)
+          Spacer(modifier = Modifier.height(16.dp))
+          TailrideButton(text = "Back to Garage", onClick = onBack)
+        }
+      }
+      is CourseLoadResult.Success -> {
+        RidePlayfield(
+          loaded = res.loaded,
+          rookieAssist = rookieAssist,
+          isSeekerHolder = (walletState as? WalletState.Connected)?.isSeekerHolder == true,
+          onBack = onBack,
+          onRideCompleted = onRideCompleted,
+          modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
+      }
+    }
+
+    // Solid Moon Night attribution footer below terrain canvas (never over art)
+    AttributionFooter(showGeckoTerminal = false)
+  }
+}
+
+@Composable
+private fun RidePlayfield(
+  loaded: LoadedCourse,
+  rookieAssist: Boolean,
+  isSeekerHolder: Boolean,
+  onBack: () -> Unit,
+  onRideCompleted: (RideResult) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val course = loaded.course
+  val session = remember(course.courseId, rookieAssist) { RideSession(course, rookieAssist) }
+  val renderCache = remember(course.courseId) { CourseRenderCache(course, session.terrain) }
+  val visualState = remember(course.courseId, rookieAssist) { RideVisualState() }
+  val reduceMotion = LocalReduceMotion.current
+
+  val accent = assetAccentForKey(loaded.asset.assetKey)
+  val riderBodyColor = if (isSeekerHolder) Lambo else accent
+  val riderSledColor = if (isSeekerHolder) Amber else StarDust3
+
+  var frameTick by remember { mutableIntStateOf(0) }
+  var hudProgress by remember { mutableFloatStateOf(0f) }
+  var hudSpeed by remember { mutableIntStateOf(Tuning.START_SPEED.toInt()) }
+  var hudCombo by remember { mutableIntStateOf(1) }
+  var hudPoints by remember { mutableIntStateOf(0) }
+  var hudBin by remember { mutableIntStateOf(0) }
+  var hudRookieSaved by remember { mutableStateOf(false) }
+  var upcomingHazardLabel by remember { mutableStateOf<String?>(null) }
+
+  var debugTapCount by remember { mutableIntStateOf(0) }
+  var showDebugOverlay by remember { mutableStateOf(false) }
+  var debugTick by remember { mutableIntStateOf(0) }
+  var debugAngle by remember { mutableIntStateOf(0) }
+  var debugGrounded by remember { mutableStateOf(true) }
+
+  var finishedResult by remember { mutableStateOf<RideResult?>(null) }
+
+  val dateFormatter = remember { SimpleDateFormat("MMM yyyy", Locale.US) }
+
+  // Fixed-timestep 1/120s simulation loop driven by display vsync
+  LaunchedEffect(session) {
+    var lastNanos = 0L
+    var accumulator = 0f
+
+    while (true) {
+      withFrameNanos { frameNanos ->
+        if (lastNanos == 0L) {
+          lastNanos = frameNanos
+        }
+        val frameDt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+        lastNanos = frameNanos
+
+        if (!session.isFinished) {
+          accumulator += frameDt
+          var substeps = 0
+          while (accumulator >= Tuning.FIXED_DT && substeps < Tuning.MAX_SUBSTEPS_PER_FRAME) {
+            session.stepFixed()
+            accumulator -= Tuning.FIXED_DT
+            substeps++
+          }
+          if (substeps == Tuning.MAX_SUBSTEPS_PER_FRAME && accumulator > Tuning.FIXED_DT) {
+            accumulator = Tuning.FIXED_DT
+          }
+        }
+
+        val alpha = if (session.isFinished) 1f else (accumulator / Tuning.FIXED_DT).coerceIn(0f, 1f)
+        session.readInterpolated(alpha, visualState.snapshot)
+
+        // Check transient session events without per-frame allocations
+        if (session.lastNormalLandingTick != visualState.lastProcessedNormalTick) {
+          visualState.lastProcessedNormalTick = session.lastNormalLandingTick
+          visualState.squashTimer = 0.16f
+          if (!reduceMotion) {
+            repeat(5) { idx ->
+              visualState.spawnParticle(
+                x = visualState.snapshot.px - idx * 3f,
+                y = -visualState.snapshot.py,
+                vx = -45f - idx * 14f,
+                vy = -25f - (idx % 3) * 18f,
+                life = 0.35f,
+                radius = 4f,
+                kind = 0,
+              )
+            }
+          }
+        }
+        if (session.lastPerfectLandingTick != visualState.lastProcessedPerfectTick) {
+          visualState.lastProcessedPerfectTick = session.lastPerfectLandingTick
+          visualState.squashTimer = 0.16f
+          visualState.perfectPulseTimer = 0.45f
+          visualState.perfectPulseX = visualState.snapshot.px
+          visualState.perfectPulseY = -visualState.snapshot.py
+          if (!reduceMotion) {
+            repeat(8) { idx ->
+              val angle = idx * 0.785f
+              visualState.spawnParticle(
+                x = visualState.snapshot.px,
+                y = -visualState.snapshot.py,
+                vx = kotlin.math.cos(angle) * 110f,
+                vy = kotlin.math.sin(angle) * 110f,
+                life = 0.45f,
+                radius = 4.5f,
+                kind = 1,
+              )
+            }
+          }
+        }
+        if (session.lastBoostTick != visualState.lastProcessedBoostTick) {
+          visualState.lastProcessedBoostTick = session.lastBoostTick
+          if (!reduceMotion) {
+            repeat(4) { idx ->
+              visualState.spawnParticle(
+                x = visualState.snapshot.px - 10f,
+                y = -visualState.snapshot.py - 12f + idx * 8f,
+                vx = -220f,
+                vy = 0f,
+                life = 0.28f,
+                radius = 3f,
+                kind = 2,
+              )
+            }
+          }
+        }
+        if (session.lastRookieSaveTick != visualState.lastProcessedRookieTick) {
+          visualState.lastProcessedRookieTick = session.lastRookieSaveTick
+          visualState.rookieBannerTimer = 1.6f
+          hudRookieSaved = true
+        }
+        if (session.lastCrashTick != visualState.lastProcessedCrashTick) {
+          visualState.lastProcessedCrashTick = session.lastCrashTick
+          visualState.crashFlashTimer = 0.25f
+        }
+
+        visualState.updateParticles(frameDt)
+        frameTick++
+
+        // Throttled HUD updates (~15 Hz or on change)
+        if (frameTick % 4 == 0 || session.isFinished) {
+          val maxX = max(1f, session.terrain.maxX)
+          hudProgress = (visualState.snapshot.px / maxX).coerceIn(0f, 1f)
+          hudSpeed = visualState.snapshot.speed.roundToInt()
+          hudCombo = visualState.snapshot.combo
+          hudPoints = visualState.snapshot.points
+          hudBin = session.terrain.binForX(visualState.snapshot.px)
+          debugTick = session.tick
+          debugAngle = session.angleDeg.roundToInt()
+          debugGrounded = session.grounded
+          if (visualState.rookieBannerTimer <= 0f && hudRookieSaved) {
+            hudRookieSaved = false
+          }
+
+          // Plain-English approaching hazard label
+          val px = visualState.snapshot.px
+          var foundLabel: String? = null
+          for (h in course.hazards) {
+            val hx = course.x[h.binIndex.coerceIn(0, course.x.lastIndex)]
+            val dist = hx - px
+            if (dist in 20f..360f) {
+              foundLabel =
+                when (h.type) {
+                  HazardType.CLIFF -> "Sharp drop ahead"
+                  HazardType.CHASM -> "Liquidity drop ahead"
+                  HazardType.END_OF_LINE -> "The end ahead"
+                  HazardType.PUMP -> "Launch ramp ahead"
+                  HazardType.BOOST -> "Volume boost ahead"
+                  HazardType.MUD -> "Sticky flat ahead"
+                }
+              break
+            }
+          }
+          upcomingHazardLabel = foundLabel
+        }
+
+        if (session.isFinished && finishedResult == null) {
+          val reason = session.endReason ?: EndReason.FINISHED
+          val endBin =
+            if (reason == EndReason.FINISHED) {
+              (course.x.size - 1).coerceAtLeast(0)
+            } else {
+              session.terrain.binForX(visualState.snapshot.px)
+            }
+          val riddenStats = Stats.computeRiddenPriceStats(course, endBin)
+          val verdict = Stats.computeVerdict(course, riddenStats, reason)
+          val hazardRecap = Stats.computeHazardRecap(course, endBin, reason)
+          finishedResult =
+            RideResult(
+              rideId = "${course.courseId}_${System.currentTimeMillis()}",
+              asset = loaded.asset,
+              range = loaded.course.range,
+              rookieAssist = rookieAssist,
+              survivalPct = session.survivalPct,
+              verdict = verdict,
+              maxDropPct = riddenStats.maxDrawdownPct,
+              riddenReturnPct = riddenStats.returnPct,
+              daysUnderwaterPct = riddenStats.daysUnderwaterPct,
+              bestMovePct = riddenStats.bestBinMovePct,
+              hazardsCleared = hazardRecap.cleared,
+              hazardsTotal = hazardRecap.total,
+              hasLiquidityDrops = hazardRecap.hasLiquidityDrops,
+              endBinIndex = endBin,
+              perfectLandings = session.perfectLandings,
+              crashes = session.crashes,
+              durationSec = session.durationSeconds,
+              distanceMeters = (session.distance / 10f).roundToInt(),
+              airtimeSeconds = session.airtimeSeconds,
+              bestCombo = session.bestCombo,
+              points = session.points,
+              endReason = reason,
+              endMessage = session.endMessage,
+              inputHash = session.computeInputHash(),
+              courseHash = course.courseHash,
+              completedAtMs = System.currentTimeMillis(),
+              isSampleSnapshot = loaded.isSampleSnapshot,
+              snapshotDateLabel = loaded.snapshotDateLabel,
+              onchainDataPresent = loaded.onchainDataPresent,
+              terrainX = course.x,
+              terrainY = course.y,
+            )
+        }
+      }
+    }
+  }
+
+  val comboScale by
+    animateFloatAsState(
+      targetValue = if (hudCombo > 1 && !reduceMotion) 1.08f else 1f,
+      animationSpec = MotionTokens.playfulSpring(),
+      label = "combo_pop",
+    )
+
+  Box(
+    modifier =
+      modifier
+        .pointerInput(session) {
+          awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            session.setHeld(true)
+            while (true) {
+              val event = awaitPointerEvent()
+              if (event.changes.none { it.pressed }) {
+                break
+              }
+            }
+            session.setHeld(false)
+          }
+        }
+        .testTag("ride_playfield"),
+  ) {
+    // 60 fps Terrain & Rider Canvas (zero per-frame allocations)
+    Canvas(modifier = Modifier.fillMaxSize()) {
+      // Read frameTick so ONLY Canvas redraws at 60 fps
+      val tickRead = frameTick
+      val rx = visualState.snapshot.px
+      val ryCanvas = -visualState.snapshot.py
+      val maxX = max(1f, session.terrain.maxX)
+      val progress = (rx / maxX).coerceIn(0f, 1f)
+
+      // Sky blends by ride progress: DeepBlue -> DeepPurple -> Plum
+      val baseSky =
+        if (progress < 0.5f) {
+          lerp(DeepBlue, DeepPurple, progress * 2f)
+        } else {
+          lerp(DeepPurple, Plum, (progress - 0.5f) * 2f)
+        }
+      val tintedSky = lerp(baseSky, accent, 0.08f)
+      drawRect(color = tintedSky, size = size)
+
+      // 3 Parallax layers (stars 0.6, clouds 0.4, distant hills 0.2), frozen if reduceMotion
+      val parallaxBase = if (reduceMotion) 0f else rx
+      drawParallaxLayers(renderCache, parallaxBase, tintedSky)
+
+      // Camera: 35% look-ahead and slight zoom-out with speed & altitude
+      val speedRatio = ((visualState.snapshot.speed - 140f) / 450f).coerceIn(0f, 1f)
+      val altRatio = (visualState.snapshot.py / 600f).coerceIn(0f, 1f)
+      val zoom = (1.0f - speedRatio * 0.18f - altRatio * 0.10f).coerceIn(0.68f, 1.0f)
+
+      val shakeOffsetX =
+        if (!reduceMotion && visualState.crashFlashTimer > 0f) {
+          val phase = if (tickRead % 2 == 0) 1f else -1f
+          phase * MotionTokens.MaxCrashShakeDp.dp.toPx() * (visualState.crashFlashTimer / 0.25f)
+        } else {
+          0f
+        }
+
+      val riderScreenX = size.width * 0.30f // 35% look-ahead offset from center
+      val riderScreenY = size.height * 0.58f
+      val cameraWorldX = rx - (riderScreenX / zoom)
+      val cameraWorldY = ryCanvas - (riderScreenY / zoom)
+      val visibleMinX = cameraWorldX - 80f
+      val visibleMaxX = cameraWorldX + (size.width / zoom) + 80f
+
+      withTransform({
+        translate(left = shakeOffsetX, top = 0f)
+        scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
+        translate(left = -cameraWorldX, top = -cameraWorldY)
+      }) {
+        // Draw visible precomputed terrain chunks ONLY
+        val chunks = renderCache.chunks
+        for (i in chunks.indices) {
+          val c = chunks[i]
+          if (c.endX < visibleMinX || c.startX > visibleMaxX) continue
+          drawPath(c.fillPath, color = StarDust9)
+          drawPath(
+            c.risingPath,
+            color = BrightGreen,
+            style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+          )
+          drawPath(
+            c.fallingPath,
+            color = Tongue,
+            style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+          )
+          drawPath(
+            c.ticksPath,
+            color = MoonLight.copy(alpha = 0.45f),
+            style = Stroke(width = 2f, cap = StrokeCap.Round),
+          )
+          drawPath(
+            c.cliffPath,
+            color = Tongue,
+            style = Stroke(width = 6f, cap = StrokeCap.Round),
+          )
+          drawPath(
+            c.pumpPath,
+            color = Yellow.copy(alpha = 0.45f),
+            style = Stroke(width = 10f, cap = StrokeCap.Round),
+          )
+          drawPath(
+            c.pumpPath,
+            color = Lambo,
+            style = Stroke(width = 5f, cap = StrokeCap.Round),
+          )
+          for (mIdx in c.mudX.indices) {
+            drawCircle(
+              color = if (mIdx % 2 == 0) Rust else Amber,
+              radius = 3f,
+              center = Offset(c.mudX[mIdx], c.mudY[mIdx]),
+            )
+          }
+        }
+
+        // Draw visible Chasms
+        for (i in renderCache.chasms.indices) {
+          val ch = renderCache.chasms[i]
+          if (ch.endX < visibleMinX || ch.startX > visibleMaxX) continue
+          val w = (ch.endX - ch.startX).coerceAtLeast(4f)
+          drawRect(
+            color = DeepPurple,
+            topLeft = Offset(ch.startX, ch.canvasRimY),
+            size = Size(w, 1200f),
+          )
+          drawLine(
+            color = Pink,
+            start = Offset(ch.startX, ch.canvasRimY),
+            end = Offset(ch.startX, ch.canvasRimY + 120f),
+            strokeWidth = 4f,
+            cap = StrokeCap.Round,
+          )
+          drawLine(
+            color = Pink,
+            start = Offset(ch.endX, ch.canvasRimY),
+            end = Offset(ch.endX, ch.canvasRimY + 120f),
+            strokeWidth = 4f,
+            cap = StrokeCap.Round,
+          )
+        }
+
+        // Draw visible Boost chevrons
+        for (i in renderCache.boosts.indices) {
+          val b = renderCache.boosts[i]
+          if (b.x < visibleMinX || b.x > visibleMaxX) continue
+          drawLine(
+            color = Sky,
+            start = Offset(b.x - 6f, b.canvasY - 12f),
+            end = Offset(b.x + 2f, b.canvasY - 6f),
+            strokeWidth = 3f,
+            cap = StrokeCap.Round,
+          )
+          drawLine(
+            color = Sky,
+            start = Offset(b.x + 2f, b.canvasY - 6f),
+            end = Offset(b.x - 6f, b.canvasY),
+            strokeWidth = 3f,
+            cap = StrokeCap.Round,
+          )
+        }
+
+        // Draw visible Yellow Checkpoint flags
+        for (i in renderCache.checkpoints.indices) {
+          val cp = renderCache.checkpoints[i]
+          if (cp.x < visibleMinX || cp.x > visibleMaxX) continue
+          drawLine(
+            color = MoonLight,
+            start = Offset(cp.x, cp.canvasY),
+            end = Offset(cp.x, cp.canvasY - 36f),
+            strokeWidth = 3f,
+            cap = StrokeCap.Round,
+          )
+          drawRect(
+            color = Yellow,
+            topLeft = Offset(cp.x, cp.canvasY - 36f),
+            size = Size(16f, 11f),
+          )
+        }
+
+        // Perfect landing ring pulse
+        if (visualState.perfectPulseTimer > 0f && !reduceMotion) {
+          val pulseProgress = 1f - (visualState.perfectPulseTimer / 0.45f)
+          drawCircle(
+            color = BrightGreen.copy(alpha = (1f - pulseProgress) * 0.85f),
+            radius = 18f + pulseProgress * 48f,
+            center = Offset(visualState.perfectPulseX, visualState.perfectPulseY),
+            style = Stroke(width = 4f),
+          )
+        }
+
+        // Particle pool
+        for (i in visualState.particles.indices) {
+          val p = visualState.particles[i]
+          if (!p.active) continue
+          val alpha = (p.life / p.maxLife).coerceIn(0f, 1f)
+          when (p.kind) {
+            0 -> drawCircle(StarDust3.copy(alpha = alpha), p.radius, Offset(p.x, p.y))
+            1 ->
+              drawCircle(
+                (if (i % 2 == 0) Yellow else Pink).copy(alpha = alpha),
+                p.radius,
+                Offset(p.x, p.y),
+              )
+            2 ->
+              drawLine(
+                Sky.copy(alpha = alpha),
+                Offset(p.x, p.y),
+                Offset(p.x - 24f, p.y),
+                strokeWidth = 3f,
+                cap = StrokeCap.Round,
+              )
+          }
+        }
+
+        // Rider on hover-sled with squash & stretch
+        val squashAmt =
+          if (!reduceMotion && visualState.squashTimer > 0f) {
+            visualState.squashTimer / 0.16f
+          } else {
+            0f
+          }
+        val sx = 1f + (MotionTokens.LandingSquashX - 1f) * squashAmt
+        val sy = 1f + (MotionTokens.LandingSquashY - 1f) * squashAmt
+        val tiltDeg = -visualState.snapshot.angleDeg.coerceIn(-70f, 70f)
+
+        withTransform({
+          translate(left = rx, top = ryCanvas - 14f)
+          rotate(degrees = tiltDeg, pivot = Offset.Zero)
+          scale(scaleX = sx, scaleY = sy, pivot = Offset(0f, 14f))
+        }) {
+          // Hover sled
+          drawLine(
+            color = riderSledColor,
+            start = Offset(-16f, 11f),
+            end = Offset(18f, 9f),
+            strokeWidth = 4.5f,
+            cap = StrokeCap.Round,
+          )
+          // Round rider body
+          drawCircle(color = riderBodyColor, radius = 12f, center = Offset(0f, -2f))
+          drawCircle(
+            color = MoonNight,
+            radius = 12f,
+            center = Offset(0f, -2f),
+            style = Stroke(width = 2f),
+          )
+          // White eyes
+          drawCircle(color = MoonLight, radius = 2.6f, center = Offset(2f, -4f))
+          drawCircle(color = MoonLight, radius = 2.6f, center = Offset(7.5f, -4f))
+        }
+      }
+
+      // Crash 12% Tongue tint flash
+      if (visualState.crashFlashTimer > 0f) {
+        drawRect(color = Tongue.copy(alpha = 0.12f), size = size)
+      }
+    }
+
+    // HUD top bar (5 taps toggles debug overlay)
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      if (loaded.isSampleSnapshot) {
+        SampleSnapshotBanner(dateLabel = loaded.snapshotDateLabel)
+      }
+
+      Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MoonNight.copy(alpha = 0.86f),
+        border = BorderStroke(1.dp, StarDust7),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clickable(
+              interactionSource = remember { MutableInteractionSource() },
+              indication = null,
+            ) {
+              debugTapCount++
+              if (debugTapCount >= 5) {
+                showDebugOverlay = !showDebugOverlay
+                debugTapCount = 0
+              }
+            }
+            .testTag("ride_hud_bar"),
+      ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            IconButton(
+              onClick = onBack,
+              modifier = Modifier.size(48.dp).testTag("ride_back_button"),
+            ) {
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Exit ride",
+                tint = MoonLight,
+              )
+            }
+
+            val price = course.binPrices.getOrNull(hudBin) ?: course.stats.startPrice
+            val ts = course.binTimestamps.getOrNull(hudBin) ?: 0L
+            val dateText = if (ts > 0L) dateFormatter.format(Date(ts)) else course.range.label
+
+            Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
+              Text(
+                text = "${loaded.asset.symbol} · $dateText",
+                style = MaterialTheme.typography.labelMedium,
+                color = StarDust3,
+              )
+              Text(
+                text = formatHudPrice(price),
+                style = MaterialTheme.typography.titleMedium.tabular,
+                color = MoonLight,
+              )
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
+              Text(
+                text = "$hudSpeed u/s",
+                style = MaterialTheme.typography.labelLarge.tabular,
+                color = Sky,
+              )
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                if (hudCombo > 1) {
+                  Surface(
+                    shape = CircleShape,
+                    color = BrightGreen.blendWithMoonNight(0.24f),
+                    border = BorderStroke(1.dp, BrightGreen),
+                    modifier = Modifier.scale(comboScale),
+                  ) {
+                    Text(
+                      text = "x$hudCombo",
+                      style = MaterialTheme.typography.labelSmall.tabular,
+                      color = BrightGreen,
+                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                  }
+                  Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(
+                  text = "$hudPoints pts",
+                  style = MaterialTheme.typography.labelMedium.tabular,
+                  color = MoonLight,
+                )
+              }
+            }
+          }
+
+          Spacer(modifier = Modifier.height(6.dp))
+
+          // Progress bar with Yellow checkpoint dots
+          RideProgressBar(
+            progress = hudProgress,
+            checkpointFractions = Tuning.CHECKPOINT_FRACTIONS,
+            modifier = Modifier.fillMaxWidth().height(10.dp),
+          )
+        }
+      }
+
+      // Approaching hazard callout
+      AnimatedVisibility(
+        visible = upcomingHazardLabel != null && finishedResult == null,
+        enter = fadeIn(),
+        exit = fadeOut(),
+      ) {
+        upcomingHazardLabel?.let { label ->
+          Surface(
+            shape = CircleShape,
+            color = Tongue.blendWithMoonNight(0.24f),
+            border = BorderStroke(1.dp, Tongue),
+          ) {
+            Text(
+              text = label,
+              style = MaterialTheme.typography.labelMedium,
+              color = MoonLight,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+          }
+        }
+      }
+
+      AnimatedVisibility(visible = hudRookieSaved) {
+        Surface(
+          shape = CircleShape,
+          color = GeckoGreen.blendWithMoonNight(0.24f),
+          border = BorderStroke(1.dp, GeckoGreen),
+        ) {
+          Text(
+            text = "Rookie assist saved you at the last checkpoint",
+            style = MaterialTheme.typography.labelMedium,
+            color = MoonLight,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+          )
+        }
+      }
+
+      if (showDebugOverlay) {
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color = MoonNight.copy(alpha = 0.90f),
+          border = BorderStroke(1.dp, StarDust7),
+          modifier = Modifier.testTag("ride_debug_overlay"),
+        ) {
+          Text(
+            text =
+              "tick=$debugTick  spd=$hudSpeed  ang=${debugAngle}°  grounded=$debugGrounded",
+            style =
+              MaterialTheme.typography.bodySmall.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+              ).tabular,
+            color = BrightGreen,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+          )
+        }
+      }
+    }
+
+    // Bottom hint while riding
+    if (finishedResult == null) {
+      Surface(
+        shape = CircleShape,
+        color = MoonNight.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, StarDust7),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+      ) {
+        Text(
+          text = "Hold to dive · Release to float",
+          style = MaterialTheme.typography.labelMedium,
+          color = StarDust3,
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+      }
+    }
+
+    // End-of-ride overlay with direct transition to Report
+    finishedResult?.let { result ->
+      Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = StarDust9,
+        border = BorderStroke(1.dp, StarDust7),
+        modifier =
+          Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .padding(16.dp)
+            .testTag("ride_end_card"),
+      ) {
+        Column(
+          modifier = Modifier.padding(20.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            text = result.verdict.title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = if (result.endReason == EndReason.FINISHED) BrightGreen else Tongue,
+          )
+          Text(
+            text = result.endMessage ?: result.verdict.summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MoonLight,
+          )
+          Text(
+            text = "Survived ${result.survivalPct}% · ${result.points} pts · ${result.perfectLandings} perfect landings",
+            style = MaterialTheme.typography.labelMedium.tabular,
+            color = StarDust3,
+          )
+          Spacer(modifier = Modifier.height(4.dp))
+          TailrideButton(
+            text = "See ride report",
+            onClick = { onRideCompleted(result) },
+            testTag = "ride_view_report_button",
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun RideProgressBar(
+  progress: Float,
+  checkpointFractions: DoubleArray,
+  modifier: Modifier = Modifier,
+) {
+  Canvas(modifier = modifier) {
+    val cy = size.height * 0.5f
+    drawLine(
+      color = StarDust8,
+      start = Offset(0f, cy),
+      end = Offset(size.width, cy),
+      strokeWidth = 4.dp.toPx(),
+      cap = StrokeCap.Round,
+    )
+    drawLine(
+      color = BrightGreen,
+      start = Offset(0f, cy),
+      end = Offset(size.width * progress, cy),
+      strokeWidth = 4.dp.toPx(),
+      cap = StrokeCap.Round,
+    )
+    for (frac in checkpointFractions) {
+      val x = size.width * frac.toFloat()
+      val passed = progress >= frac.toFloat()
+      drawCircle(
+        color = if (passed) BrightGreen else Yellow,
+        radius = 4.dp.toPx(),
+        center = Offset(x, cy),
+      )
+    }
+  }
+}
+
+private fun DrawScope.drawParallaxLayers(
+  cache: CourseRenderCache,
+  cameraX: Float,
+  skyColor: Color,
+) {
+  // Layer 1: Stars (0.6x)
+  val starShift = (cameraX * MotionTokens.ParallaxSpeedRatios[2]) % size.width
+  for (i in cache.starXNorm.indices) {
+    var sx = cache.starXNorm[i] * size.width - starShift
+    if (sx < 0f) sx += size.width
+    val sy = cache.starYNorm[i] * size.height
+    drawCircle(
+      color = MoonLight.copy(alpha = 0.35f),
+      radius = cache.starRadius[i],
+      center = Offset(sx, sy),
+    )
+  }
+
+  // Layer 2: Soft clouds (0.4x)
+  val cloudColor = lerp(skyColor, Purple, 0.20f)
+  val cloudShift = (cameraX * MotionTokens.ParallaxSpeedRatios[1]) % (size.width + 200f)
+  for (i in 0..3) {
+    var cx = (i * size.width * 0.35f) - cloudShift
+    if (cx < -160f) cx += size.width + 200f
+    val cy = size.height * (0.22f + (i % 2) * 0.09f)
+    drawCircle(color = cloudColor, radius = 48f, center = Offset(cx, cy))
+    drawCircle(color = cloudColor, radius = 36f, center = Offset(cx + 38f, cy + 6f))
+  }
+
+  // Layer 3: Distant hills (0.2x)
+  val hillColor = lerp(skyColor, StarDust9, 0.45f)
+  val hillShift = (cameraX * MotionTokens.ParallaxSpeedRatios[0]) % (size.width * 0.5f)
+  for (i in cache.hillXNorm.indices) {
+    val hx = cache.hillXNorm[i] * size.width * 1.4f - hillShift
+    val hy = cache.hillYNorm[i] * size.height
+    drawCircle(color = hillColor, radius = 150f, center = Offset(hx, hy + 110f))
+  }
+}
+
+private fun formatHudPrice(price: Double): String =
+  when {
+    price >= 1000.0 -> String.format(Locale.US, "$%,.0f", price)
+    price >= 1.0 -> String.format(Locale.US, "$%.2f", price)
+    else -> String.format(Locale.US, "$%.4f", price)
+  }

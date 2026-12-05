@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Tailride</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_my_rides">My Rides</string>
+    <string name="nav_about">About</string>
+    <string name="connect_wallet">Connect</string>
+    <string name="connecting_wallet">Connecting</string>
+    <string name="sample_snapshot_banner">Sample snapshot · Dec 5, 2026 (dev fixture)</string>
+    <string name="attribution_coingecko">Powered by CoinGecko API</string>
+    <string name="attribution_geckoterminal">On-chain data provided by GeckoTerminal</string>
+    <string name="disclaimer_nfa">Not financial advice. Past rides do not predict future prices.</string>
+    <string name="search_hint">Search coins, Solana tokens, ETFs, gold</string>
+    <string name="daily_ride_badge">Daily ride</string>
+    <string name="daily_ride_title">Feel the last 30 days in 60 seconds</string>
+    <string name="daily_ride_subtitle">One thumb. Hold to tuck, release to jump. Survive the drops.</string>
+    <string name="featured_rides_title">Featured rides</string>
+    <string name="garage_range_label">Time range</string>
+    <string name="garage_rookie_assist">Rookie assist</string>
+    <string name="garage_rookie_assist_desc">Gentler landing windows and clear drop warnings</string>
+    <string name="garage_start_ride">Start ride</string>
+    <string name="garage_preview_label">Course preview</string>
+    <string name="wallet_dialog_title">Wallet needed to sign rides</string>
+    <string name="wallet_dialog_body">Install a Solana Mobile compatible wallet (like Phantom, Solflare, or Seed Vault) to connect and seal your rides on-chain.</string>
+    <string name="wallet_dialog_dismiss">Got it</string>
+</resources>
