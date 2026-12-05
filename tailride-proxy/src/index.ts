@@ -173,7 +173,8 @@ function handleError(error: unknown): Response {
         : status === 429
           ? "Upstream rate limit reached"
           : "Upstream service is unavailable";
-    const headers = error.retryAfter ? { "retry-after": error.retryAfter } : {};
+    const headers: Record<string, string> = {};
+    if (error.retryAfter) headers["retry-after"] = error.retryAfter;
     return apiError(status, error.code, message, headers);
   }
 
