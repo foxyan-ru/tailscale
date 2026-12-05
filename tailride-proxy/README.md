@@ -32,6 +32,7 @@ Checks:
 
 ```sh
 bun run typecheck
+bun run build
 bun test
 ```
 
