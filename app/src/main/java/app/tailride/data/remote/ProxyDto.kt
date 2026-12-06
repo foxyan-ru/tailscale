@@ -172,7 +172,12 @@ data class SealRideResponseDto(
 
 
 @Serializable
-data class PriceResponseDto(val priceUsd: Double, val asOf: String, val attribution: String? = null)
+data class PriceResponseDto(
+  val priceUsd: Double,
+  val asOf: String,
+  val attribution: String? = null,
+  val onchainAttribution: String? = null,
+)
 
 @Serializable
 data class SeekerResponseDto(val holdsSgt: Boolean)

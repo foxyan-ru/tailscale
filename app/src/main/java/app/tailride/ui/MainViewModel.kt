@@ -412,7 +412,14 @@ class MainViewModel(
           PaperPriceResult.Available(
             priceUsd = price,
             asOf = response.data.asOf,
-            attribution = response.data.attribution?.takeIf { it.isNotBlank() } ?: "Powered by CoinGecko API",
+            attribution =
+              response.data.attribution?.takeIf { it.isNotBlank() }
+                ?: response.data.onchainAttribution?.takeIf { it.isNotBlank() }
+                ?: if (assetKey.startsWith("onchain:")) {
+                  "On-chain data provided by GeckoTerminal"
+                } else {
+                  "Powered by CoinGecko API"
+                },
           )
         } else {
           PaperPriceResult.Unavailable("A valid live price is not available for this asset.")
