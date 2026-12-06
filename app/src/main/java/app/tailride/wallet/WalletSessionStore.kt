@@ -28,7 +28,6 @@ private val Context.walletSessionDataStore: DataStore<Preferences> by
 data class PersistedWalletSession(
   val authToken: String,
   val publicKeyBase58: String,
-  val cluster: String,
   val accountLabel: String? = null,
   val isSeekerHolder: Boolean = false,
   val updatedAtMs: Long = 0L,

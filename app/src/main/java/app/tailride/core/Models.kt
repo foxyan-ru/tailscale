@@ -279,7 +279,6 @@ sealed interface WalletState {
     val address: String,
     val label: String? = null,
     val isSeekerHolder: Boolean = false,
-    val cluster: String = "solana:devnet",
   ) : WalletState {
     val shortAddress: String
       get() =

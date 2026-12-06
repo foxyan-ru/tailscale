@@ -18,13 +18,8 @@ object SeekerConstants {
   // Solana SPL Memo Program v2 ID.
   const val MEMO_PROGRAM_ID = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
 
-  // MWA 2.0 CAIP-2 chain identifiers.
-  const val CLUSTER_DEVNET = "solana:devnet"
-  const val CLUSTER_MAINNET = "solana:mainnet"
-
-  // Devnet only: app-side RPC is reserved for devnet signing / Memo receipt preparation.
-  // Seeker Genesis ownership is checked by the Tailride proxy.
-  const val RPC_DEVNET_URL = "https://api.devnet.solana.com"
+  // All MWA authorization and signing is restricted to Devnet.
+  const val SOLANA_CLUSTER = "solana:devnet"
 
   // MWA dApp ConnectionIdentity metadata.
   const val IDENTITY_URI = "https://tailride.app"
