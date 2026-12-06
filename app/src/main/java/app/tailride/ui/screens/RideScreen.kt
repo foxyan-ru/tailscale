@@ -105,12 +105,14 @@ import app.tailride.ui.theme.tabular
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private const val CHUNK_BINS = 40
-private const val PARTICLE_POOL_SIZE = 28
+private const val PARTICLE_POOL_SIZE = 60
 
 private class TerrainChunk(
   val startX: Float,
@@ -330,6 +332,7 @@ private class RideVisualState {
   var perfectPulseX = 0f
   var perfectPulseY = 0f
   var crashFlashTimer = 0f
+  var crashTumbleTimer = 0f
   var rookieBannerTimer = 0f
   var lastProcessedNormalTick = -1
   var lastProcessedPerfectTick = -1
@@ -361,11 +364,13 @@ private class RideVisualState {
       } else {
         p.x += p.vx * dt
         p.y += p.vy * dt
+        if (p.kind == 3) p.vy += 240f * dt
       }
     }
     if (squashTimer > 0f) squashTimer = (squashTimer - dt).coerceAtLeast(0f)
     if (perfectPulseTimer > 0f) perfectPulseTimer = (perfectPulseTimer - dt).coerceAtLeast(0f)
     if (crashFlashTimer > 0f) crashFlashTimer = (crashFlashTimer - dt).coerceAtLeast(0f)
+    if (crashTumbleTimer > 0f) crashTumbleTimer = (crashTumbleTimer - dt).coerceAtLeast(0f)
     if (rookieBannerTimer > 0f) rookieBannerTimer = (rookieBannerTimer - dt).coerceAtLeast(0f)
   }
 }
@@ -451,9 +456,9 @@ private fun RidePlayfield(
   modifier: Modifier = Modifier,
 ) {
   val course = loaded.course
-  val session = remember(course.courseId, rookieAssist) { RideSession(course, rookieAssist) }
-  val renderCache = remember(course.courseId) { CourseRenderCache(course, session.terrain) }
-  val visualState = remember(course.courseId, rookieAssist) { RideVisualState() }
+  val session = remember(course.courseHash, rookieAssist) { RideSession(course, rookieAssist) }
+  val renderCache = remember(course.courseHash) { CourseRenderCache(course, session.terrain) }
+  val visualState = remember(course.courseHash, rookieAssist) { RideVisualState() }
   val reduceMotion = LocalReduceMotion.current
 
   val accent = assetAccentForKey(loaded.asset.assetKey)
@@ -571,6 +576,7 @@ private fun RidePlayfield(
         if (session.lastCrashTick != visualState.lastProcessedCrashTick) {
           visualState.lastProcessedCrashTick = session.lastCrashTick
           visualState.crashFlashTimer = 0.25f
+          visualState.crashTumbleTimer = 0.16f
         }
 
         visualState.updateParticles(frameDt)
@@ -615,6 +621,23 @@ private fun RidePlayfield(
 
         if (session.isFinished && finishedResult == null) {
           val reason = session.endReason ?: EndReason.FINISHED
+          if (reason == EndReason.FINISHED && !reduceMotion) {
+            val originX = visualState.snapshot.px
+            val originY = -visualState.snapshot.py - 28f
+            repeat(60) { index ->
+              val angle = (index / 60f) * (2f * Math.PI.toFloat())
+              val spread = 90f + (index % 5) * 28f
+              visualState.spawnParticle(
+                x = originX,
+                y = originY,
+                vx = cos(angle) * spread,
+                vy = sin(angle) * 150f - 150f,
+                life = 1.4f,
+                radius = 3f + (index % 3),
+                kind = 3,
+              )
+            }
+          }
           val endBin =
             if (reason == EndReason.FINISHED) {
               (course.x.size - 1).coerceAtLeast(0)
@@ -649,8 +672,8 @@ private fun RidePlayfield(
               points = session.points,
               endReason = reason,
               endMessage = session.endMessage,
-              inputHash = session.computeInputHash(),
-              courseHash = course.courseHash,
+              inputHash = session.inputHash,
+              courseHash = session.courseHash,
               completedAtMs = System.currentTimeMillis(),
               isSampleSnapshot = loaded.isSampleSnapshot,
               isSavedSnapshot = loaded.isSavedSnapshot,
@@ -678,13 +701,16 @@ private fun RidePlayfield(
           awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
             session.setHeld(true)
-            while (true) {
-              val event = awaitPointerEvent()
-              if (event.changes.none { it.pressed }) {
-                break
+            try {
+              while (true) {
+                val event = awaitPointerEvent()
+                if (event.changes.none { it.pressed }) {
+                  break
+                }
               }
+            } finally {
+              session.setHeld(false)
             }
-            session.setHeld(false)
           }
         }
         .testTag("ride_playfield"),
@@ -725,7 +751,7 @@ private fun RidePlayfield(
           0f
         }
 
-      val riderScreenX = size.width * 0.30f // 35% look-ahead offset from center
+      val riderScreenX = size.width * 0.35f // Rider stays 35% into the viewport for look-ahead
       val riderScreenY = size.height * 0.58f
       val cameraWorldX = rx - (riderScreenX / zoom)
       val cameraWorldY = ryCanvas - (riderScreenY / zoom)
@@ -878,6 +904,22 @@ private fun RidePlayfield(
                 strokeWidth = 3f,
                 cap = StrokeCap.Round,
               )
+            3 -> {
+              val confettiColor =
+                when (i % 6) {
+                  0 -> BrightGreen
+                  1 -> Yellow
+                  2 -> Sky
+                  3 -> Pink
+                  4 -> Purple
+                  else -> Lambo
+                }
+              drawRect(
+                color = confettiColor.copy(alpha = alpha),
+                topLeft = Offset(p.x, p.y),
+                size = Size(p.radius * 1.2f, p.radius * 2.2f),
+              )
+            }
           }
         }
 
@@ -890,7 +932,14 @@ private fun RidePlayfield(
           }
         val sx = 1f + (MotionTokens.LandingSquashX - 1f) * squashAmt
         val sy = 1f + (MotionTokens.LandingSquashY - 1f) * squashAmt
-        val tiltDeg = -visualState.snapshot.angleDeg.coerceIn(-70f, 70f)
+        val tumbleProgress =
+          if (visualState.crashTumbleTimer > 0f) {
+            1f - (visualState.crashTumbleTimer / 0.16f)
+          } else {
+            0f
+          }
+        val tiltDeg =
+          -visualState.snapshot.angleDeg.coerceIn(-70f, 70f) - (tumbleProgress * 135f)
 
         withTransform({
           translate(left = rx, top = ryCanvas - 14f)
@@ -1129,6 +1178,20 @@ private fun RidePlayfield(
           modifier = Modifier.padding(20.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+          if (reduceMotion && result.endReason == EndReason.FINISHED) {
+            Surface(
+              shape = CircleShape,
+              color = GeckoGreen.blendWithMoonNight(0.24f),
+              border = BorderStroke(1.dp, GeckoGreen),
+            ) {
+              Text(
+                text = "Ride complete",
+                style = MaterialTheme.typography.labelMedium,
+                color = MoonLight,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+              )
+            }
+          }
           Text(
             text = result.verdict.title,
             style = MaterialTheme.typography.headlineMedium,

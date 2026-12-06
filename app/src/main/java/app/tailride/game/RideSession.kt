@@ -95,11 +95,16 @@ class RideSession(
       speed = Tuning.START_SPEED
     }
     prevSnapshot.copyFrom(currSnapshot)
-    _inputLog += InputEvent(tick = 0, held = false)
   }
 
   val tick: Int
     get() = currSnapshot.tick
+
+  val inputHash: String
+    get() = computeInputHash()
+
+  val courseHash: String
+    get() = course.courseHash
 
   val speed: Float
     get() = currSnapshot.speed
@@ -225,7 +230,7 @@ class RideSession(
     }
 
     // Check stall (speed < MIN_SPEED for STALL_SECONDS)
-    if (currSnapshot.speed < Tuning.MIN_SPEED && currSnapshot.grounded) {
+    if (currSnapshot.speed < Tuning.MIN_SPEED) {
       stallTimerSeconds += Tuning.FIXED_DT
       if (stallTimerSeconds >= Tuning.STALL_SECONDS) {
         isFinished = true
@@ -268,8 +273,7 @@ class RideSession(
   }
 
   fun computeInputHash(): String {
-    val sb = StringBuilder(course.courseHash.length + _inputLog.size * 10 + 4)
-    sb.append(course.courseHash).append('|')
+    val sb = StringBuilder(_inputLog.size * 10)
     for (i in _inputLog.indices) {
       if (i > 0) sb.append(',')
       val ev = _inputLog[i]

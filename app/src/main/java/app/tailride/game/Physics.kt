@@ -81,7 +81,20 @@ class TerrainLookup(val course: Course) {
 
   fun binForX(px: Float): Int {
     if (size < 2) return 0
-    return (px / Tuning.X_STEP_DP).toInt().coerceIn(0, size - 2)
+    if (px <= x[0]) return 0
+    if (px >= x[size - 1]) return size - 2
+
+    var low = 0
+    var high = size - 1
+    while (low <= high) {
+      val middle = (low + high) ushr 1
+      if (x[middle] <= px) {
+        low = middle + 1
+      } else {
+        high = middle - 1
+      }
+    }
+    return high.coerceIn(0, size - 2)
   }
 
   fun heightAt(px: Float): Float {
@@ -279,10 +292,13 @@ object Physics {
     }
 
     val groundY = terrain.heightAt(nextX)
-    if (nextY <= groundY && nextVy <= terrain.tangentAngleRadAt(nextX).let { sin(it) * state.speed + 20f }) {
+    val slopeRad = terrain.tangentAngleRadAt(nextX)
+    // Ground's vertical velocity at the rider's horizontal speed. Requiring the rider
+    // to move down relative to the surface prevents a rising rider from "landing" early.
+    val surfaceVy = state.vx * (sin(slopeRad) / max(0.001f, cos(slopeRad)))
+    if (nextY <= groundY && nextVy <= surfaceVy) {
       // Landing! Measure angle between velocity vector and terrain tangent
       val velAngleDeg = radToDeg(atan2(nextVy, max(1f, state.vx)))
-      val slopeRad = terrain.tangentAngleRadAt(nextX)
       val slopeAngleDeg = radToDeg(slopeRad)
       val impactAngleDeg = angleDiffDeg(velAngleDeg, slopeAngleDeg)
       val crashLimit =
