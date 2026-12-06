@@ -242,6 +242,7 @@ class SolanaRpcBridge(
   }
 
   companion object {
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private const val MIN_LAMPORTS_FOR_MEMO_FEE = 5_000L
     private const val DEVNET_AIRDROP_LAMPORTS = 1_000_000_000L
     private const val AIRDROP_CONFIRM_ATTEMPTS = 30

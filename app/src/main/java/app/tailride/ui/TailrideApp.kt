@@ -143,6 +143,7 @@ fun TailrideApp(viewModel: MainViewModel) {
   val currentRoute = navBackStackEntry?.destination?.route
   val snackbarHostState = remember { SnackbarHostState() }
   var showWalletSheet by remember { mutableStateOf(false) }
+  val connectedWalletState = walletState as? WalletState.Connected
   val hasGoldenRiderUnlocked =
     (walletState as? WalletState.Connected)?.isSeekerHolder == true ||
       rideHistory.count { it.sealedSignature != null } >= 5
@@ -264,7 +265,7 @@ fun TailrideApp(viewModel: MainViewModel) {
         composable(TailrideRoutes.HOME) {
           HomeScreen(
             uiState = uiState,
-            walletState = walletState,
+            walletState = connectedWalletState,
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onSearchQueryChanged = viewModel::onSearchQueryChanged,
             onRetrySearch = viewModel::retrySearch,
@@ -404,7 +405,7 @@ fun TailrideApp(viewModel: MainViewModel) {
       }
     }
 
-    if (walletState is WalletState.Connected && showWalletSheet) {
+    if (connectedWalletState != null && showWalletSheet) {
       WalletSheet(
         walletState = walletState,
         onDismiss = { showWalletSheet = false },
