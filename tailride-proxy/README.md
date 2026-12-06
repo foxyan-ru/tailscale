@@ -37,6 +37,10 @@ Apply the D1 migration:
 bunx wrangler d1 migrations apply tailride --remote
 ```
 
+Run the migrations again after pulling changes that add a new numbered SQL migration. Phase 6 adds
+`0002_sealed_ride_payload.sql`, which stores the signed message and signature alongside the
+leaderboard fields. The migration must be applied before deploying the Phase 6 Worker.
+
 Store the CoinGecko key as a Worker secret:
 
 ```sh
@@ -90,7 +94,12 @@ rides (
   public_key TEXT NOT NULL,
   survival_bp INTEGER NOT NULL,
   points INTEGER NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  asset_key TEXT,
+  range_code TEXT,
+  input_hash TEXT,
+  signed_message TEXT,
+  signature TEXT
 )
 ```
 
@@ -136,16 +145,14 @@ Errors use:
 
 ## Ride verification
 
-Rides are signed with Ed25519 over the canonical UTF-8 `tailride:v1|...` message:
+Rides are signed with Ed25519 over the exact UTF-8 message bytes:
 
-```json
-{
-  "courseHash": "<64 hex chars>",
-  "survivalBp": 9000,
-  "points": 1234,
-  "issuedAt": 1700000000,
-  "nonce": "unique-value"
-}
+```text
+tailride:v1|courseHash|assetKey|range|survivalBasisPoints|inputHash|nonce|issuedAtUnix
 ```
 
-Signatures and public keys are base58 encoded. `issuedAt` must be within 600 seconds of the Worker clock. Nonces are unique in D1.
+The Android app posts `{ message, signature, publicKey }` to `POST /v1/rides`. The Worker
+validates the eight canonical fields, verifies the Ed25519 signature against the supplied
+base58 public key, enforces the 600-second issue-time window, and rejects duplicate 16-byte
+hex nonces. It stores the original signed message and signature in D1; leaderboard fields are
+derived from that verified message.

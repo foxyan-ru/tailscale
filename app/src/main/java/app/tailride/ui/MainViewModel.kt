@@ -322,7 +322,10 @@ class MainViewModel(
       return SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
     }
     return try {
-      createMemoReceipt(wallet.address, messageHash)
+      when (val retried = createMemoReceipt(wallet.address, messageHash)) {
+        DevnetMemoPrepResult.InsufficientDevnetSol -> SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
+        else -> retried
+      }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
       throw cancelled
     } catch (_: Throwable) {

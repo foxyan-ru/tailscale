@@ -247,10 +247,16 @@ describe("seeker", () => {
               data: {
                 parsed: {
                   info: {
-                    extensions: [{
-                      extension: "tokenGroupMember",
-                      state: { group: SGT_GROUP_ADDRESS },
-                    }],
+                    extensions: [
+                      {
+                        extension: "tokenGroupMember",
+                        state: { group: SGT_GROUP_ADDRESS },
+                      },
+                      {
+                        extension: "metadataPointer",
+                        state: { metadataAddress: SGT_GROUP_ADDRESS },
+                      },
+                    ],
                   },
                 },
               },
@@ -270,6 +276,57 @@ describe("seeker", () => {
     const body = (await response.json()) as { holdsSgt: boolean };
     expect(body.holdsSgt).toBe(true);
     expect(calls).toEqual(["getTokenAccountsByOwner", "getMultipleAccounts"]);
+  });
+
+  it("does not accept a mint with only the token-group extension", async () => {
+    const address = "11111111111111111111111111111111";
+    const mint = "So11111111111111111111111111111111111111112";
+    restoreFetch = installFetchMock((url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { method: string };
+      if (body.method === "getTokenAccountsByOwner") {
+        return jsonResponse({
+          result: {
+            value: [{
+              account: {
+                data: {
+                  parsed: {
+                    info: {
+                      mint,
+                      tokenAmount: { amount: "1", uiAmount: 1 },
+                    },
+                  },
+                },
+              },
+            }],
+          },
+        });
+      }
+      return jsonResponse({
+        result: {
+          value: [{
+            data: {
+              parsed: {
+                info: {
+                  extensions: [{
+                    extension: "tokenGroupMember",
+                    state: { group: SGT_GROUP_ADDRESS },
+                  }],
+                },
+              },
+            },
+          }],
+        },
+      });
+    });
+
+    const response = await handleRequest(
+      new Request(`http://localhost/v1/seeker?address=${address}`),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { holdsSgt: boolean };
+    expect(body.holdsSgt).toBe(false);
   });
 
   it("fails closed when the read-only mainnet lookup is unavailable", async () => {

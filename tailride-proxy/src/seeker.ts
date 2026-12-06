@@ -67,17 +67,12 @@ function hasPositiveTokenBalance(account: TokenAccount): boolean {
 
 function isSeekerGenesisMint(account: MintAccount): boolean {
   const extensions = account.data?.parsed?.info?.extensions ?? [];
-  return extensions.some((entry) => {
-    if (entry.extension === "tokenGroupMember") {
-      const state = entry.state;
-      return state?.group === SGT_GROUP_ADDRESS;
-    }
-    if (entry.extension === "metadataPointer") {
-      const state = entry.state;
-      return state?.metadataAddress === SGT_METADATA_ADDRESS;
-    }
-    return false;
-  });
+  const groupMember = extensions.find((entry) => entry.extension === "tokenGroupMember");
+  const metadataPointer = extensions.find((entry) => entry.extension === "metadataPointer");
+  return (
+    groupMember?.state?.group === SGT_GROUP_ADDRESS &&
+    metadataPointer?.state?.metadataAddress === SGT_METADATA_ADDRESS
+  );
 }
 
 /**
@@ -101,16 +96,26 @@ export async function holdsSeekerGenesisToken(address: string): Promise<boolean>
           .map((account) => account.account?.data?.parsed?.info?.mint)
           .filter((mint): mint is string => Boolean(mint)),
       ),
-    ].slice(0, 25);
+    ];
     if (mints.length === 0) return false;
 
-    const mintAccounts = await mainnetRpc<{ value?: Array<MintAccount | null> }>(
-      "getMultipleAccounts",
-      [mints, { encoding: "jsonParsed" }],
-    );
-    return (mintAccounts?.value ?? []).some(
-      (account) => account !== null && isSeekerGenesisMint(account),
-    );
+    // getMultipleAccounts accepts at most 100 addresses. Check every positive-balance mint,
+    // including wallets with more than 25 Token-2022 assets.
+    for (let offset = 0; offset < mints.length; offset += 100) {
+      const batch = mints.slice(offset, offset + 100);
+      const mintAccounts = await mainnetRpc<{ value?: Array<MintAccount | null> }>(
+        "getMultipleAccounts",
+        [batch, { encoding: "jsonParsed" }],
+      );
+      if (
+        (mintAccounts?.value ?? []).some(
+          (account) => account !== null && isSeekerGenesisMint(account),
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
   } catch {
     return false;
   }
