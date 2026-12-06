@@ -487,7 +487,12 @@ class MwaWalletService(
   private fun mapFailure(failure: TransactionResult.Failure<*>): WalletResult<Nothing> {
     val msg = failure.message.orEmpty() + " " + failure.e.message.orEmpty()
     val lower = msg.lowercase()
+    val rpcCode = (failure.e as? JsonRpc20Client.JsonRpc20RemoteException)?.code
     return when {
+      rpcCode == -3 || rpcCode == -4 ->
+        WalletResult.Cancelled
+      rpcCode == -7 ->
+        WalletResult.Error("This wallet does not support the requested Devnet chain. Enable Devnet and retry.")
       failure.e is CancellationException ||
         "declin" in lower ||
         "reject" in lower ||
@@ -509,6 +514,9 @@ class MwaWalletService(
     val exc = failure.e
     val msg = (failure.message.orEmpty() + " " + exc.message.orEmpty()).lowercase()
     val rpcCode = (exc as? JsonRpc20Client.JsonRpc20RemoteException)?.code
+    if (rpcCode == -3 || rpcCode == -4) {
+      return SignRetryResult.Cancelled
+    }
     if (
       rpcCode == -32002 ||
         rpcCode == -1 ||
