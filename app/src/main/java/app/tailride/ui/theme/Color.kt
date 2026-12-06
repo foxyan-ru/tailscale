@@ -8,6 +8,8 @@ val GeckoGreen = Color(0xFF4BCC00)
 val MoonNight = Color(0xFF0D1217)
 val MoonLight = Color(0xFFFFFFFF)
 val BrightGreen = Color(0xFFA6EF5F)
+// Primary action only; success and ride outcomes keep their own semantic colours.
+val ActionLime = Color(0xFFE7FF55)
 val ForestGreen = Color(0xFF19412D)
 val Tongue = Color(0xFFFF7761)
 val Crimson = Color(0xFF4C0F23)
