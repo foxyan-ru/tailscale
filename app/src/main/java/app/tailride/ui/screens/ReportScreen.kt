@@ -59,6 +59,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.tailride.core.RideResult
+import app.tailride.core.WalletState
+import app.tailride.ui.SealRideOutcome
 import app.tailride.core.RideVerdict
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.SampleSnapshotBanner
@@ -98,6 +100,9 @@ import kotlinx.coroutines.launch
 fun ReportScreen(
   rideId: String,
   loadRideResult: suspend (String) -> RideResult?,
+  walletState: WalletState,
+  onConnectWallet: () -> Unit,
+  onSealRide: suspend (String) -> SealRideOutcome,
   onRideAgain: (assetKey: String, rangeCode: String, rookieAssist: Boolean) -> Unit,
   onDone: () -> Unit,
   modifier: Modifier = Modifier,
@@ -138,6 +143,9 @@ fun ReportScreen(
 
   ReportContent(
     result = result,
+    walletState = walletState,
+    onConnectWallet = onConnectWallet,
+    onSealRide = { onSealRide(rideId) },
     onRideAgain = {
       onRideAgain(result.asset.assetKey, result.range.code, result.rookieAssist)
     },
@@ -149,6 +157,9 @@ fun ReportScreen(
 @Composable
 private fun ReportContent(
   result: RideResult,
+  walletState: WalletState,
+  onConnectWallet: () -> Unit,
+  onSealRide: suspend () -> SealRideOutcome,
   onRideAgain: () -> Unit,
   onDone: () -> Unit,
   modifier: Modifier = Modifier,
@@ -211,6 +222,10 @@ private fun ReportContent(
   }
 
   var isSharing by remember { mutableStateOf(false) }
+  var isSealing by remember(result.rideId) { mutableStateOf(false) }
+  var isSealed by remember(result.rideId) { mutableStateOf(result.sealedSignature != null) }
+  var sealError by remember(result.rideId) { mutableStateOf<String?>(null) }
+  var sealedRank by remember(result.rideId) { mutableStateOf<Int?>(null) }
 
   Box(modifier = modifier.fillMaxSize().background(bgColor)) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -468,28 +483,81 @@ private fun ReportContent(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          OutlinedButton(
-            onClick = {},
-            enabled = false,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, StarDust7),
-            colors =
-              ButtonDefaults.outlinedButtonColors(
-                disabledContainerColor = StarDust9.copy(alpha = 0.6f),
-                disabledContentColor = StarDust3,
-              ),
-            modifier =
-              Modifier
-                .weight(1f)
-                .height(52.dp)
-                .testTag("report_seal_button"),
-          ) {
-            Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-              text = "Seal ride (Phase 6)",
-              style = MaterialTheme.typography.labelMedium,
-            )
+          if (isSealed) {
+            Surface(
+              shape = RoundedCornerShape(16.dp),
+              color = BrightGreen.blendWithMoonNight(0.16f),
+              border = BorderStroke(1.dp, BrightGreen),
+              modifier = Modifier.weight(1f).height(52.dp).testTag("report_seal_badge"),
+            ) {
+              Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 10.dp),
+              ) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = BrightGreen, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Sealed", color = BrightGreen, style = MaterialTheme.typography.labelLarge)
+                sealedRank?.let { rank ->
+                  Text(" · #$rank", color = BrightGreen, style = MaterialTheme.typography.labelSmall)
+                }
+              }
+            }
+          } else {
+            OutlinedButton(
+              onClick = {
+                if (walletState !is WalletState.Connected) {
+                  onConnectWallet()
+                } else if (!isSealing) {
+                  isSealing = true
+                  sealError = null
+                  scope.launch {
+                    try {
+                      when (val outcome = onSealRide()) {
+                        is SealRideOutcome.Success -> {
+                          isSealed = true
+                          sealedRank = outcome.rank
+                        }
+                        is SealRideOutcome.Failure -> sealError = outcome.message
+                      }
+                    } catch (error: Throwable) {
+                      sealError = error.message ?: "Could not seal this ride. Please retry."
+                    } finally {
+                      isSealing = false
+                    }
+                  }
+                }
+              },
+              enabled = !isSealing,
+              shape = RoundedCornerShape(16.dp),
+              border = BorderStroke(1.dp, if (walletState is WalletState.Connected) Lambo else StarDust7),
+              colors =
+                ButtonDefaults.outlinedButtonColors(
+                  containerColor = StarDust9,
+                  contentColor = MoonLight,
+                  disabledContentColor = StarDust3,
+                ),
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .height(52.dp)
+                  .testTag("report_seal_button"),
+            ) {
+              if (isSealing) {
+                CircularProgressIndicator(color = Lambo, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+              } else {
+                Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+              }
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = when {
+                  isSealing -> "Signing…"
+                  walletState is WalletState.Connected -> "Seal this ride"
+                  else -> "Connect to seal"
+                },
+                style = MaterialTheme.typography.labelMedium,
+              )
+            }
           }
 
           OutlinedButton(
