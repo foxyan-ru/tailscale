@@ -204,11 +204,11 @@ fun GarageScreen(
               horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
               if (hideIdentity) {
-                RiderEmblem(
-                  bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
-                  sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
-                  modifier = Modifier.size(48.dp),
-                )
+                Surface(shape = CircleShape, color = accent.copy(alpha = 0.18f)) {
+                  Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    Text("?", style = MaterialTheme.typography.titleLarge, color = accent)
+                  }
+                }
               } else {
                 AssetLogoAvatar(
                   logoUrl = loaded.asset.logoUrl,
