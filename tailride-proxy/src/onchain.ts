@@ -179,7 +179,7 @@ export async function getOnchainPrice(
   const response = await cgCached<OnchainSimplePriceResponse>(
     env,
     ctx,
-    \`/onchain/simple/networks/\${SOLANA_NETWORK}/token_price/\${mint}\`,
+    `/onchain/simple/networks/${SOLANA_NETWORK}/token_price/${mint}`,
     { mcap_fdv_fallback: "true", include_inactive_source: "true" },
     PRICE_TTL_SECONDS,
   );

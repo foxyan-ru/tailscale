@@ -226,7 +226,7 @@ describe("price", () => {
     restoreFetch = installFetchMock((url) => {
       if (
         url.pathname ===
-        \`/api/v3/onchain/simple/networks/solana/token_price/\${USDC_MINT}\`
+        `/api/v3/onchain/simple/networks/solana/token_price/${USDC_MINT}`
       ) {
         return jsonResponse({
           data: {
@@ -241,7 +241,7 @@ describe("price", () => {
     });
 
     const response = await handleRequest(
-      new Request(\`http://localhost/v1/price?key=onchain:solana:\${USDC_MINT}\`),
+      new Request(`http://localhost/v1/price?key=onchain:solana:${USDC_MINT}`),
       env,
       ctx,
     );
@@ -287,7 +287,7 @@ describe("seeker", () => {
     });
 
     const response = await handleRequest(
-      new Request(\`http://localhost/v1/seeker?address=\${USDC_MINT}\`),
+      new Request(`http://localhost/v1/seeker?address=${USDC_MINT}`),
       env,
       ctx,
     );
