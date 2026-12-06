@@ -419,7 +419,7 @@ private fun ReportContent(
           }
         }
 
-        // Actions in lower half: Ride again, Seal this ride (disabled Phase 6), Buy (disabled Phase 7), Share
+        // Actions in lower half: Ride again, Share, Home, Seal, and the Phase 7 paper-buy placeholder
         TailrideButton(
           text = "Ride again",
           onClick = onRideAgain,
@@ -569,81 +569,6 @@ private fun ReportContent(
             }
           }
 
-          if (receiptOutcome != null) {
-            when (val receipt = receiptOutcome) {
-              is SealReceiptOutcome.Submitted -> {
-                Text(
-                  text = "Devnet receipt added · ${receipt.signature.take(8)}…",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = BrightGreen,
-                  modifier = Modifier.testTag("report_receipt_submitted"),
-                )
-              }
-              SealReceiptOutcome.NeedsDevnetSol -> {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                  Text(
-                    text = "Your ride is sealed. Add devnet SOL to publish its optional on-chain receipt.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = StarDust3,
-                  )
-                  OutlinedButton(
-                    onClick = {
-                      if (!isAirdropping) {
-                        isAirdropping = true
-                        scope.launch {
-                          try {
-                            receiptOutcome = onRequestDevnetSol()
-                          } finally {
-                            isAirdropping = false
-                          }
-                        }
-                      }
-                    },
-                    enabled = !isAirdropping,
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("report_devnet_airdrop_button"),
-                  ) {
-                    if (isAirdropping) {
-                      CircularProgressIndicator(
-                        color = Lambo,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp),
-                      )
-                    } else {
-                      Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isAirdropping) "Requesting 1 SOL…" else "Get devnet SOL")
-                  }
-                }
-              }
-              is SealReceiptOutcome.Skipped -> {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                  Text(
-                    text = receipt.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = StarDust3,
-                    modifier = Modifier.testTag("report_receipt_skipped"),
-                  )
-                  androidx.compose.material3.TextButton(
-                    onClick = { uriHandler.openUri("https://faucet.solana.com") },
-                  ) {
-                    Text("Open Solana devnet faucet")
-                  }
-                }
-              }
-              null -> Unit
-            }
-          }
-
-          if (sealError != null) {
-            Text(
-              text = sealError.orEmpty(),
-              style = MaterialTheme.typography.bodySmall,
-              color = Tongue,
-              modifier = Modifier.testTag("report_seal_error"),
-            )
-          }
-
           OutlinedButton(
             onClick = {},
             enabled = false,
@@ -671,6 +596,81 @@ private fun ReportContent(
               style = MaterialTheme.typography.labelMedium,
             )
           }
+        }
+
+        if (receiptOutcome != null) {
+          when (val receipt = receiptOutcome) {
+            is SealReceiptOutcome.Submitted -> {
+              Text(
+                text = "Devnet receipt added · ${receipt.signature.take(8)}…",
+                style = MaterialTheme.typography.bodySmall,
+                color = BrightGreen,
+                modifier = Modifier.testTag("report_receipt_submitted"),
+              )
+            }
+            SealReceiptOutcome.NeedsDevnetSol -> {
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  text = "Your ride is sealed. Add devnet SOL to publish its optional on-chain receipt.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = StarDust3,
+                )
+                OutlinedButton(
+                  onClick = {
+                    if (!isAirdropping) {
+                      isAirdropping = true
+                      scope.launch {
+                        try {
+                          receiptOutcome = onRequestDevnetSol()
+                        } finally {
+                          isAirdropping = false
+                        }
+                      }
+                    }
+                  },
+                  enabled = !isAirdropping,
+                  modifier = Modifier.fillMaxWidth().height(48.dp).testTag("report_devnet_airdrop_button"),
+                ) {
+                  if (isAirdropping) {
+                    CircularProgressIndicator(
+                      color = Lambo,
+                      strokeWidth = 2.dp,
+                      modifier = Modifier.size(16.dp),
+                    )
+                  } else {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                  }
+                  Spacer(modifier = Modifier.width(8.dp))
+                  Text(if (isAirdropping) "Requesting 1 SOL…" else "Get devnet SOL")
+                }
+              }
+            }
+            is SealReceiptOutcome.Skipped -> {
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                  text = receipt.message,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = StarDust3,
+                  modifier = Modifier.testTag("report_receipt_skipped"),
+                )
+                androidx.compose.material3.TextButton(
+                  onClick = { uriHandler.openUri("https://faucet.solana.com") },
+                ) {
+                  Text("Open Solana devnet faucet")
+                }
+              }
+            }
+            null -> Unit
+          }
+        }
+
+        if (sealError != null) {
+          Text(
+            text = sealError.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = Tongue,
+            modifier = Modifier.testTag("report_seal_error"),
+          )
         }
 
         Text(

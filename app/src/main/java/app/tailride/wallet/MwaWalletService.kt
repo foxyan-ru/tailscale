@@ -130,9 +130,21 @@ class MwaWalletService(
         }
       }
 
-    fun restorePreviousState() {
+    suspend fun restorePreviousState() {
       walletAdapter.authToken = null
-      _state.value = previousState ?: WalletState.Disconnected
+      if (expectedPublicKey != null) {
+        // The old token is known to have expired. Do not show a stale Connected state or
+        // reload the same expired token after process restart.
+        activePublicKeyBytes = null
+        try {
+          sessionStore.clear()
+        } catch (_: Throwable) {
+          // The in-memory state still has to return to a retryable disconnected state.
+        }
+        _state.value = WalletState.Disconnected
+      } else {
+        _state.value = previousState ?: WalletState.Disconnected
+      }
     }
 
     return when (txResult) {
@@ -241,8 +253,11 @@ class MwaWalletService(
       }
       walletAdapter.authToken = null
       activePublicKeyBytes = null
-      sessionStore.clear()
-      _state.value = WalletState.Disconnected
+      try {
+        sessionStore.clear()
+      } finally {
+        _state.value = WalletState.Disconnected
+      }
     }
   }
 
