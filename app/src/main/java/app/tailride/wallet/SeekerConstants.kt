@@ -22,9 +22,9 @@ object SeekerConstants {
   const val CLUSTER_DEVNET = "solana:devnet"
   const val CLUSTER_MAINNET = "solana:mainnet"
 
-  // Public RPC endpoints (devnet for app writes / Memo receipt; mainnet ONLY for read-only SGT check).
+  // Devnet only: app-side RPC is reserved for devnet signing / Memo receipt preparation.
+  // Seeker Genesis ownership is checked by the Tailride proxy.
   const val RPC_DEVNET_URL = "https://api.devnet.solana.com"
-  const val RPC_MAINNET_URL = "https://api.mainnet-beta.solana.com"
 
   // MWA dApp ConnectionIdentity metadata.
   const val IDENTITY_URI = "https://tailride.app"

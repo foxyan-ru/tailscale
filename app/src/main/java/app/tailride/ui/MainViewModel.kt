@@ -56,7 +56,7 @@ class AppContainer(
     WalletServiceFactory.create(
       context = appContext,
       activityResultSender = activityResultSender,
-      okHttpClient = okHttpClient,
+      apiClient = apiClient,
       scope = walletScope,
     )
   val settingsDataStore = SettingsDataStore(appContext)
