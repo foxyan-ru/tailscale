@@ -442,7 +442,7 @@ class MainViewModel(
           }
         }.forEach { deferred -> deferred.await()?.let { (key, price) -> fresh[key] = price } }
       }
-      currentPaperPrices.update { it + fresh }
+      currentPaperPrices.value = fresh
     }
   }
 
