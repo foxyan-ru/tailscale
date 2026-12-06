@@ -16,6 +16,8 @@ import com.solana.mobilewalletadapter.common.signin.SignInWithSolana
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -457,7 +459,10 @@ class MwaWalletService(
     } catch (e: ActivityNotFoundException) {
       TimedTransactResult.Result(TransactionResult.NoWalletFound(e.message ?: "No wallet installed"))
     } catch (cancelled: CancellationException) {
-      throw cancelled
+      currentCoroutineContext().ensureActive()
+      TimedTransactResult.Result(
+        TransactionResult.Failure<T>("Wallet session cancelled", cancelled),
+      )
     } catch (t: Throwable) {
       TimedTransactResult.Result(
         TransactionResult.Failure<T>(t.message ?: "Wallet interaction failed", Exception(t)),
