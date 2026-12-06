@@ -219,6 +219,48 @@ class Phase5ProxyRepositoryTest {
     assertEquals("2026-12-05", loaded.snapshotDateLabel)
   }
 
+  @Test
+  fun `each supported asset category builds a rideable course`() = runTest {
+    val repo = createRepo()
+    val cases =
+      listOf(
+        Triple("coin:bitcoin", "coin", AssetKind.COIN),
+        Triple("onchain:solana:bonk", "onchain", AssetKind.SOLANA_TOKEN),
+        Triple("stock:nvda", "stock", AssetKind.STOCK_ETF),
+        Triple("commodity:xaut", "commodity", AssetKind.GOLD),
+      )
+
+    for ((key, kind, expectedKind) in cases) {
+      var body = sampleCourseJson(
+        key = key,
+        kind = kind,
+        name = "Sample $kind",
+        symbol = kind.uppercase(),
+      )
+      if (kind != "onchain") {
+        body = body
+          .replace("\"network\": \"solana\"", "\"network\": null")
+          .replace(
+            "\"address\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\"",
+            "\"address\": null",
+          )
+          .replace(
+            "\"onchainAttribution\": \"On-chain data provided by GeckoTerminal\"",
+            "\"onchainAttribution\": null",
+          )
+      }
+
+      server.enqueue(MockResponse().setResponseCode(200).setBody(body))
+      val result = repo.getCourse(key, TimeRange.D30)
+      assertTrue("Expected a playable course for $key", result is CourseLoadResult.Success)
+      val loaded = (result as CourseLoadResult.Success).loaded
+      assertEquals(expectedKind, loaded.asset.kind)
+      assertEquals("Powered by CoinGecko API", loaded.attributionText)
+      assertEquals(kind == "onchain", loaded.onchainDataPresent)
+    }
+    assertEquals(4, server.requestCount)
+  }
+
   private class FakeCourseCacheDao : CourseCacheDao {
     private val store = LinkedHashMap<String, CourseCacheEntity>()
 
