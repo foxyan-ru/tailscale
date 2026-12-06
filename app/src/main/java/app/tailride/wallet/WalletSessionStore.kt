@@ -38,11 +38,18 @@ class WalletSessionStore(private val context: Context) {
   private val json = Json { ignoreUnknownKeys = true }
 
   private object Keys {
-    val ENCRYPTED_SESSION = stringPreferencesKey("encrypted_wallet_session_v1")
+    // Separate storage namespace prevents reusing a token created before the Devnet-only policy.
+    val ENCRYPTED_SESSION = stringPreferencesKey("encrypted_wallet_session_devnet_v1")
+    val LEGACY_ENCRYPTED_SESSION = stringPreferencesKey("encrypted_wallet_session_v1")
   }
 
   suspend fun load(): PersistedWalletSession? =
     withContext(Dispatchers.IO) {
+      // Discard the old cluster-agnostic session. It may have been authorized before the
+      // Devnet-only rule, so do not attempt to reuse its auth token.
+      context.walletSessionDataStore.edit { prefs ->
+        prefs.remove(Keys.LEGACY_ENCRYPTED_SESSION)
+      }
       val prefs = context.walletSessionDataStore.data.first()
       val packed = prefs[Keys.ENCRYPTED_SESSION] ?: return@withContext null
       try {
@@ -59,6 +66,7 @@ class WalletSessionStore(private val context: Context) {
       val serialized = json.encodeToString(PersistedWalletSession.serializer(), session)
       val packed = encrypt(serialized)
       context.walletSessionDataStore.edit { prefs ->
+        prefs.remove(Keys.LEGACY_ENCRYPTED_SESSION)
         prefs[Keys.ENCRYPTED_SESSION] = packed
       }
     }
@@ -74,6 +82,7 @@ class WalletSessionStore(private val context: Context) {
     withContext(Dispatchers.IO) {
       context.walletSessionDataStore.edit { prefs ->
         prefs.remove(Keys.ENCRYPTED_SESSION)
+        prefs.remove(Keys.LEGACY_ENCRYPTED_SESSION)
       }
     }
   }
