@@ -33,8 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.tailride.core.WalletState
 import app.tailride.ui.PaperBuyOutcome
+import app.tailride.ui.theme.ActionLime
 import app.tailride.ui.theme.BrightGreen
-import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.StarDust3
@@ -177,7 +177,7 @@ fun PaperBuySheet(
             Text("Paper position saved", color = BrightGreen, style = MaterialTheme.typography.titleSmall)
             Text(signature, color = MoonLight, style = MaterialTheme.typography.bodySmall, maxLines = 2)
             TextButton(onClick = { uriHandler.openUri("https://explorer.solana.com/tx/$signature?cluster=devnet") }) {
-              Text("View on Solana Explorer · Devnet")
+              Text("View on Solana Explorer")
             }
           }
         }
@@ -217,7 +217,7 @@ fun PaperBuySheet(
               }
             }
           },
-          colors = ButtonDefaults.buttonColors(containerColor = MoonLight, contentColor = MoonNight),
+          colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
           modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
           if (isConfirming) {
@@ -229,7 +229,7 @@ fun PaperBuySheet(
       } else {
         Button(
           onClick = onDismiss,
-          colors = ButtonDefaults.buttonColors(containerColor = MoonLight, contentColor = MoonNight),
+          colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
           modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text("Done") }
       }
