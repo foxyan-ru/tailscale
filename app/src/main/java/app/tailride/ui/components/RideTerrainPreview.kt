@@ -55,21 +55,55 @@ fun CourseTerrainPreview(
       return Offset(padX + nx * width, padTop + (1f - ny) * height)
     }
 
+    // Draw a softened mountain ridge rather than a jagged price-chart polyline.
+    val ridge = Path().apply {
+      val first = point(0)
+      moveTo(first.x, first.y)
+      for (i in 1 until count) {
+        val previous = point(i - 1)
+        val current = point(i)
+        val midpoint = Offset((previous.x + current.x) * 0.5f, (previous.y + current.y) * 0.5f)
+        quadraticTo(previous.x, previous.y, midpoint.x, midpoint.y)
+      }
+      val last = point(count - 1)
+      lineTo(last.x, last.y)
+    }
     val terrain = Path().apply {
-      moveTo(padX, baseline)
-      lineTo(point(0).x, point(0).y)
-      for (i in 1 until count) lineTo(point(i).x, point(i).y)
+      addPath(ridge)
       lineTo(padX + width, baseline)
+      lineTo(padX, baseline)
       close()
     }
-    val ridge = Path().apply {
-      moveTo(point(0).x, point(0).y)
-      for (i in 1 until count) lineTo(point(i).x, point(i).y)
+    val contour = Path().apply {
+      val first = point(0)
+      moveTo(first.x, (first.y + 16.dp.toPx()).coerceAtMost(baseline - 2.dp.toPx()))
+      for (i in 1 until count) {
+        val previous = point(i - 1)
+        val current = point(i)
+        val previousY = (previous.y + 16.dp.toPx()).coerceAtMost(baseline - 2.dp.toPx())
+        val currentY = (current.y + 16.dp.toPx()).coerceAtMost(baseline - 2.dp.toPx())
+        quadraticTo(
+          previous.x,
+          previousY,
+          (previous.x + current.x) * 0.5f,
+          (previousY + currentY) * 0.5f,
+        )
+      }
+      val last = point(count - 1)
+      lineTo(last.x, (last.y + 16.dp.toPx()).coerceAtMost(baseline - 2.dp.toPx()))
     }
 
-    drawLine(StarDust7.copy(alpha = 0.42f), Offset(padX, baseline), Offset(padX + width, baseline), strokeWidth = 1.dp.toPx())
-    drawPath(terrain, color = accent.copy(alpha = 0.13f))
-    drawPath(ridge, color = accent.copy(alpha = 0.96f), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(
+      terrain,
+      brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        colors = listOf(accent.copy(alpha = 0.28f), accent.copy(alpha = 0.035f)),
+        startY = padTop,
+        endY = baseline,
+      ),
+    )
+    drawPath(contour, color = MoonLight.copy(alpha = 0.10f), style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(ridge, color = accent.copy(alpha = 0.24f), style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(ridge, color = accent, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
 
     hazards.forEach { hazard ->
       val marker = point(hazard.binIndex.coerceIn(0, count - 1))
