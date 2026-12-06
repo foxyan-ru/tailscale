@@ -220,8 +220,11 @@ class Phase4StatsAndPersistenceTest {
     assertEquals(original.hazardsTotal, restored.hazardsTotal)
     assertEquals(original.hasLiquidityDrops, restored.hasLiquidityDrops)
     assertEquals(original.maxDropPct, restored.maxDropPct, 1e-6)
-    assertEquals(original.worstFromStartPct, restored.worstFromStartPct, 1e-6)
+    assertEquals(original.worstFromStartPct, restored.worstFromStartPct!!, 1e-6)
     assertEquals(original.riddenReturnPct, restored.riddenReturnPct, 1e-6)
+
+    val legacyRide = original.copy(worstFromStartPct = null)
+    assertNull(RideHistoryEntity.fromRideResult(legacyRide).toRideResult().worstFromStartPct)
     assertEquals(original.daysUnderwaterPct, restored.daysUnderwaterPct, 1e-6)
     assertEquals(original.bestMovePct, restored.bestMovePct, 1e-6)
   }

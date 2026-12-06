@@ -28,7 +28,7 @@ data class RideHistoryEntity(
   val assetSymbol: String,
   val verdictName: String,
   val maxDropPct: Double,
-  @ColumnInfo(defaultValue = "0.0") val worstFromStartPct: Double,
+  @ColumnInfo(defaultValue = "NULL") val worstFromStartPct: Double?,
   val riddenReturnPct: Double,
   val daysUnderwaterPct: Double,
   val bestMovePct: Double,

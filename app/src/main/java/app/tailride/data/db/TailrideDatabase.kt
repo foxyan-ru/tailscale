@@ -41,7 +41,7 @@ abstract class TailrideDatabase : RoomDatabase() {
       object : Migration(2, 3) {
         override fun migrate(db: SupportSQLiteDatabase) {
           db.execSQL(
-            "ALTER TABLE `ride_history` ADD COLUMN `worstFromStartPct` REAL NOT NULL DEFAULT 0.0",
+            "ALTER TABLE `ride_history` ADD COLUMN `worstFromStartPct` REAL DEFAULT NULL",
           )
         }
       }

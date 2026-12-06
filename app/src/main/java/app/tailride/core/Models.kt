@@ -267,7 +267,7 @@ data class RideResult(
   val onchainDataPresent: Boolean = false,
   val terrainX: FloatArray = FloatArray(0),
   val terrainY: FloatArray = FloatArray(0),
-  val worstFromStartPct: Double = 0.0,
+  val worstFromStartPct: Double? = null,
 )
 
 sealed interface WalletState {
