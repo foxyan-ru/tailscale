@@ -205,7 +205,7 @@ class Phase4StatsAndPersistenceTest {
     assertEquals(1480, entity.points)
     assertEquals("CHASM", entity.endReason)
     assertEquals(1_764_806_400_000L, entity.createdAt)
-    assertEquals(91.2, entity.worstFromStartPct, 1e-6)
+    assertEquals(91.2, entity.worstFromStartPct!!, 1e-6)
     assertNull(entity.sealedSignature)
 
     val restored = entity.toRideResult()
