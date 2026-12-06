@@ -8,6 +8,10 @@ import app.tailride.core.AssetRef
 import app.tailride.core.DailyChallenge
 import app.tailride.core.RideResult
 import app.tailride.core.TimeRange
+import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import app.tailride.core.WalletResult
 import app.tailride.core.WalletState
 import app.tailride.data.CourseLoadResult
@@ -32,17 +36,29 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AppContainer(context: Context) {
+class AppContainer(
+  context: Context,
+  activityResultSender: ActivityResultSender,
+) {
   private val appContext = context.applicationContext
+  private val walletScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val okHttpClient = ProxyApiClient.defaultOkHttpClient()
+
   val database = TailrideDatabase.getInstance(appContext)
-  val apiClient = ProxyApiClient()
+  val apiClient = ProxyApiClient(client = okHttpClient)
   val courseRepository: CourseRepository =
     CourseRepositoryFactory.create(
       context = appContext,
       apiClient = apiClient,
       courseCacheDao = database.courseCacheDao(),
     )
-  val walletService: WalletService = WalletServiceFactory.create()
+  val walletService: WalletService =
+    WalletServiceFactory.create(
+      context = appContext,
+      activityResultSender = activityResultSender,
+      okHttpClient = okHttpClient,
+      scope = walletScope,
+    )
   val settingsDataStore = SettingsDataStore(appContext)
   val rideHistoryRepository = RideHistoryRepository(database.rideHistoryDao())
 }

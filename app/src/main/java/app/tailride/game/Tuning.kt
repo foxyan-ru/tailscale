@@ -9,16 +9,25 @@ object Tuning {
   const val WORLD_HEIGHT_SCALE_DP = 900.0
   const val LOG_RETURN_AMPLITUDE_FLOOR = 0.25
   const val SMOOTHING_DIVISOR = 120
+  const val CLIFF_LANDING_BINS = 4
+  const val END_OF_LINE_CHASM_BINS = 8
+  const val END_OF_LINE_MISSING_BINS = 3
+  const val END_OF_LINE_MISSING_FRACTION = 0.10
 
   // Hazard thresholds
   const val CLIFF_DROP_THRESHOLD = -0.25
   const val PUMP_RISE_THRESHOLD = 0.40
   const val BOOST_VOLUME_MULTIPLIER = 3.0
+  const val BOOST_SEVERITY_DIVISOR = 3.0
+  const val MIN_HAZARD_SEVERITY = 0.20f
+  const val MUD_SEVERITY_DIVISOR = 50.0f
   const val MUD_MIN_CONSECUTIVE_BINS = 25
   const val MUD_MAX_ABS_CHANGE = 0.002
   const val CHASM_LIQUIDITY_DROP_THRESHOLD = -0.40
   const val CHASM_LOOKBACK_BINS = 3
   const val CHASM_REMOVE_EVENT_THRESHOLD = 0.40
+  const val CHASM_SEVERITY_THRESHOLD = 0.40
+  const val CHASM_SEVERITY_RANGE = 0.60
   const val CHASM_MIN_WIDTH_DP = 40f
   const val CHASM_MAX_WIDTH_DP = 120f
   const val END_OF_LINE_LIQUIDITY_FLOOR_USD = 500.0

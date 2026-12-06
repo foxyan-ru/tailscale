@@ -11,6 +11,7 @@ import app.tailride.core.TimeRange
 import java.security.MessageDigest
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -31,6 +32,12 @@ sealed interface CourseBuildResult {
   ) : CourseBuildResult
 }
 
+/**
+ * Deterministic, Android-free conversion of market candles into rideable terrain.
+ *
+ * Market values are used only to derive the course, hazards, and report statistics.
+ * Terrain smoothing, cliff ramps, landing pads, and chasms never feed back into PriceStats.
+ */
 object CourseBuilder {
 
   fun build(
@@ -40,7 +47,6 @@ object CourseBuilder {
     liquiditySeries: List<Pair<Long, Double>>? = null,
     events: List<LiquidityEvent>? = null,
   ): CourseBuildResult {
-    // 1. Drop candles with non-positive/non-finite close. Require at least 30.
     val validCandles =
       candles
         .asSequence()
@@ -51,17 +57,13 @@ object CourseBuilder {
     if (validCandles.size < Tuning.MIN_VALID_CANDLES) {
       return CourseBuildResult.Error(
         error = CourseBuildError.INSUFFICIENT_CANDLES,
-        message = "At least ${Tuning.MIN_VALID_CANDLES} valid candles are required.",
+        message = "At least 30 valid candles are required.",
       )
     }
 
-    // 2. Resample to M = min(N, 800) equal-time bins.
-    val n = validCandles.size
-    val m = min(n, Tuning.MAX_COURSE_BINS)
-    val bins = resampleToEqualTimeBins(validCandles, m)
-
-    // 3. Log returns and world height y[i] = r[i] / A * 900.
-    val firstClose = bins[0].close
+    val binCount = min(validCandles.size, Tuning.MAX_COURSE_BINS)
+    val bins = resampleToEqualTimeBins(validCandles, binCount)
+    val firstClose = bins.first().close
     if (!firstClose.isFinite() || firstClose <= 0.0) {
       return CourseBuildResult.Error(
         error = CourseBuildError.INVALID_SERIES,
@@ -69,304 +71,208 @@ object CourseBuilder {
       )
     }
 
-    val logReturns = DoubleArray(m)
-    var maxAbsReturn = 0.0
-    for (i in 0 until m) {
-      val r = ln(bins[i].close / firstClose)
-      val safeR = if (r.isFinite()) r else 0.0
-      logReturns[i] = safeR
-      val absR = abs(safeR)
-      if (absR > maxAbsReturn) maxAbsReturn = absR
+    // Use log differences instead of close / firstClose to avoid overflowing the ratio.
+    val logReturns = DoubleArray(binCount)
+    var maxAbsLogReturn = 0.0
+    for (i in bins.indices) {
+      val value = ln(bins[i].close) - ln(firstClose)
+      if (!value.isFinite()) {
+        return CourseBuildResult.Error(
+          error = CourseBuildError.INVALID_SERIES,
+          message = "Price history contains an invalid logarithmic return.",
+        )
+      }
+      logReturns[i] = value
+      maxAbsLogReturn = max(maxAbsLogReturn, abs(value))
     }
 
-    val amplitude = max(Tuning.LOG_RETURN_AMPLITUDE_FLOOR, maxAbsReturn)
-    val rawY = FloatArray(m)
-    for (i in 0 until m) {
-      val height = (logReturns[i] / amplitude) * Tuning.WORLD_HEIGHT_SCALE_DP
-      rawY[i] = if (height.isFinite()) height.toFloat() else 0f
+    val amplitude = max(Tuning.LOG_RETURN_AMPLITUDE_FLOOR, maxAbsLogReturn)
+    val rawY =
+      FloatArray(binCount) { i ->
+        ((logReturns[i] / amplitude) * Tuning.WORLD_HEIGHT_SCALE_DP).toFloat()
+      }
+    if (rawY.any { !it.isFinite() }) {
+      return CourseBuildResult.Error(
+        error = CourseBuildError.INVALID_SERIES,
+        message = "Price history could not be represented as finite terrain.",
+      )
     }
 
-    // 4. x[i] = i * 14 units.
-    val x = FloatArray(m) { i -> i * Tuning.X_STEP_DP }
+    val x = FloatArray(binCount) { i -> i * Tuning.X_STEP_DP }
+    val hazards = ArrayList<Hazard>()
+    val cliffBins = BooleanArray(binCount)
+    val pumpBins = BooleanArray(binCount)
+    val binMoves = DoubleArray(binCount)
 
-    // 6. Hazard detection on bin-to-bin changes (before smoothing).
-    val hazards = mutableListOf<Hazard>()
-    val unsmoothedIndices = BooleanArray(m)
-    val cliffIndices = BooleanArray(m)
-
-    val binMoves = DoubleArray(m)
-    for (i in 1 until m) {
-      val prev = bins[i - 1].close
-      val curr = bins[i].close
-      val move = if (prev > 0.0) (curr - prev) / prev else 0.0
+    // Detect price movement hazards on unsmoothed, resampled close values.
+    for (i in 1 until binCount) {
+      val previous = bins[i - 1].close
+      val current = bins[i].close
+      val move = (current - previous) / previous
       binMoves[i] = if (move.isFinite()) move else 0.0
 
-      if (move <= Tuning.CLIFF_DROP_THRESHOLD) {
-        val severity = ((-move - abs(Tuning.CLIFF_DROP_THRESHOLD)) / 0.50).toFloat().coerceIn(0.2f, 1f)
-        hazards +=
-          Hazard(
-            binIndex = i,
-            type = HazardType.CLIFF,
-            severity = severity,
-            label = "Cliff drop",
-          )
-        unsmoothedIndices[i] = true
-        cliffIndices[i] = true
-      } else if (move >= Tuning.PUMP_RISE_THRESHOLD) {
-        val severity = ((move - Tuning.PUMP_RISE_THRESHOLD) / 0.80).toFloat().coerceIn(0.2f, 1f)
-        hazards +=
-          Hazard(
-            binIndex = i,
-            type = HazardType.PUMP,
-            severity = severity,
-            label = "Pump ramp",
-          )
-        unsmoothedIndices[i] = true
-      }
-    }
-
-    // BOOST: volume above 3x median volume.
-    val medianVol = computeMedianVolume(bins)
-    if (medianVol > 0.0) {
-      val boostThreshold = medianVol * Tuning.BOOST_VOLUME_MULTIPLIER
-      for (i in 1 until m - 1) {
-        if (!cliffIndices[i] && bins[i].volume > boostThreshold) {
-          val severity = ((bins[i].volume / boostThreshold) / 3.0).toFloat().coerceIn(0.2f, 1f)
+      when {
+        move <= Tuning.CLIFF_DROP_THRESHOLD -> {
+          cliffBins[i] = true
+          val severity =
+            (-move)
+              .toFloat()
+              .coerceIn(abs(Tuning.CLIFF_DROP_THRESHOLD).toFloat(), 1f)
           hazards +=
             Hazard(
               binIndex = i,
-              type = HazardType.BOOST,
+              endBinIndex = min(binCount - 1, i + Tuning.CLIFF_LANDING_BINS),
+              type = HazardType.CLIFF,
               severity = severity,
-              label = "Volume boost",
+              label = "Cliff drop",
+            )
+        }
+
+        move >= Tuning.PUMP_RISE_THRESHOLD -> {
+          pumpBins[i] = true
+          val severity =
+            move
+              .toFloat()
+              .coerceIn(Tuning.PUMP_RISE_THRESHOLD.toFloat(), 1f)
+          hazards +=
+            Hazard(
+              binIndex = i,
+              endBinIndex = min(binCount - 1, i + 1),
+              type = HazardType.PUMP,
+              severity = severity,
+              label = "Pump ramp",
             )
         }
       }
     }
 
-    // MUD: 25 or more consecutive bins where |move| < 0.2%.
-    var streakStart = -1
-    for (i in 1 until m) {
-      if (abs(binMoves[i]) < Tuning.MUD_MAX_ABS_CHANGE) {
-        if (streakStart == -1) streakStart = i
-      } else {
-        if (streakStart != -1) {
-          val len = i - streakStart
-          if (len >= Tuning.MUD_MIN_CONSECUTIVE_BINS) {
-            val severity = (len / 50f).coerceIn(0.2f, 1f)
-            hazards +=
-              Hazard(
-                binIndex = streakStart,
-                endBinIndex = i - 1,
-                type = HazardType.MUD,
-                severity = severity,
-                label = "Mud flat",
-              )
-          }
-          streakStart = -1
-        }
-      }
-    }
-    if (streakStart != -1) {
-      val len = m - streakStart
-      if (len >= Tuning.MUD_MIN_CONSECUTIVE_BINS) {
-        val severity = (len / 50f).coerceIn(0.2f, 1f)
-        hazards +=
-          Hazard(
-            binIndex = streakStart,
-            endBinIndex = m - 1,
-            type = HazardType.MUD,
-            severity = severity,
-            label = "Mud flat",
-          )
-      }
-    }
+    detectBoosts(bins, hazards)
+    detectMud(binMoves, hazards)
 
-    // CHASM & END_OF_LINE from liquiditySeries and LiquidityEvents.
     val sortedLiquidity =
       liquiditySeries
-        ?.filter { it.second.isFinite() && it.second >= 0.0 }
-        ?.sortedBy { it.first }
         .orEmpty()
+        .filter { (_, usd) -> usd.isFinite() && usd >= 0.0 }
+        .sortedBy { it.first }
 
-    val binReserves: DoubleArray? =
+    val binReserves =
       if (sortedLiquidity.isNotEmpty()) {
         mapLiquidityToBins(bins, sortedLiquidity)
       } else {
         null
       }
 
-    val chasmRanges = mutableListOf<IntRange>()
+    val chasmRanges = ArrayList<IntRange>()
     if (binReserves != null) {
-      var lastChasmBin = -10
-      for (i in 1 until m) {
-        if (i - lastChasmBin <= Tuning.CHASM_LOOKBACK_BINS) continue
-        val currRes = binReserves[i]
-        var worstDrop = 0.0
-        for (k in 1..Tuning.CHASM_LOOKBACK_BINS) {
-          val prevIdx = i - k
-          if (prevIdx >= 0 && binReserves[prevIdx] > 0.0) {
-            val drop = (currRes - binReserves[prevIdx]) / binReserves[prevIdx]
-            if (drop < worstDrop) worstDrop = drop
-          }
-        }
-        if (worstDrop <= Tuning.CHASM_LIQUIDITY_DROP_THRESHOLD) {
-          val severity =
-            ((-worstDrop - abs(Tuning.CHASM_LIQUIDITY_DROP_THRESHOLD)) / 0.60)
-              .toFloat()
-              .coerceIn(0.15f, 1f)
-          val width =
-            Tuning.CHASM_MIN_WIDTH_DP +
-              severity * (Tuning.CHASM_MAX_WIDTH_DP - Tuning.CHASM_MIN_WIDTH_DP)
-          val endBin = min(m - 1, i + 1)
-          hazards +=
-            Hazard(
-              binIndex = i,
-              endBinIndex = endBin,
-              type = HazardType.CHASM,
-              severity = severity,
-              widthDp = width,
-              label = "Liquidity chasm",
-            )
-          chasmRanges += i..endBin
-          lastChasmBin = i
-        }
-      }
+      detectLiquidityChasms(binReserves, hazards, chasmRanges)
+    }
+    if (sortedLiquidity.isNotEmpty()) {
+      detectRemovalEventChasms(
+        bins = bins,
+        liquidity = sortedLiquidity,
+        events = events.orEmpty(),
+        hazards = hazards,
+        chasmRanges = chasmRanges,
+      )
     }
 
-    // REMOVE events exceeding 40% of reserve.
-    val validEvents = events?.sortedBy { it.t }.orEmpty()
-    for (event in validEvents) {
-      if (event.kind != LiquidityEventKind.REMOVE || !event.usd.isFinite() || event.usd <= 0.0) {
-        continue
-      }
-      val binIdx = findBinForTime(bins, event.t)
-      val reserveBefore =
-        if (sortedLiquidity.isNotEmpty()) {
-          sortedLiquidity.lastOrNull { it.first <= event.t }?.second ?: sortedLiquidity.first().second
-        } else {
-          binReserves?.getOrNull(binIdx) ?: 0.0
-        }
-      if (reserveBefore > 0.0 && event.usd / reserveBefore > Tuning.CHASM_REMOVE_EVENT_THRESHOLD) {
-        val alreadyCovered = chasmRanges.any { binIdx in it }
-        if (!alreadyCovered) {
-          val ratio = (event.usd / reserveBefore).coerceIn(0.4, 1.0)
-          val severity = ((ratio - 0.4) / 0.6).toFloat().coerceIn(0.2f, 1f)
-          val width =
-            Tuning.CHASM_MIN_WIDTH_DP +
-              severity * (Tuning.CHASM_MAX_WIDTH_DP - Tuning.CHASM_MIN_WIDTH_DP)
-          val endBin = min(m - 1, binIdx + 1)
-          hazards +=
-            Hazard(
-              binIndex = binIdx,
-              endBinIndex = endBin,
-              type = HazardType.CHASM,
-              severity = severity,
-              widthDp = width,
-              label = "Liquidity chasm",
-            )
-          chasmRanges += binIdx..endBin
-        }
-      }
-    }
-
-    // END_OF_LINE: final bins show liquidity near zero or series collapses early to near zero.
+    // A price-only crash is not evidence that the course has run out of liquidity.
+    // End-of-line is reserved for near-zero liquidity or a liquidity series that stops early.
     val liquidityNearZero =
-      if (binReserves != null) {
-        val peakReserve = binReserves.maxOrNull() ?: 0.0
-        val tailReserve = binReserves.last()
-        tailReserve <= Tuning.END_OF_LINE_LIQUIDITY_FLOOR_USD ||
+      binReserves?.let { reserves ->
+        val peakReserve = reserves.maxOrNull() ?: 0.0
+        val tailReserve = reserves.last()
+        tailReserve <= 0.0 ||
           (peakReserve > 0.0 && tailReserve <= peakReserve * Tuning.END_OF_LINE_LIQUIDITY_PEAK_RATIO)
-      } else {
-        false
-      }
-    val peakClose = bins.maxOf { it.close }
-    val priceCollapsedNearZero =
-      peakClose > 0.0 && bins.last().close <= peakClose * Tuning.END_OF_LINE_PRICE_COLLAPSE_RATIO
+      } ?: false
+    val liquidityStoppedEarly =
+      sortedLiquidity.isNotEmpty() && liquiditySeriesStopsEarly(bins, sortedLiquidity)
 
-    if (liquidityNearZero || priceCollapsedNearZero) {
-      val endStart = max(1, m - 2)
+    if (liquidityNearZero || liquidityStoppedEarly) {
+      val endStart = max(1, binCount - 1 - Tuning.END_OF_LINE_CHASM_BINS)
       hazards +=
         Hazard(
           binIndex = endStart,
-          endBinIndex = m - 1,
+          endBinIndex = binCount - 1,
           type = HazardType.END_OF_LINE,
           severity = 1f,
-          widthDp = Tuning.CHASM_MAX_WIDTH_DP,
+          widthDp = Tuning.END_OF_LINE_CHASM_BINS * Tuning.X_STEP_DP,
           label = "The end",
         )
+      chasmRanges += endStart..(binCount - 1)
     }
 
-    // 5. Smooth y with centered moving average of window w = max(1, M / 120),
-    // skipping bins flagged as CLIFF or PUMP.
-    val window = max(1, m / Tuning.SMOOTHING_DIVISOR)
-    val smoothedY = FloatArray(m)
-    for (i in 0 until m) {
-      if (unsmoothedIndices[i]) {
-        smoothedY[i] = rawY[i]
-      } else {
-        val lo = max(0, i - window)
-        val hi = min(m - 1, i + window)
-        var sum = 0.0
-        var count = 0
-        for (j in lo..hi) {
-          sum += rawY[j]
-          count++
-        }
-        val avg = if (count > 0) (sum / count).toFloat() else rawY[i]
-        smoothedY[i] = if (avg.isFinite()) avg else rawY[i]
-      }
-    }
+    // Smooth only normal terrain. Cliff and pump bins are preserved as source points.
+    val smoothedY = smoothTerrain(rawY, cliffBins, pumpBins)
 
-    // 7. Clamp any non-CLIFF slope to <= 65 degrees; CLIFF allows up to 75 degrees.
+    // Non-cliff segments are limited to 65 degrees. A CLIFF is a deliberate 75-degree
+    // down-ramp followed by a four-bin landing pad, unless another special ramp starts first.
     val maxStandardDy =
       (Tuning.X_STEP_DP * tan(Math.toRadians(Tuning.MAX_STANDARD_SLOPE_DEGREES))).toFloat()
-    val maxCliffDy =
+    val cliffDy =
       (Tuning.X_STEP_DP * tan(Math.toRadians(Tuning.CLIFF_SLOPE_DEGREES))).toFloat()
-
-    val finalY = FloatArray(m)
-    finalY[0] = if (smoothedY[0].isFinite()) smoothedY[0] else 0f
-    for (i in 1 until m) {
-      val targetDy = smoothedY[i] - finalY[i - 1]
-      val clampedDy =
-        if (cliffIndices[i]) {
-          targetDy.coerceIn(-maxCliffDy, maxStandardDy)
-        } else {
-          targetDy.coerceIn(-maxStandardDy, maxStandardDy)
+    val terrainY = FloatArray(binCount)
+    terrainY[0] = smoothedY[0].takeIf { it.isFinite() } ?: 0f
+    var landingUntil = -1
+    for (i in 1 until binCount) {
+      when {
+        cliffBins[i] -> {
+          terrainY[i] = terrainY[i - 1] - cliffDy
+          landingUntil = min(binCount - 1, i + Tuning.CLIFF_LANDING_BINS)
         }
-      val nextVal = finalY[i - 1] + clampedDy
-      finalY[i] = if (nextVal.isFinite()) nextVal else finalY[i - 1]
-    }
 
-    // Level both sides of every CHASM so gaps are jumpable.
-    for (rangeSpan in chasmRanges) {
-      val leftIdx = (rangeSpan.first - 1).coerceIn(0, m - 1)
-      val rightIdx = rangeSpan.last.coerceIn(0, m - 1)
-      val levelY = finalY[leftIdx]
-      for (k in rangeSpan.first..rightIdx) {
-        finalY[k] = levelY
+        i <= landingUntil -> {
+          terrainY[i] = terrainY[i - 1]
+        }
+
+        else -> {
+          val desiredDelta = smoothedY[i] - terrainY[i - 1]
+          val boundedDelta = desiredDelta.coerceIn(-maxStandardDy, maxStandardDy)
+          val next = terrainY[i - 1] + boundedDelta
+          terrainY[i] = if (next.isFinite()) next else terrainY[i - 1]
+        }
       }
     }
 
-    // 8. Checkpoints at 20, 40, 60, and 80 percent of the course.
+    // The terrain on each side of a chasm is level and aligned. The visual/physics gap
+    // width is represented by Hazard.widthDp; this range keeps the terrain level to its far rim.
+    for (span in chasmRanges.sortedBy { it.first }) {
+      val start = span.first.coerceIn(0, binCount - 1)
+      val end = span.last.coerceIn(start, binCount - 1)
+      val rimHeight = terrainY[start]
+      for (i in start..end) {
+        terrainY[i] = rimHeight
+      }
+    }
+
+    // Final safety guard: the engine must never return NaN or infinite terrain.
+    for (i in terrainY.indices) {
+      if (!terrainY[i].isFinite()) {
+        terrainY[i] = if (i == 0) 0f else terrainY[i - 1]
+      }
+    }
+
     val checkpoints =
       Tuning.CHECKPOINT_FRACTIONS
-        .map { frac -> ((m - 1) * frac).roundToInt().coerceIn(1, max(1, m - 2)) }
+        .map { fraction ->
+          ((binCount - 1) * fraction).roundToInt().coerceIn(1, max(1, binCount - 2))
+        }
         .distinct()
         .sorted()
 
-    // 9. PriceStats from the original (not smoothed) series.
-    val stats = computePriceStats(validCandles, bins, binReserves)
-
-    // Order hazards deterministically by binIndex then type ordinal.
+    val stats = computePriceStats(bins, binReserves)
     val orderedHazards =
       hazards.sortedWith(compareBy<Hazard> { it.binIndex }.thenBy { it.type.ordinal })
 
-    // 10. Canonical SHA-256 hash.
-    val courseHash = computeCourseHash(assetKey, range, Tuning.X_STEP_DP, finalY, orderedHazards)
-    val courseId = "${assetKey}_${range.code}_${courseHash.take(12)}"
-
-    val binPrices = DoubleArray(m) { i -> bins[i].close }
-    val binTimestamps = LongArray(m) { i -> bins[i].timestamp }
+    val courseHash =
+      computeCourseHash(
+        assetKey = assetKey,
+        range = range,
+        xStep = Tuning.X_STEP_DP,
+        y = terrainY,
+        hazards = orderedHazards,
+      )
+    val courseId = assetKey + "_" + range.code + "_" + courseHash.take(12)
 
     return CourseBuildResult.Success(
       Course(
@@ -374,13 +280,13 @@ object CourseBuilder {
         assetKey = assetKey,
         range = range,
         x = x,
-        y = finalY,
+        y = terrainY,
         hazards = orderedHazards,
         checkpoints = checkpoints,
         stats = stats,
         courseHash = courseHash,
-        binPrices = binPrices,
-        binTimestamps = binTimestamps,
+        binPrices = DoubleArray(binCount) { i -> bins[i].close },
+        binTimestamps = LongArray(binCount) { i -> bins[i].timestamp },
       ),
     )
   }
@@ -393,61 +299,68 @@ object CourseBuilder {
     val volume: Double,
   )
 
-  private fun resampleToEqualTimeBins(candles: List<Candle>, m: Int): List<ResampledBin> {
-    val tStart = candles.first().t
-    val tEnd = candles.last().t
-    val span = (tEnd - tStart).toDouble()
+  private fun resampleToEqualTimeBins(candles: List<Candle>, binCount: Int): List<ResampledBin> {
+    val startTime = candles.first().t
+    val endTime = candles.last().t
+    val timeSpan = endTime.toDouble() - startTime.toDouble()
 
-    val closes = DoubleArray(m) { Double.NaN }
-    val highs = DoubleArray(m) { Double.NEGATIVE_INFINITY }
-    val lows = DoubleArray(m) { Double.POSITIVE_INFINITY }
-    val vols = DoubleArray(m) { 0.0 }
-    val hasData = BooleanArray(m)
+    val closes = DoubleArray(binCount) { Double.NaN }
+    val highs = DoubleArray(binCount) { Double.NEGATIVE_INFINITY }
+    val lows = DoubleArray(binCount) { Double.POSITIVE_INFINITY }
+    val volumes = DoubleArray(binCount)
+    val hasData = BooleanArray(binCount)
 
-    for (idx in candles.indices) {
-      val c = candles[idx]
-      val bin =
-        if (span > 0.0) {
-          (((c.t - tStart) / span) * m).toInt().coerceIn(0, m - 1)
+    for (index in candles.indices) {
+      val candle = candles[index]
+      val relativeTime =
+        if (timeSpan > 0.0) {
+          (candle.t.toDouble() - startTime.toDouble()) / timeSpan
         } else {
-          ((idx.toDouble() / max(1, candles.size - 1)) * (m - 1)).roundToInt().coerceIn(0, m - 1)
+          index.toDouble() / max(1, candles.size - 1)
         }
+      val binIndex =
+        (relativeTime * binCount)
+          .toInt()
+          .coerceIn(0, binCount - 1)
 
-      closes[bin] = c.c
-      val safeHigh = if (c.h.isFinite() && c.h > 0.0) max(c.h, c.c) else c.c
-      val safeLow = if (c.l.isFinite() && c.l > 0.0) min(c.l, c.c) else c.c
-      if (safeHigh > highs[bin]) highs[bin] = safeHigh
-      if (safeLow < lows[bin]) lows[bin] = safeLow
-      if (c.v.isFinite() && c.v > 0.0) vols[bin] += c.v
-      hasData[bin] = true
+      // Candles are sorted, so the last close written into a time bin is its closing value.
+      closes[binIndex] = candle.c
+      val high = if (candle.h.isFinite() && candle.h > 0.0) max(candle.h, candle.c) else candle.c
+      val low = if (candle.l.isFinite() && candle.l > 0.0) min(candle.l, candle.c) else candle.c
+      highs[binIndex] = max(highs[binIndex], high)
+      lows[binIndex] = min(lows[binIndex], low)
+      if (candle.v.isFinite() && candle.v > 0.0) {
+        volumes[binIndex] += candle.v
+      }
+      hasData[binIndex] = true
     }
 
-    // Forward-fill / back-fill any empty bin so close is always positive and finite.
+    // Empty time buckets carry the most recent close and have zero volume.
     val firstPresent = hasData.indexOfFirst { it }.coerceAtLeast(0)
     var lastClose = closes[firstPresent]
-    val result = ArrayList<ResampledBin>(m)
-
-    for (i in 0 until m) {
-      val binTime =
-        if (span > 0.0) {
-          tStart + (((i + 1).toDouble() / m.toDouble()) * span).toLong()
+    val result = ArrayList<ResampledBin>(binCount)
+    for (i in 0 until binCount) {
+      val bucketTime =
+        if (timeSpan > 0.0) {
+          (startTime.toDouble() + ((i + 1).toDouble() / binCount) * timeSpan).toLong()
         } else {
-          tStart + i
+          startTime + i
         }
+
       if (hasData[i]) {
         lastClose = closes[i]
         result +=
           ResampledBin(
-            timestamp = binTime,
+            timestamp = bucketTime,
             close = closes[i],
             binHigh = highs[i],
             binLow = lows[i],
-            volume = vols[i],
+            volume = volumes[i],
           )
       } else {
         result +=
           ResampledBin(
-            timestamp = binTime,
+            timestamp = bucketTime,
             close = lastClose,
             binHigh = lastClose,
             binLow = lastClose,
@@ -458,15 +371,181 @@ object CourseBuilder {
     return result
   }
 
-  private fun computeMedianVolume(bins: List<ResampledBin>): Double {
-    val nonZero = bins.map { it.volume }.filter { it > 0.0 }.sorted()
-    if (nonZero.isEmpty()) return 0.0
-    val mid = nonZero.size / 2
-    return if (nonZero.size % 2 == 0) {
-      (nonZero[mid - 1] + nonZero[mid]) / 2.0
-    } else {
-      nonZero[mid]
+  private fun detectBoosts(bins: List<ResampledBin>, hazards: MutableList<Hazard>) {
+    val medianVolume = median(bins.map { it.volume }.filter { it > 0.0 })
+    if (medianVolume <= 0.0) return
+
+    val threshold = medianVolume * Tuning.BOOST_VOLUME_MULTIPLIER
+    for (i in 1 until bins.lastIndex) {
+      val volume = bins[i].volume
+      if (volume > threshold) {
+        val severity =
+          (volume / threshold / Tuning.BOOST_SEVERITY_DIVISOR)
+            .toFloat()
+            .coerceIn(Tuning.MIN_HAZARD_SEVERITY, 1f)
+        hazards +=
+          Hazard(
+            binIndex = i,
+            endBinIndex = min(bins.lastIndex, i + 1),
+            type = HazardType.BOOST,
+            severity = severity,
+            label = "Volume boost",
+          )
+      }
     }
+  }
+
+  private fun detectMud(binMoves: DoubleArray, hazards: MutableList<Hazard>) {
+    var streakStart = -1
+
+    fun appendStreak(endInclusive: Int) {
+      if (streakStart < 0) return
+      val length = endInclusive - streakStart + 1
+      if (length >= Tuning.MUD_MIN_CONSECUTIVE_BINS) {
+        val severity = (length / Tuning.MUD_SEVERITY_DIVISOR).toFloat().coerceIn(0.2f, 1f)
+        hazards +=
+          Hazard(
+            binIndex = streakStart,
+            endBinIndex = endInclusive,
+            type = HazardType.MUD,
+            severity = severity,
+            label = "Mud flat",
+          )
+      }
+      streakStart = -1
+    }
+
+    for (i in 1 until binMoves.size) {
+      if (abs(binMoves[i]) < Tuning.MUD_MAX_ABS_CHANGE) {
+        if (streakStart == -1) streakStart = i
+      } else {
+        appendStreak(i - 1)
+      }
+    }
+    appendStreak(binMoves.lastIndex)
+  }
+
+  private fun detectLiquidityChasms(
+    reserves: DoubleArray,
+    hazards: MutableList<Hazard>,
+    chasmRanges: MutableList<IntRange>,
+  ) {
+    var lastChasmBin = -Tuning.CHASM_LOOKBACK_BINS - 1
+
+    for (i in 1 until reserves.size) {
+      if (i - lastChasmBin <= Tuning.CHASM_LOOKBACK_BINS) continue
+      if (chasmRanges.any { i in it }) continue
+
+      val currentReserve = reserves[i]
+      var worstDrop = 0.0
+      for (lookback in 1..Tuning.CHASM_LOOKBACK_BINS) {
+        val previousIndex = i - lookback
+        if (previousIndex >= 0 && reserves[previousIndex] > 0.0) {
+          val drop = (currentReserve - reserves[previousIndex]) / reserves[previousIndex]
+          worstDrop = min(worstDrop, drop)
+        }
+      }
+
+      if (worstDrop <= Tuning.CHASM_LIQUIDITY_DROP_THRESHOLD) {
+        val severity = chasmSeverity(-worstDrop)
+        val width = chasmWidth(severity)
+        val endIndex = chasmEndIndex(i, width, reserves.size)
+        hazards +=
+          Hazard(
+            binIndex = i,
+            endBinIndex = endIndex,
+            type = HazardType.CHASM,
+            severity = severity,
+            widthDp = width,
+            label = "Liquidity chasm",
+          )
+        chasmRanges += i..endIndex
+        lastChasmBin = i
+      }
+    }
+  }
+
+  private fun detectRemovalEventChasms(
+    bins: List<ResampledBin>,
+    liquidity: List<Pair<Long, Double>>,
+    events: List<LiquidityEvent>,
+    hazards: MutableList<Hazard>,
+    chasmRanges: MutableList<IntRange>,
+  ) {
+    val orderedEvents = events.sortedWith(compareBy<LiquidityEvent> { it.t }.thenBy { it.kind.ordinal })
+    for (event in orderedEvents) {
+      if (event.kind != LiquidityEventKind.REMOVE || !event.usd.isFinite() || event.usd <= 0.0) {
+        continue
+      }
+      if (event.t > bins.last().timestamp) continue
+
+      val previousReserve =
+        liquidity.lastOrNull { it.first <= event.t }?.second ?: continue
+      if (previousReserve <= 0.0) continue
+
+      val removalRatio = event.usd / previousReserve
+      if (removalRatio <= Tuning.CHASM_REMOVE_EVENT_THRESHOLD) continue
+
+      val binIndex = findBinForTime(bins, event.t)
+      if (chasmRanges.any { binIndex in it }) continue
+
+      val severity = chasmSeverity(removalRatio)
+      val width = chasmWidth(severity)
+      val endIndex = chasmEndIndex(binIndex, width, bins.size)
+      hazards +=
+        Hazard(
+          binIndex = binIndex,
+          endBinIndex = endIndex,
+          type = HazardType.CHASM,
+          severity = severity,
+          widthDp = width,
+          label = "Liquidity chasm",
+        )
+      chasmRanges += binIndex..endIndex
+    }
+  }
+
+  private fun chasmSeverity(dropRatio: Double): Float =
+    ((dropRatio - Tuning.CHASM_SEVERITY_THRESHOLD) / Tuning.CHASM_SEVERITY_RANGE)
+      .toFloat()
+      .coerceIn(Tuning.MIN_HAZARD_SEVERITY, 1f)
+
+  private fun chasmWidth(severity: Float): Float =
+    Tuning.CHASM_MIN_WIDTH_DP +
+      severity * (Tuning.CHASM_MAX_WIDTH_DP - Tuning.CHASM_MIN_WIDTH_DP)
+
+  private fun chasmEndIndex(startIndex: Int, widthDp: Float, binCount: Int): Int {
+    val binsToFlatten = ceil(widthDp / Tuning.X_STEP_DP).toInt().coerceAtLeast(1)
+    return min(binCount - 1, startIndex + binsToFlatten)
+  }
+
+  private fun smoothTerrain(
+    rawY: FloatArray,
+    cliffBins: BooleanArray,
+    pumpBins: BooleanArray,
+  ): FloatArray {
+    val windowWidth = max(1, rawY.size / Tuning.SMOOTHING_DIVISOR)
+    val leftReach = (windowWidth - 1) / 2
+    val rightReach = windowWidth / 2
+    val smoothed = FloatArray(rawY.size)
+
+    for (i in rawY.indices) {
+      if (cliffBins[i] || pumpBins[i] || windowWidth == 1) {
+        smoothed[i] = rawY[i]
+      } else {
+        val start = max(0, i - leftReach)
+        val end = min(rawY.lastIndex, i + rightReach)
+        var sum = 0.0
+        var count = 0
+        for (j in start..end) {
+          sum += rawY[j].toDouble()
+          count++
+        }
+        val average = (sum / count).toFloat()
+        smoothed[i] = if (average.isFinite()) average else rawY[i]
+      }
+    }
+    return smoothed
   }
 
   private fun mapLiquidityToBins(
@@ -474,56 +553,86 @@ object CourseBuilder {
     sortedLiquidity: List<Pair<Long, Double>>,
   ): DoubleArray {
     val result = DoubleArray(bins.size)
-    var liqIdx = 0
+    var liquidityIndex = 0
+
     for (i in bins.indices) {
-      val t = bins[i].timestamp
-      while (liqIdx + 1 < sortedLiquidity.size && sortedLiquidity[liqIdx + 1].first <= t) {
-        liqIdx++
+      val timestamp = bins[i].timestamp
+      while (
+        liquidityIndex + 1 < sortedLiquidity.size &&
+          sortedLiquidity[liquidityIndex + 1].first <= timestamp
+      ) {
+        liquidityIndex++
       }
-      result[i] = sortedLiquidity[liqIdx].second
+      result[i] = sortedLiquidity[liquidityIndex].second
     }
     return result
   }
 
-  private fun findBinForTime(bins: List<ResampledBin>, t: Long): Int {
+  private fun liquiditySeriesStopsEarly(
+    bins: List<ResampledBin>,
+    sortedLiquidity: List<Pair<Long, Double>>,
+  ): Boolean {
+    if (sortedLiquidity.isEmpty() || bins.size < 2) return false
+
+    val totalDuration =
+      bins.last().timestamp.toDouble() - bins.first().timestamp.toDouble()
+    if (totalDuration <= 0.0) return false
+
+    val missingDuration =
+      bins.last().timestamp.toDouble() - sortedLiquidity.last().first.toDouble()
+    val binDuration = totalDuration / max(1, bins.lastIndex)
+    val minimumTail = max(
+      binDuration * Tuning.END_OF_LINE_MISSING_BINS,
+      totalDuration * Tuning.END_OF_LINE_MISSING_FRACTION,
+    )
+    return missingDuration > minimumTail
+  }
+
+  private fun findBinForTime(bins: List<ResampledBin>, timestamp: Long): Int {
     for (i in bins.indices) {
-      if (bins[i].timestamp >= t) return i
+      if (bins[i].timestamp >= timestamp) return i
     }
     return bins.lastIndex
   }
 
+  private fun median(values: List<Double>): Double {
+    if (values.isEmpty()) return 0.0
+    val sorted = values.sorted()
+    val middle = sorted.size / 2
+    return if (sorted.size % 2 == 0) {
+      (sorted[middle - 1] + sorted[middle]) / 2.0
+    } else {
+      sorted[middle]
+    }
+  }
+
   private fun computePriceStats(
-    originalCandles: List<Candle>,
     bins: List<ResampledBin>,
     binReserves: DoubleArray?,
   ): PriceStats {
-    val startPrice = originalCandles.first().c
-    val endPrice = originalCandles.last().c
+    val startPrice = bins.first().close
+    val endPrice = bins.last().close
     val returnPct = ((endPrice - startPrice) / startPrice) * 100.0
 
-    var peak = startPrice
+    var peakPrice = startPrice
     var maxDrawdownPct = 0.0
-    var underwaterCount = 0
+    var underwaterBins = 0
 
-    for (candle in originalCandles) {
-      if (candle.c > peak) peak = candle.c
-      val drawdown = ((peak - candle.c) / peak) * 100.0
-      if (drawdown > maxDrawdownPct) maxDrawdownPct = drawdown
-      if (candle.c < startPrice) underwaterCount++
+    for (bin in bins) {
+      if (bin.close > peakPrice) peakPrice = bin.close
+      val drawdown = ((peakPrice - bin.close) / peakPrice) * 100.0
+      maxDrawdownPct = max(maxDrawdownPct, drawdown)
+      if (bin.close < startPrice) underwaterBins++
     }
-
-    val daysUnderwaterPct = (underwaterCount.toDouble() / originalCandles.size.toDouble()) * 100.0
 
     var worstBinMovePct = 0.0
     var bestBinMovePct = 0.0
     for (i in 1 until bins.size) {
-      val prev = bins[i - 1].close
-      val curr = bins[i].close
-      if (prev > 0.0) {
-        val pct = ((curr - prev) / prev) * 100.0
-        if (pct < worstBinMovePct) worstBinMovePct = pct
-        if (pct > bestBinMovePct) bestBinMovePct = pct
-      }
+      val previous = bins[i - 1].close
+      val current = bins[i].close
+      val movePct = ((current - previous) / previous) * 100.0
+      worstBinMovePct = min(worstBinMovePct, movePct)
+      bestBinMovePct = max(bestBinMovePct, movePct)
     }
 
     val liquidityChangePct =
@@ -538,7 +647,7 @@ object CourseBuilder {
       endPrice = endPrice,
       returnPct = returnPct,
       maxDrawdownPct = maxDrawdownPct,
-      daysUnderwaterPct = daysUnderwaterPct,
+      daysUnderwaterPct = underwaterBins.toDouble() / bins.size.toDouble() * 100.0,
       worstBinMovePct = worstBinMovePct,
       bestBinMovePct = bestBinMovePct,
       liquidityChangePct = liquidityChangePct,
@@ -552,38 +661,44 @@ object CourseBuilder {
     y: FloatArray,
     hazards: List<Hazard>,
   ): String {
-    val sb = StringBuilder(y.size * 6 + 128)
-    sb.append("v1|")
+    val canonical = StringBuilder(y.size * 6 + hazards.size * 48 + 128)
+    canonical
       .append(assetKey)
       .append('|')
       .append(range.code)
       .append('|')
-      .append(String.format(Locale.US, "%.1f", xStep))
+      .append(formatTenths(xStep))
       .append('|')
 
     for (i in y.indices) {
-      if (i > 0) sb.append(',')
-      val tenths = (y[i] * 10f).roundToInt()
-      val quantized = if (tenths == 0) 0f else tenths / 10f
-      sb.append(String.format(Locale.US, "%.1f", quantized))
+      if (i > 0) canonical.append(',')
+      canonical.append(formatTenths(y[i]))
     }
 
-    sb.append('|')
+    canonical.append('|')
     for (i in hazards.indices) {
-      if (i > 0) sb.append(';')
-      val h = hazards[i]
-      sb.append(h.binIndex)
+      if (i > 0) canonical.append(';')
+      val hazard = hazards[i]
+      canonical
+        .append(hazard.binIndex)
         .append(':')
-        .append(h.endBinIndex)
+        .append(hazard.endBinIndex)
         .append(':')
-        .append(h.type.name)
+        .append(hazard.type.name)
         .append(':')
-        .append(String.format(Locale.US, "%.2f", h.severity))
+        .append(String.format(Locale.US, "%.3f", hazard.severity))
         .append(':')
-        .append(h.label)
+        .append(formatTenths(hazard.widthDp))
+        .append(':')
+        .append(hazard.label)
     }
 
-    val digest = MessageDigest.getInstance("SHA-256").digest(sb.toString().toByteArray(Charsets.UTF_8))
+    val digest =
+      MessageDigest.getInstance("SHA-256")
+        .digest(canonical.toString().toByteArray(Charsets.UTF_8))
     return digest.joinToString("") { byte -> "%02x".format(Locale.US, byte) }
   }
+
+  private fun formatTenths(value: Float): String =
+    String.format(Locale.US, "%.1f", value)
 }

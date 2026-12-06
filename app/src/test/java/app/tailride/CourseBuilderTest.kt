@@ -182,4 +182,88 @@ class CourseBuilderTest {
     assertTrue(result.course.stats.maxDrawdownPct > 98.0)
     assertTrue(result.course.stats.bestBinMovePct >= 49.9)
   }
+
+
+  @Test
+  fun \`cliff uses a 75 degree down-ramp and a flat landing pad\`() {
+    val candles =
+      (0 until 40).map { i ->
+        val price =
+          when {
+            i < 15 -> 100.0 + i * 0.5
+            i == 15 -> (100.0 + 14 * 0.5) * 0.70
+            else -> (100.0 + 14 * 0.5) * 0.70 + (i - 15) * 0.4
+          }
+        candleAt(i, price)
+      }
+
+    val course =
+      (CourseBuilder.build("coin_cliff", TimeRange.D30, candles) as CourseBuildResult.Success).course
+    val cliff = course.hazards.single { it.type == HazardType.CLIFF }
+
+    assertEquals(15, cliff.binIndex)
+    assertEquals(19, cliff.endBinIndex)
+    val dy = abs(course.y[15] - course.y[14])
+    val angle = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), Tuning.X_STEP_DP.toDouble()))
+    assertEquals(75.0, angle, 0.05)
+
+    for (i in 16..19) {
+      assertEquals("Landing pad should stay level at bin $i", course.y[15], course.y[i], 0.001f)
+    }
+  }
+
+  @Test
+  fun \`liquidity series ending early creates end of line but price collapse alone does not\`() {
+    val candles =
+      (0 until 40).map { i ->
+        val price =
+          when {
+            i < 39 -> 100.0 - i * 0.7
+            else -> 2.0
+          }
+        candleAt(i, price)
+      }
+
+    val priceOnly =
+      (CourseBuilder.build("coin_price_only_crash", TimeRange.D30, candles) as CourseBuildResult.Success)
+        .course
+    assertTrue(priceOnly.hazards.none { it.type == HazardType.END_OF_LINE })
+
+    val liquidity =
+      listOf(
+        candles[0].t to 100_000.0,
+        candles[20].t to 90_000.0,
+        candles[30].t to 80_000.0,
+      )
+    val withEarlyEnd =
+      (CourseBuilder.build("coin_early_liquidity_end", TimeRange.D30, candles, liquidity) as CourseBuildResult.Success)
+        .course
+
+    val endHazards = withEarlyEnd.hazards.filter { it.type == HazardType.END_OF_LINE }
+    assertEquals(1, endHazards.size)
+    assertEquals("The end", endHazards.single().label)
+  }
+
+  @Test
+  fun \`liquidity chasm has bounded width and level terrain through its far edge\`() {
+    val candles = (0 until 40).map { i -> candleAt(i, 100.0) }
+    val liquidity =
+      listOf(
+        candles[0].t to 100_000.0,
+        candles[10].t to 100_000.0,
+        candles[12].t to 50_000.0,
+        candles[39].t to 50_000.0,
+      )
+
+    val course =
+      (CourseBuilder.build("coin_liquidity_chasm", TimeRange.D30, candles, liquidity) as CourseBuildResult.Success)
+        .course
+    val chasm = course.hazards.single { it.type == HazardType.CHASM }
+
+    assertTrue(chasm.widthDp in 40f..120f)
+    for (i in chasm.binIndex..chasm.endBinIndex) {
+      assertEquals(course.y[chasm.binIndex], course.y[i], 0.001f)
+    }
+  }
+
 }
