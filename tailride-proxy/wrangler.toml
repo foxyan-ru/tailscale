@@ -10,12 +10,12 @@ enabled = true
 [[d1_databases]]
 binding = "DB"
 database_name = "tailride"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "5103cfb8-e325-45a1-9a77-3e8cb0319850"
 migrations_dir = "migrations"
 
 [[kv_namespaces]]
 binding = "DAILY_KV"
-id = "00000000000000000000000000000000"
+id = "28fa17e13b304c80a3b8aace9d0fcf66"
 
 [triggers]
 crons = ["5 0 * * *"]
