@@ -5,18 +5,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.tailride.core.AssetRef
+import app.tailride.core.DailyChallenge
 import app.tailride.core.RideResult
 import app.tailride.core.TimeRange
 import app.tailride.core.WalletResult
 import app.tailride.core.WalletState
 import app.tailride.data.CourseLoadResult
 import app.tailride.data.CourseRepository
-import app.tailride.data.FixtureRepository
+import app.tailride.data.CourseRepositoryFactory
+import app.tailride.data.RemoteState
 import app.tailride.data.RideHistoryRepository
 import app.tailride.data.SettingsDataStore
 import app.tailride.data.db.TailrideDatabase
+import app.tailride.data.remote.ProxyApiClient
 import app.tailride.wallet.WalletService
 import app.tailride.wallet.WalletServiceFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,18 +34,24 @@ import kotlinx.coroutines.launch
 
 class AppContainer(context: Context) {
   private val appContext = context.applicationContext
-  val courseRepository: CourseRepository = FixtureRepository(appContext)
+  val database = TailrideDatabase.getInstance(appContext)
+  val apiClient = ProxyApiClient()
+  val courseRepository: CourseRepository =
+    CourseRepositoryFactory.create(
+      context = appContext,
+      apiClient = apiClient,
+      courseCacheDao = database.courseCacheDao(),
+    )
   val walletService: WalletService = WalletServiceFactory.create()
   val settingsDataStore = SettingsDataStore(appContext)
-  val database = TailrideDatabase.getInstance(appContext)
   val rideHistoryRepository = RideHistoryRepository(database.rideHistoryDao())
 }
 
 data class MainUiState(
-  val isLoadingHome: Boolean = true,
-  val dailyAsset: AssetRef? = null,
-  val featuredAssets: List<AssetRef> = emptyList(),
+  val dailyState: RemoteState<DailyChallenge> = RemoteState.Loading,
+  val featuredState: RemoteState<List<AssetRef>> = RemoteState.Loading,
   val searchQuery: String = "",
+  val searchState: RemoteState<List<AssetRef>>? = null,
   val showWalletNotInstalledDialog: Boolean = false,
   val walletMessage: String? = null,
 )
@@ -77,27 +90,62 @@ class MainViewModel(
   val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
   private val inMemoryRides = LinkedHashMap<String, RideResult>()
+  private var searchJob: Job? = null
 
   init {
     loadHome()
   }
 
-  private fun loadHome() {
+  fun loadHome() {
+    _uiState.update {
+      it.copy(
+        dailyState = RemoteState.Loading,
+        featuredState = RemoteState.Loading,
+      )
+    }
     viewModelScope.launch {
-      val featured = courseRepository.getFeaturedAssets()
-      val daily = courseRepository.getDailyAsset()
-      _uiState.update {
-        it.copy(
-          isLoadingHome = false,
-          dailyAsset = daily,
-          featuredAssets = featured,
-        )
+      coroutineScope {
+        val featuredDeferred = async { courseRepository.getFeaturedAssets() }
+        val dailyDeferred = async { courseRepository.getDailyChallenge() }
+        val featured = featuredDeferred.await()
+        val daily = dailyDeferred.await()
+        _uiState.update {
+          it.copy(
+            dailyState = daily,
+            featuredState = featured,
+          )
+        }
       }
     }
   }
 
   fun onSearchQueryChanged(query: String) {
     _uiState.update { it.copy(searchQuery = query) }
+    searchJob?.cancel()
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) {
+      _uiState.update { it.copy(searchState = null) }
+      return
+    }
+    _uiState.update { it.copy(searchState = RemoteState.Loading) }
+    searchJob =
+      viewModelScope.launch {
+        delay(300L)
+        val result = courseRepository.searchAssets(trimmed)
+        _uiState.update { it.copy(searchState = result) }
+      }
+  }
+
+  fun retrySearch() {
+    val trimmed = _uiState.value.searchQuery.trim()
+    if (trimmed.isEmpty()) return
+    searchJob?.cancel()
+    _uiState.update { it.copy(searchState = RemoteState.Loading) }
+    searchJob =
+      viewModelScope.launch {
+        val result = courseRepository.searchAssets(trimmed)
+        _uiState.update { it.copy(searchState = result) }
+      }
   }
 
   fun onWalletChipClick() {
@@ -150,8 +198,9 @@ class MainViewModel(
     val cached = inMemoryRides[rideId]
     if (cached != null) return cached
     val fromDb = rideHistoryRepository.getRide(rideId) ?: return null
-    // Reconstruct terrain line from course repository if available for share card
-    val loaded = (courseRepository.getCourse(fromDb.asset.assetKey, fromDb.range) as? CourseLoadResult.Success)?.loaded
+    val loaded =
+      (courseRepository.getCourse(fromDb.asset.assetKey, fromDb.range) as? CourseLoadResult.Success)
+        ?.loaded
     return if (loaded != null) {
       fromDb.copy(terrainX = loaded.course.x, terrainY = loaded.course.y)
     } else {
@@ -159,8 +208,11 @@ class MainViewModel(
     }
   }
 
-  suspend fun loadCourse(assetKey: String, range: TimeRange): CourseLoadResult =
-    courseRepository.getCourse(assetKey, range)
+  suspend fun loadCourse(
+    assetKey: String,
+    range: TimeRange,
+    isMystery: Boolean = false,
+  ): CourseLoadResult = courseRepository.getCourse(assetKey, range, isMystery)
 
   class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")

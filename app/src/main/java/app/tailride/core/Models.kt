@@ -6,9 +6,20 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class AssetKind(val wireName: String, val displayLabel: String) {
   @SerialName("coin") COIN("coin", "Coin"),
-  @SerialName("solana_token") SOLANA_TOKEN("solana_token", "Solana token"),
-  @SerialName("stock_etf") STOCK_ETF("stock_etf", "Tokenized stock / ETF"),
-  @SerialName("gold") GOLD("gold", "Gold"),
+  @SerialName("solana_token") SOLANA_TOKEN("solana_token", "On-chain"),
+  @SerialName("stock_etf") STOCK_ETF("stock_etf", "Stock / ETF"),
+  @SerialName("gold") GOLD("gold", "Commodity");
+
+  companion object {
+    fun fromWire(raw: String?): AssetKind =
+      when (raw?.trim()?.lowercase()) {
+        "coin" -> COIN
+        "onchain", "solana_token", "solana" -> SOLANA_TOKEN
+        "stock", "stock_etf", "etf" -> STOCK_ETF
+        "commodity", "gold" -> GOLD
+        else -> COIN
+      }
+  }
 }
 
 @Serializable
@@ -28,18 +39,19 @@ enum class TimeRange(val code: String, val label: String) {
 @Serializable
 data class AssetRef(
   val kind: AssetKind,
-  val id: String,
+  val id: String = "",
   val name: String,
   val symbol: String,
   val logoUrl: String? = null,
   val network: String? = null,
   val address: String? = null,
+  val key: String? = null,
 ) {
   val assetKey: String
-    get() = "${kind.wireName}_$id"
+    get() = key?.takeIf { it.isNotBlank() } ?: "${kind.wireName}_$id"
 
   val isOnchain: Boolean
-    get() = kind == AssetKind.SOLANA_TOKEN || !address.isNullOrBlank()
+    get() = kind == AssetKind.SOLANA_TOKEN || !address.isNullOrBlank() || !network.isNullOrBlank()
 }
 
 @Serializable
@@ -172,8 +184,10 @@ data class SecuritySummary(
   val mintAuthorityActive: Boolean? = null,
   val freezeAuthorityActive: Boolean? = null,
   val top10HoldersPct: Double? = null,
+  val holderCount: Int? = null,
   val poolAgeDays: Int? = null,
   val liquidityUsd: Double? = null,
+  val notes: List<String>? = null,
 )
 
 data class LoadedCourse(
@@ -183,7 +197,28 @@ data class LoadedCourse(
   val securitySummary: SecuritySummary? = null,
   val onchainDataPresent: Boolean,
   val isSampleSnapshot: Boolean,
+  val isSavedSnapshot: Boolean = false,
   val snapshotDateLabel: String?,
+  val isMystery: Boolean = false,
+  val attributionText: String = TailrideConstants.DEFAULT_COINGECKO_ATTRIBUTION,
+  val onchainAttributionText: String? = null,
+)
+
+data class DailyChallenge(
+  val date: String,
+  val key: String,
+  val mystery: Boolean,
+  val range: TimeRange,
+  val asset: AssetRef,
+)
+
+data class LeaderboardEntry(
+  val rank: Int,
+  val address: String,
+  val survivalPct: Int,
+  val points: Int,
+  val verdict: String,
+  val sealedAt: String? = null,
 )
 
 enum class RideVerdict(val title: String, val summary: String) {
@@ -226,6 +261,7 @@ data class RideResult(
   val sealedSignature: String? = null,
   val completedAtMs: Long,
   val isSampleSnapshot: Boolean,
+  val isSavedSnapshot: Boolean = false,
   val snapshotDateLabel: String? = null,
   val onchainDataPresent: Boolean = false,
   val terrainX: FloatArray = FloatArray(0),
@@ -241,6 +277,7 @@ sealed interface WalletState {
     val address: String,
     val label: String? = null,
     val isSeekerHolder: Boolean = false,
+    val cluster: String = "solana:devnet",
   ) : WalletState {
     val shortAddress: String
       get() =

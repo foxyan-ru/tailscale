@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,11 +52,14 @@ import androidx.compose.ui.unit.dp
 import app.tailride.core.Course
 import app.tailride.core.HazardType
 import app.tailride.core.LoadedCourse
+import app.tailride.core.TailrideConstants
 import app.tailride.core.TimeRange
 import app.tailride.core.WalletState
 import app.tailride.data.CourseLoadResult
+import app.tailride.ui.components.AssetLogoAvatar
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.ConnectWalletChip
+import app.tailride.ui.components.CourseErrorCard
 import app.tailride.ui.components.RiskChip
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TailrideButton
@@ -82,27 +86,30 @@ import kotlin.math.max
 @Composable
 fun GarageScreen(
   assetKey: String,
+  initialRange: TimeRange = TimeRange.D30,
+  isMystery: Boolean = false,
   rookieAssist: Boolean,
   onRookieAssistChanged: (Boolean) -> Unit,
   walletState: WalletState,
-  loadCourse: suspend (String, TimeRange) -> CourseLoadResult,
+  loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
   onBack: () -> Unit,
   onWalletClick: () -> Unit,
-  onStartRide: (String, TimeRange, Boolean) -> Unit,
+  onStartRide: (String, TimeRange, Boolean, Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  var selectedRange by remember { mutableStateOf(TimeRange.D30) }
+  var selectedRange by remember(assetKey, initialRange) { mutableStateOf(initialRange) }
+  var retryNonce by remember { mutableIntStateOf(0) }
   var loadState by remember { mutableStateOf<CourseLoadResult?>(null) }
   var isLoading by remember { mutableStateOf(true) }
 
-  LaunchedEffect(assetKey, selectedRange) {
+  LaunchedEffect(assetKey, selectedRange, isMystery, retryNonce) {
     isLoading = true
-    loadState = loadCourse(assetKey, selectedRange)
+    loadState = loadCourse(assetKey, selectedRange, isMystery)
     isLoading = false
   }
 
   val isSeekerHolder = (walletState as? WalletState.Connected)?.isSeekerHolder == true
-  val accent = assetAccentForKey(assetKey)
+  val accent = if (isMystery) app.tailride.ui.theme.Sky else assetAccentForKey(assetKey)
 
   Column(
     modifier = modifier.fillMaxSize().background(MoonNight),
@@ -135,21 +142,28 @@ fun GarageScreen(
           CircularProgressIndicator(color = GeckoGreen)
         }
       }
-      is CourseLoadResult.Error -> {
+      is CourseLoadResult.Empty,
+      is CourseLoadResult.Offline,
+      is CourseLoadResult.RateLimited,
+      is CourseLoadResult.ServerError -> {
         Box(
           modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
           contentAlignment = Alignment.Center,
         ) {
-          Text(
-            text = result.message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = StarDust3,
+          CourseErrorCard(
+            result = result,
+            onRetry = {
+              loadState = null
+              retryNonce++
+            },
           )
         }
+        AttributionFooter(showGeckoTerminal = false)
       }
       is CourseLoadResult.Success -> {
         val loaded: LoadedCourse = result.loaded
         val course: Course = loaded.course
+        val hideIdentity = isMystery || loaded.isMystery
 
         Column(
           modifier =
@@ -160,11 +174,14 @@ fun GarageScreen(
               .padding(horizontal = 16.dp),
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-          if (loaded.isSampleSnapshot) {
-            SampleSnapshotBanner(dateLabel = loaded.snapshotDateLabel)
+          if (loaded.isSavedSnapshot || loaded.isSampleSnapshot) {
+            SampleSnapshotBanner(
+              dateLabel = loaded.snapshotDateLabel,
+              isSavedSnapshot = loaded.isSavedSnapshot,
+            )
           }
 
-          // Asset header with accent glow
+          // Asset header with accent glow (hides name/symbol/logo for Daily Mystery)
           Surface(
             shape = RoundedCornerShape(24.dp),
             color = accent.blendWithMoonNight(0.12f),
@@ -178,11 +195,20 @@ fun GarageScreen(
               horizontalArrangement = Arrangement.spacedBy(16.dp),
               modifier = Modifier.padding(16.dp),
             ) {
-              RiderEmblem(
-                bodyColor = if (isSeekerHolder) Lambo else accent,
-                sledColor = if (isSeekerHolder) Amber else StarDust3,
-                modifier = Modifier.size(56.dp),
-              )
+              if (hideIdentity) {
+                RiderEmblem(
+                  bodyColor = if (isSeekerHolder) Lambo else accent,
+                  sledColor = if (isSeekerHolder) Amber else StarDust3,
+                  modifier = Modifier.size(56.dp),
+                )
+              } else {
+                AssetLogoAvatar(
+                  logoUrl = loaded.asset.logoUrl,
+                  symbol = loaded.asset.symbol,
+                  accent = if (isSeekerHolder) Lambo else accent,
+                  size = 56.dp,
+                )
+              }
               Column(modifier = Modifier.weight(1f)) {
                 Surface(
                   shape = CircleShape,
@@ -190,7 +216,7 @@ fun GarageScreen(
                   border = BorderStroke(1.dp, StarDust7),
                 ) {
                   Text(
-                    text = loaded.asset.kind.displayLabel,
+                    text = if (hideIdentity) "Mystery track" else loaded.asset.kind.displayLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = StarDust3,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -198,14 +224,21 @@ fun GarageScreen(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                  text = loaded.asset.name,
+                  text = if (hideIdentity) "Hidden asset" else loaded.asset.name,
                   style = MaterialTheme.typography.headlineMedium,
                   color = MoonLight,
+                  modifier = Modifier.testTag("garage_asset_name"),
                 )
                 Text(
-                  text = loaded.asset.symbol,
+                  text =
+                    if (hideIdentity) {
+                      "Revealed on your Ride Report"
+                    } else {
+                      loaded.asset.symbol
+                    },
                   style = MaterialTheme.typography.titleSmall,
                   color = StarDust3,
+                  modifier = Modifier.testTag("garage_asset_symbol"),
                 )
               }
             }
@@ -369,7 +402,7 @@ fun GarageScreen(
 
           TailrideButton(
             text = stringResource(R.string.garage_start_ride),
-            onClick = { onStartRide(assetKey, selectedRange, rookieAssist) },
+            onClick = { onStartRide(assetKey, selectedRange, rookieAssist, hideIdentity) },
             enabled = !isLoading,
             testTag = "garage_start_ride_button",
           )
@@ -377,7 +410,12 @@ fun GarageScreen(
           Spacer(modifier = Modifier.height(4.dp))
         }
 
-        AttributionFooter(showGeckoTerminal = loaded.onchainDataPresent)
+        AttributionFooter(
+          showGeckoTerminal = loaded.onchainDataPresent,
+          attributionText = loaded.attributionText,
+          onchainAttributionText =
+            loaded.onchainAttributionText ?: TailrideConstants.DEFAULT_GECKOTERMINAL_ATTRIBUTION,
+        )
       }
     }
   }

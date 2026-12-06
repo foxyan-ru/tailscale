@@ -54,7 +54,7 @@ data class RideHistoryEntity(
       EndReason.entries.firstOrNull { it.name == endReason } ?: EndReason.FINISHED
     return RideResult(
       rideId = rideId,
-      asset = AssetRef(kind = kind, id = assetId, name = assetName, symbol = assetSymbol),
+      asset = AssetRef(kind = kind, id = assetId, name = assetName, symbol = assetSymbol, key = assetKey),
       range = TimeRange.fromCode(range),
       rookieAssist = rookieAssist,
       survivalPct = survivalPct,
