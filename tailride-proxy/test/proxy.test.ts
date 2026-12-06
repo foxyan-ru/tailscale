@@ -202,6 +202,101 @@ describe("search", () => {
   });
 });
 
+describe("price", () => {
+  it("returns a coin price with a fresh timestamp", async () => {
+    restoreFetch = installFetchMock((url) => {
+      if (url.pathname === "/api/v3/simple/price") {
+        return jsonResponse({ bitcoin: { usd: 43000, last_updated_at: 1700000000 } });
+      }
+      return jsonResponse({ error: "unexpected" }, 500);
+    });
+
+    const response = await handleRequest(
+      new Request("http://localhost/v1/price?key=coin:bitcoin"),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { priceUsd: number; asOf: string };
+    expect(body.priceUsd).toBe(43000);
+    expect(body.asOf).toBe(new Date(1700000000 * 1000).toISOString());
+  });
+
+  it("returns an onchain price and GeckoTerminal attribution", async () => {
+    restoreFetch = installFetchMock((url) => {
+      if (
+        url.pathname ===
+        \`/api/v3/onchain/simple/networks/solana/token_price/\${USDC_MINT}\`
+      ) {
+        return jsonResponse({
+          data: {
+            attributes: {
+              token_prices: { [USDC_MINT]: "1.0001" },
+              last_trade_timestamp: { [USDC_MINT]: "1700000000" },
+            },
+          },
+        });
+      }
+      return jsonResponse({ error: "unexpected" }, 500);
+    });
+
+    const response = await handleRequest(
+      new Request(\`http://localhost/v1/price?key=onchain:solana:\${USDC_MINT}\`),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      priceUsd: number;
+      asOf: string;
+      onchainAttribution: string;
+    };
+    expect(body.priceUsd).toBe(1.0001);
+    expect(body.asOf).toBe(new Date(1700000000 * 1000).toISOString());
+    expect(body.onchainAttribution).toBe("On-chain data provided by GeckoTerminal");
+  });
+
+  it("rejects missing and invalid keys", async () => {
+    const missing = await handleRequest(new Request("http://localhost/v1/price"), env, ctx);
+    expect(missing.status).toBe(400);
+    const invalid = await handleRequest(
+      new Request("http://localhost/v1/price?key=bad:key"),
+      env,
+      ctx,
+    );
+    expect(invalid.status).toBe(400);
+  });
+});
+
+describe("seeker", () => {
+  it("rejects invalid addresses", async () => {
+    const response = await handleRequest(
+      new Request("http://localhost/v1/seeker?address=not-a-wallet"),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it("returns false when the read-only mainnet RPC is unavailable", async () => {
+    restoreFetch = installFetchMock((url) => {
+      if (url.hostname === "api.mainnet-beta.solana.com") {
+        return jsonResponse({ error: "unavailable" }, 503);
+      }
+      return jsonResponse({ error: "unexpected" }, 500);
+    });
+
+    const response = await handleRequest(
+      new Request(\`http://localhost/v1/seeker?address=\${USDC_MINT}\`),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { holdsSgt: boolean };
+    expect(body.holdsSgt).toBe(false);
+  });
+});
+
 describe("rides", () => {
   async function signedRide(courseHash: string, nonce: string) {
     const keyPair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
