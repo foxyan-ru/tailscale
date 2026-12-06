@@ -1,6 +1,6 @@
 # Tailride Proxy
 
-Cloudflare Workers proxy for Tailride. It combines CoinGecko Pro, GeckoTerminal on-chain data, and Jupiter Swap API V2 behind a small, cacheable API.
+Cloudflare Workers proxy for Tailride. It combines CoinGecko Pro, GeckoTerminal on-chain data, and read-only Solana mainnet checks behind a small, cacheable API.
 
 Runtime: Cloudflare Workers, D1, KV, and the Workers Cache API.
 Tooling: Bun only. Do not use npm, npx, pnpm, or yarn.
@@ -10,6 +10,7 @@ Tooling: Bun only. Do not use npm, npx, pnpm, or yarn.
 - Bun 1.4 or newer
 - A Cloudflare account with Workers, D1, and KV enabled
 - A CoinGecko Pro API key
+- Optional Solana mainnet RPC URL for Seeker Genesis Token checks
 
 ## Install
 
@@ -43,6 +44,12 @@ Store the CoinGecko key as a Worker secret:
 bunx wrangler secret put COINGECKO_API_KEY
 ```
 
+Optionally store a dedicated Solana mainnet RPC URL. Without it, the Worker uses the public mainnet RPC:
+
+```sh
+bunx wrangler secret put SOLANA_MAINNET_RPC_URL
+```
+
 Deploy:
 
 ```sh
@@ -53,7 +60,7 @@ The cron trigger in `wrangler.toml` runs at `00:05 UTC` and precomputes the dail
 
 ## Local development
 
-Create `.dev.vars` from `.dev.vars.example` and set `COINGECKO_API_KEY`.
+Create `.dev.vars` from `.dev.vars.example` and set `COINGECKO_API_KEY`. `SOLANA_MAINNET_RPC_URL` is optional.
 
 ```sh
 bunx wrangler d1 migrations apply tailride --local
@@ -79,6 +86,7 @@ bun test
 | `DB` | D1 | Signed rides and leaderboard |
 | `DAILY_KV` | KV | Daily course cache, key `daily:<YYYY-MM-DD>`, TTL 172800 seconds |
 | `COINGECKO_API_KEY` | Secret | Sent upstream as `x-cg-pro-api-key` |
+| `SOLANA_MAINNET_RPC_URL` | Secret | Optional Solana RPC for Seeker Genesis Token checks |
 
 D1 table:
 
@@ -101,12 +109,14 @@ rides (
 - `GET /v1/course?key=&range=7d|30d|90d|1y|max`
 - `GET /v1/daily`
 - `GET /v1/featured`
+- `GET /v1/price?key=`
+- `GET /v1/seeker?address=`
 - `POST /v1/rides`
 - `GET /v1/leaderboard?course=`
-- `POST /v1/swap/quote`
-- `POST /v1/swap/build`
 
-Course keys are `coin:<coingecko-id>` or `onchain:solana:<mint>`.
+Course and price keys are `coin:<coingecko-id>` or `onchain:solana:<mint>`. The proxy is read-only for Solana: it never signs or sends transactions.
+
+`GET /v1/price` returns `{ priceUsd, asOf, attribution }`, where `asOf` is an ISO 8601 timestamp. `GET /v1/seeker` returns `{ holdsSgt }` and uses the Seeker Genesis Token Token-2022 collection check.
 
 Every JSON response includes `Powered by CoinGecko API` attribution. On-chain responses also include `On-chain data provided by GeckoTerminal`.
 
@@ -123,8 +133,9 @@ Errors use:
 
 ## Caching and limits
 
-- Cache API namespaces: CoinGecko, on-chain, course, and search keys are distinct.
+- Cache API namespaces: CoinGecko, on-chain, course, search, price, and Seeker keys are distinct.
 - In-memory fallback and in-flight coalescing support Bun tests and isolate reuse.
+- Price cache: 30 seconds. Seeker cache: 10 minutes.
 - Rate limit: 60 requests per minute per IP, except `/health`.
 - Request body limit: 16KB.
 - Upstream timeout: 10 seconds with retries for 429 and 5xx.

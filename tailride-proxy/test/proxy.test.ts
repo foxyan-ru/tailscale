@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import bs58 from "bs58";
 import { clearMemoryCache } from "../src/cache";
-import { USDC_MINT, SOL_MINT } from "../src/constants";
+import { USDC_MINT } from "../src/constants";
 import { todayUtc } from "../src/http";
 import worker, { checkRateLimit, handleRequest, resetRateLimitsForTest } from "../src/index";
 import type { Env } from "../src/types";
@@ -191,14 +191,124 @@ describe("search", () => {
     const response = await handleRequest(new Request("http://localhost/v1/search?q=bonk"), env, ctx);
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
-      results: Array<{ key: string; kind: string }>;
-      onchain: boolean;
+      results: Array<{
+        key: string;
+        kind: string;
+        name: string;
+        symbol: string;
+        logoUrl: string | null;
+        network: string | null;
+        address: string | null;
+      }>;
       onchainAttribution: string;
     };
-    expect(body.onchain).toBe(true);
-    expect(body.results.some((result) => result.key === "coin:bonk")).toBe(true);
-    expect(body.results.some((result) => result.key === `onchain:solana:${mint}`)).toBe(true);
+    const coin = body.results.find((result) => result.key === "coin:bonk");
+    const onchain = body.results.find((result) => result.key === `onchain:solana:${mint}`);
+    expect(coin?.network).toBeNull();
+    expect(coin?.address).toBeNull();
+    expect(onchain?.network).toBe("solana");
+    expect(onchain?.address).toBe(mint);
     expect(body.onchainAttribution).toBe("On-chain data provided by GeckoTerminal");
+  });
+});
+
+describe("price", () => {
+  it("returns a coin price with a fresh timestamp", async () => {
+    restoreFetch = installFetchMock((url) => {
+      if (url.pathname === "/api/v3/simple/price") {
+        return jsonResponse({ bitcoin: { usd: 43000, last_updated_at: 1700000000 } });
+      }
+      return jsonResponse({ error: "unexpected" }, 500);
+    });
+
+    const response = await handleRequest(
+      new Request("http://localhost/v1/price?key=coin:bitcoin"),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      priceUsd: number;
+      asOf: string;
+      attribution: string;
+    };
+    expect(body.priceUsd).toBe(43000);
+    expect(body.asOf).toBe(new Date(1700000000 * 1000).toISOString());
+    expect(body.attribution).toBe("Powered by CoinGecko API");
+  });
+
+  it("returns an onchain price", async () => {
+    restoreFetch = installFetchMock((url) => {
+      if (
+        url.pathname ===
+        `/api/v3/onchain/simple/networks/solana/token_price/${USDC_MINT}`
+      ) {
+        return jsonResponse({
+          data: {
+            attributes: {
+              token_prices: { [USDC_MINT]: "1.0001" },
+              last_trade_timestamp: { [USDC_MINT]: "1700000000" },
+            },
+          },
+        });
+      }
+      return jsonResponse({ error: "unexpected" }, 500);
+    });
+
+    const response = await handleRequest(
+      new Request(`http://localhost/v1/price?key=onchain:solana:${USDC_MINT}`),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      priceUsd: number;
+      asOf: string;
+      onchainAttribution: string;
+    };
+    expect(body.priceUsd).toBe(1.0001);
+    expect(body.asOf).toBe(new Date(1700000000 * 1000).toISOString());
+    expect(body.onchainAttribution).toBe("On-chain data provided by GeckoTerminal");
+  });
+
+  it("rejects missing and invalid keys", async () => {
+    const missing = await handleRequest(new Request("http://localhost/v1/price"), env, ctx);
+    expect(missing.status).toBe(400);
+    const invalid = await handleRequest(
+      new Request("http://localhost/v1/price?key=bad:key"),
+      env,
+      ctx,
+    );
+    expect(invalid.status).toBe(400);
+  });
+});
+
+describe("seeker", () => {
+  it("rejects invalid addresses", async () => {
+    const response = await handleRequest(
+      new Request("http://localhost/v1/seeker?address=not-a-wallet"),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it("returns false when the RPC is unavailable", async () => {
+    restoreFetch = installFetchMock((url) => {
+      if (url.hostname === "api.mainnet-beta.solana.com") {
+        return jsonResponse({ error: "unavailable" }, 503);
+      }
+      return jsonResponse({ error: "unexpected" }, 500);
+    });
+
+    const response = await handleRequest(
+      new Request(`http://localhost/v1/seeker?address=${USDC_MINT}`),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { holdsSgt: boolean };
+    expect(body.holdsSgt).toBe(false);
   });
 });
 
@@ -281,47 +391,6 @@ describe("rides", () => {
   });
 });
 
-describe("swap", () => {
-  it("proxies quote and build requests to Jupiter", async () => {
-    const orderUrls: URL[] = [];
-    restoreFetch = installFetchMock((url) => {
-      if (url.hostname === "api.jup.ag" && url.pathname === "/swap/v2/order") {
-        orderUrls.push(url);
-        return jsonResponse({ inputMint: SOL_MINT, outputMint: USDC_MINT, outAmount: "1000000" });
-      }
-      return jsonResponse({ error: "unexpected" }, 500);
-    });
-
-    const quote = await handleRequest(
-      new Request("http://localhost/v1/swap/quote", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ inputMint: SOL_MINT, outputMint: USDC_MINT, amount: "100000000" }),
-      }),
-      env,
-      ctx,
-    );
-    expect(quote.status).toBe(200);
-    expect(orderUrls[0]?.searchParams.get("taker")).toBeNull();
-
-    const build = await handleRequest(
-      new Request("http://localhost/v1/swap/build", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          inputMint: SOL_MINT,
-          outputMint: USDC_MINT,
-          amount: "100000000",
-          publicKey: USDC_MINT,
-        }),
-      }),
-      env,
-      ctx,
-    );
-    expect(build.status).toBe(200);
-    expect(orderUrls[1]?.searchParams.get("taker")).toBe(USDC_MINT);
-  });
-});
 
 describe("daily", () => {
   it("builds and persists one daily course", async () => {

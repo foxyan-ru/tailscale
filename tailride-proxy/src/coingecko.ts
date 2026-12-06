@@ -2,12 +2,19 @@ import { cached } from "./cache";
 import {
   CG_BASE,
   MARKET_TTL_SECONDS,
+  PRICE_TTL_SECONDS,
   RANGE_DAYS,
   type Range,
 } from "./constants";
 import { ApiError, UpstreamError } from "./errors";
 import { coalesce, fetchUpstream } from "./http";
-import type { CoinGeckoSearchResponse, Env, Market, VolumePoint } from "./types";
+import type {
+  CoinGeckoSearchResponse,
+  Env,
+  Market,
+  PriceResponse,
+  VolumePoint,
+} from "./types";
 
 type Params = Record<string, string | number | boolean | undefined>;
 
@@ -67,6 +74,44 @@ export function getMarkets(env: Env, ctx: ExecutionContext, ids: string[]): Prom
     },
     MARKET_TTL_SECONDS,
   );
+}
+
+interface SimplePriceEntry {
+  usd?: number;
+  last_updated_at?: number;
+}
+
+function isoFromMilliseconds(value: number): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+}
+
+function asOfFromSeconds(value: unknown): string {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0
+    ? isoFromMilliseconds(seconds * 1_000)
+    : new Date().toISOString();
+}
+
+export async function getCoinPrice(
+  env: Env,
+  ctx: ExecutionContext,
+  id: string,
+): Promise<PriceResponse | null> {
+  const data = await cgCached<Record<string, SimplePriceEntry>>(
+    env,
+    ctx,
+    "/simple/price",
+    { ids: id, vs_currencies: "usd", include_last_updated_at: "true" },
+    PRICE_TTL_SECONDS,
+  );
+  const entry = data[id];
+  const price = Number(entry?.usd);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  return {
+    priceUsd: price,
+    asOf: asOfFromSeconds(entry?.last_updated_at),
+  };
 }
 
 export function searchCoins(

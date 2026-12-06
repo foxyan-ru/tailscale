@@ -4,6 +4,7 @@ export interface Env {
   COINGECKO_API_KEY: string;
   DB: D1Database;
   DAILY_KV: KVNamespace;
+  SOLANA_MAINNET_RPC_URL?: string;
 }
 
 export type Candle = [number, number, number, number, number];
@@ -31,10 +32,21 @@ export interface SearchResult {
   name: string;
   symbol: string;
   logoUrl: string | null;
-  marketCapRank: number | null;
   network: string | null;
   address: string | null;
-  reserveUsd?: number | null;
+}
+
+export interface SearchResponse {
+  results: SearchResult[];
+}
+
+export interface PriceResponse {
+  priceUsd: number;
+  asOf: string;
+}
+
+export interface SeekerResponse {
+  holdsSgt: boolean;
 }
 
 export interface Market {
