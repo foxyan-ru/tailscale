@@ -1,5 +1,4 @@
 export const CG_BASE = "https://pro-api.coingecko.com/api/v3";
-export const JUP_BASE = "https://api.jup.ag/swap/v2";
 export const ATTRIBUTION = "Powered by CoinGecko API";
 export const ONCHAIN_ATTRIBUTION = "On-chain data provided by GeckoTerminal";
 
@@ -95,6 +94,7 @@ export const STOCK_NAME_RE = /(xstock|tokenized stock|tokenized stocks|ondo toke
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const SOLANA_NETWORK = "solana";
+export const SOLANA_RPC_FALLBACK = "https://api.mainnet-beta.solana.com";
 export const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 export const COURSE_HASH_RE = /^[a-f0-9]{64}$/i;
 export const COIN_ID_RE = /^[a-z0-9][a-z0-9-]{0,127}$/;
@@ -103,6 +103,8 @@ export const SEARCH_TTL_SECONDS = 300;
 export const COURSE_TTL_SECONDS = 900;
 export const FEATURED_TTL_SECONDS = 900;
 export const DAILY_TTL_SECONDS = 172800;
+export const PRICE_TTL_SECONDS = 30;
+export const SEEKER_TTL_SECONDS = 600;
 export const MARKET_TTL_SECONDS = 300;
 export const ONCHAIN_INFO_TTL_SECONDS = 600;
 export const ONCHAIN_POOLS_TTL_SECONDS = 300;

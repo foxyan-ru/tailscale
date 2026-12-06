@@ -8,7 +8,7 @@ import {
 } from "./constants";
 import { searchCoins } from "./coingecko";
 import { poolMint, searchSolanaPools } from "./onchain";
-import type { Env, SearchResult } from "./types";
+import type { Env, SearchResponse, SearchResult } from "./types";
 
 interface ScoredResult {
   result: SearchResult;
@@ -19,7 +19,7 @@ export async function searchAssets(
   env: Env,
   ctx: ExecutionContext,
   query: string,
-): Promise<{ query: string; results: SearchResult[]; onchain: boolean }> {
+): Promise<SearchResponse> {
   const normalized = query.trim();
   const cacheKey = `search:${normalized.toLowerCase()}`;
 
@@ -58,7 +58,6 @@ export async function searchAssets(
               name: coin.name,
               symbol,
               logoUrl: coin.large ?? coin.thumb ?? null,
-              marketCapRank: coin.market_cap_rank ?? null,
               network: null,
               address: null,
             },
@@ -86,10 +85,8 @@ export async function searchAssets(
               name: poolName,
               symbol: base,
               logoUrl: null,
-              marketCapRank: null,
               network: "solana",
               address: mint,
-              reserveUsd: Number(pool.attributes.reserve_in_usd) || null,
             },
           });
         }
@@ -100,11 +97,7 @@ export async function searchAssets(
         .slice(0, 20)
         .map((item) => item.result);
 
-      return {
-        query: normalized,
-        results,
-        onchain: results.some((result) => result.key.startsWith("onchain:")),
-      };
+      return { results };
     },
     ctx,
   );
