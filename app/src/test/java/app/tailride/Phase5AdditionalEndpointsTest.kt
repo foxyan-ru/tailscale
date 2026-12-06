@@ -21,10 +21,18 @@ class Phase5AdditionalEndpointsTest {
   fun `price seeker quote and not found statuses use their contract routes`() = runTest {
     val api = ProxyApiClient(baseUrl = server.url("/").toString())
 
-    server.enqueue(MockResponse().setBody("""{"priceUsd":12.5,"asOf":"2026-12-06T12:00:00Z"}"""))
+    server.enqueue(
+      MockResponse().setBody(
+        """{"priceUsd":12.5,"asOf":"2026-12-06T12:00:00Z","onchainAttribution":"On-chain data provided by GeckoTerminal"}""",
+      ),
+    )
     val price = api.getPrice("coin:bitcoin")
     assertTrue(price is ApiResult.Success)
     assertEquals(12.5, (price as ApiResult.Success).data.priceUsd, 1e-9)
+    assertEquals(
+      "On-chain data provided by GeckoTerminal",
+      price.data.onchainAttribution,
+    )
     assertTrue(server.takeRequest().path!!.startsWith("/v1/price?key="))
 
     server.enqueue(MockResponse().setBody("""{"holdsSgt":true}"""))
