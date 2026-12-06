@@ -71,6 +71,7 @@ import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.Pink
+import app.tailride.ui.theme.Sky
 import app.tailride.ui.theme.StarDust3
 import app.tailride.ui.theme.StarDust7
 import app.tailride.ui.theme.StarDust8
