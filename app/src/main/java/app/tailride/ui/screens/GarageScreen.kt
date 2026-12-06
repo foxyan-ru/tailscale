@@ -183,51 +183,84 @@ fun GarageScreen(
             )
           }
 
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(252.dp)
+              .clip(RoundedCornerShape(28.dp))
+              .background(StarDust9)
+              .testTag("garage_course_hero"),
           ) {
-            if (hideIdentity) {
-              RiderEmblem(
-                bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
-                sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
-                modifier = Modifier.size(60.dp),
-              )
-            } else {
-              AssetLogoAvatar(logoUrl = loaded.asset.logoUrl, symbol = loaded.asset.symbol, accent = accent, size = 60.dp)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-              Text(if (hideIdentity) "Mystery track" else loaded.asset.name, style = MaterialTheme.typography.headlineMedium, color = MoonLight, modifier = Modifier.testTag("garage_asset_name"))
-              Text(
-                if (hideIdentity) "The asset is revealed after your ride" else "${loaded.asset.symbol} price history",
-                style = MaterialTheme.typography.bodySmall, color = StarDust3, modifier = Modifier.testTag("garage_asset_symbol"),
-              )
+            CourseTerrainPreview(
+              x = course.x,
+              y = course.y,
+              hazards = course.hazards,
+              accent = accent,
+              modifier = Modifier.fillMaxSize().padding(top = 36.dp, bottom = 8.dp),
+            )
+            Row(
+              modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(16.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              if (hideIdentity) {
+                RiderEmblem(
+                  bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
+                  sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
+                  modifier = Modifier.size(48.dp),
+                )
+              } else {
+                AssetLogoAvatar(
+                  logoUrl = loaded.asset.logoUrl,
+                  symbol = loaded.asset.symbol,
+                  accent = accent,
+                  size = 44.dp,
+                )
+              }
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  if (hideIdentity) "Mystery track" else loaded.asset.name,
+                  style = MaterialTheme.typography.displaySmall,
+                  color = MoonLight,
+                  maxLines = 1,
+                  modifier = Modifier.testTag("garage_asset_name"),
+                )
+                Text(
+                  if (hideIdentity) "The reveal comes at the finish" else "${loaded.asset.symbol} is your course",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = StarDust3,
+                  modifier = Modifier.testTag("garage_asset_symbol"),
+                )
+              }
               if (hasGoldenRiderUnlocked) {
-                Text(if (isSeekerHolder) "Seeker Genesis" else "Golden rider unlocked", style = MaterialTheme.typography.labelSmall, color = Lambo)
+                Text(
+                  if (isSeekerHolder) "Genesis" else "Gold",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = Lambo,
+                )
               }
             }
-          }
-          Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("The course", style = MaterialTheme.typography.titleLarge, color = MoonLight)
-            Text(courseHeadline(course.hazards), style = MaterialTheme.typography.bodyMedium, color = StarDust3)
-            Box(modifier = Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(24.dp)).background(StarDust9)) {
-              CourseTerrainPreview(
-                x = course.x, y = course.y, hazards = course.hazards, accent = accent,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
+            Column(
+              modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(16.dp),
+              verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+              Text(
+                courseHeadline(course.hazards),
+                style = MaterialTheme.typography.titleMedium,
+                color = MoonLight,
               )
-              RiderEmblem(
-                bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
-                sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 5.dp).size(42.dp),
+              Text(
+                if (course.hazards.isEmpty()) "Clear road ahead" else "${course.hazards.size} things to watch for",
+                style = MaterialTheme.typography.bodySmall,
+                color = StarDust3,
               )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-              Text("Start ${formatCompactPrice(course.stats.startPrice)}", style = MaterialTheme.typography.bodySmall.tabular, color = StarDust3)
-              Text("Finish ${formatCompactPrice(course.stats.endPrice)}", style = MaterialTheme.typography.bodySmall.tabular, color = MoonLight)
-            }
+            RiderEmblem(
+              bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
+              sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
+              modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp).size(88.dp),
+            )
           }
-
 
           // RiskChips derived from Course hazards & SecuritySummary
           FlowRow(
