@@ -43,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.tailride.core.AssetRef
 import app.tailride.core.DailyChallenge
+import app.tailride.core.LeaderboardEntry
 import app.tailride.core.TimeRange
 import app.tailride.core.WalletState
 import app.tailride.data.RemoteState
@@ -92,10 +95,16 @@ import com.example.BuildConfig
 import com.example.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import android.content.Intent
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun HomeScreen(
   uiState: MainUiState,
+  dailyLeaderboardState: RemoteState<List<LeaderboardEntry>>,
+  dailyStreakCount: Int,
   walletState: WalletState,
   hasGoldenRiderUnlocked: Boolean,
   onSearchQueryChanged: (String) -> Unit,
@@ -209,6 +218,8 @@ fun HomeScreen(
         item {
           DailyRideSection(
             dailyState = uiState.dailyState,
+            dailyLeaderboardState = dailyLeaderboardState,
+            dailyStreakCount = dailyStreakCount,
             isSeekerHolder = isSeekerHolder,
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onRetry = onRetryHome,
@@ -419,6 +430,8 @@ private fun SearchResultCard(
 @Composable
 private fun DailyRideSection(
   dailyState: RemoteState<DailyChallenge>,
+  dailyLeaderboardState: RemoteState<List<LeaderboardEntry>>,
+  dailyStreakCount: Int,
   isSeekerHolder: Boolean,
   hasGoldenRiderUnlocked: Boolean,
   onRetry: () -> Unit,
@@ -450,12 +463,16 @@ private fun DailyRideSection(
     }
     is RemoteState.Success -> {
       val daily = dailyState.data
-      DailyRideCard(
-        daily = daily,
-        isSeekerHolder = isSeekerHolder,
-        hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
-        onClick = { onClick(daily.key, daily.range, daily.mystery) },
-      )
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        DailyRideCard(
+          daily = daily,
+          streakCount = dailyStreakCount,
+          isSeekerHolder = isSeekerHolder,
+          hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
+          onClick = { onClick(daily.key, daily.range, daily.mystery) },
+        )
+        DailyLeaderboardPreview(state = dailyLeaderboardState)
+      }
     }
   }
 }
@@ -463,6 +480,7 @@ private fun DailyRideSection(
 @Composable
 private fun DailyRideCard(
   daily: DailyChallenge,
+  streakCount: Int,
   isSeekerHolder: Boolean,
   hasGoldenRiderUnlocked: Boolean,
   onClick: () -> Unit,
@@ -646,8 +664,47 @@ private fun DailyRideCard(
           tint = GeckoGreen,
         )
       }
+      Spacer(modifier = Modifier.height(8.dp))
+      var nextCourseCountdown by remember(daily.date) { mutableStateOf(nextDailyCourseCountdown()) }
+      LaunchedEffect(daily.date) {
+        while (true) {
+          nextCourseCountdown = nextDailyCourseCountdown()
+          delay(1_000L)
+        }
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Text(
+          text = "Daily streak · $streakCount ${if (streakCount == 1) "day" else "days"}",
+          style = MaterialTheme.typography.labelSmall,
+          color = Lambo,
+        )
+        Text(
+          text = "Next course in $nextCourseCountdown",
+          style = MaterialTheme.typography.labelSmall.tabular,
+          color = StarDust3,
+        )
+      }
     }
   }
+}
+
+private fun nextDailyCourseCountdown(nowMs: Long = System.currentTimeMillis()): String {
+  val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+    timeInMillis = nowMs
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 5)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+    if (timeInMillis <= nowMs) add(Calendar.DAY_OF_YEAR, 1)
+  }
+  val seconds = ((utc.timeInMillis - nowMs).coerceAtLeast(0L) / 1_000L)
+  val hours = seconds / 3_600L
+  val minutes = (seconds % 3_600L) / 60L
+  val remainder = seconds % 60L
+  return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, remainder)
 }
 
 @Composable
