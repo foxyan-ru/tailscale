@@ -103,7 +103,7 @@ val TailrideTypography =
       ),
     headlineSmall =
       TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = (18f * 1.3f).sp,
