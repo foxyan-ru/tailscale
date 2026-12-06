@@ -21,7 +21,9 @@ import app.tailride.data.RemoteState
 import app.tailride.data.RideHistoryRepository
 import app.tailride.data.SettingsDataStore
 import app.tailride.data.db.TailrideDatabase
+import app.tailride.data.remote.ApiResult
 import app.tailride.data.remote.ProxyApiClient
+import app.tailride.wallet.SealMessageBuilder
 import app.tailride.wallet.WalletService
 import app.tailride.wallet.WalletServiceFactory
 import kotlinx.coroutines.Job
@@ -35,6 +37,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.nio.charset.StandardCharsets
+import com.funkatronics.encoders.Base58
 
 class AppContainer(
   context: Context,
@@ -63,6 +67,11 @@ class AppContainer(
   val rideHistoryRepository = RideHistoryRepository(database.rideHistoryDao())
 }
 
+sealed interface SealRideOutcome {
+  data class Success(val signature: String, val rank: Int? = null) : SealRideOutcome
+  data class Failure(val message: String) : SealRideOutcome
+}
+
 data class MainUiState(
   val dailyState: RemoteState<DailyChallenge> = RemoteState.Loading,
   val featuredState: RemoteState<List<AssetRef>> = RemoteState.Loading,
@@ -75,6 +84,7 @@ data class MainUiState(
 class MainViewModel(
   private val courseRepository: CourseRepository,
   private val walletService: WalletService,
+  private val apiClient: ProxyApiClient,
   private val settingsDataStore: SettingsDataStore,
   private val rideHistoryRepository: RideHistoryRepository,
 ) : ViewModel() {
@@ -167,19 +177,95 @@ class MainViewModel(
   fun onWalletChipClick() {
     viewModelScope.launch {
       when (walletService.state.value) {
-        is WalletState.Connected -> walletService.disconnect()
+        is WalletState.Connected,
         is WalletState.Connecting -> Unit
         is WalletState.Disconnected -> {
           when (val result = walletService.connect()) {
             is WalletResult.Success -> Unit
             is WalletResult.NoWalletInstalled ->
               _uiState.update { it.copy(showWalletNotInstalledDialog = true) }
-            is WalletResult.Cancelled -> Unit
+            is WalletResult.Cancelled ->
+              _uiState.update { it.copy(walletMessage = "Wallet request was declined. Tap Connect to retry.") }
             is WalletResult.Error ->
               _uiState.update { it.copy(walletMessage = result.message) }
           }
         }
       }
+    }
+  }
+
+  fun disconnectWallet() {
+    viewModelScope.launch {
+      walletService.disconnect()
+    }
+  }
+
+  suspend fun sealRide(rideId: String): SealRideOutcome {
+    val wallet = walletService.state.value as? WalletState.Connected
+      ?: return SealRideOutcome.Failure("Connect your wallet before sealing this ride.")
+    val ride = loadRideResult(rideId)
+      ?: return SealRideOutcome.Failure("This ride could not be loaded. Reopen the report and retry.")
+    ride.sealedSignature?.let { return SealRideOutcome.Success(it) }
+
+    val nonce = SealMessageBuilder.generateNonceHex()
+    val issuedAt = System.currentTimeMillis() / 1_000L
+    val survivalBasisPoints = (ride.survivalPct * 100).coerceIn(0, 10_000)
+    val message =
+      try {
+        SealMessageBuilder.buildMessage(
+          courseHash = ride.courseHash,
+          assetKey = ride.asset.assetKey,
+          rangeCode = ride.range.code,
+          survivalBasisPoints = survivalBasisPoints,
+          inputHash = ride.inputHash,
+          nonceHex = nonce,
+          issuedAtUnix = issuedAt,
+        )
+      } catch (error: IllegalArgumentException) {
+        return SealRideOutcome.Failure(error.message ?: "Ride data cannot be sealed.")
+      }
+
+    val signatureBytes =
+      when (val signed = walletService.signMessage(message.toByteArray(StandardCharsets.UTF_8))) {
+        is WalletResult.Success -> signed.value
+        is WalletResult.NoWalletInstalled ->
+          return SealRideOutcome.Failure("No compatible wallet was found. Install or open a Solana wallet and retry.")
+        is WalletResult.Cancelled ->
+          return SealRideOutcome.Failure("Signing was cancelled in your wallet. You can retry when ready.")
+        is WalletResult.Error -> return SealRideOutcome.Failure(signed.message)
+      }
+    if (signatureBytes.size != 64) {
+      return SealRideOutcome.Failure("The wallet returned an invalid signature. Retry the seal.")
+    }
+
+    val signature = Base58.encodeToString(signatureBytes)
+    return when (
+      val posted =
+        apiClient.postSealedRide(
+          app.tailride.data.remote.SealRideRequestDto(
+            message = message,
+            signature = signature,
+            publicKey = wallet.address,
+          ),
+        )
+    ) {
+      is ApiResult.Success -> {
+        if (!posted.data.ok) {
+          SealRideOutcome.Failure("The proxy did not confirm the sealed ride. Retry the submission.")
+        } else {
+          rideHistoryRepository.sealRide(rideId, signature)
+          inMemoryRides[rideId] = ride.copy(sealedSignature = signature)
+          SealRideOutcome.Success(signature = signature, rank = posted.data.rank)
+        }
+      }
+      ApiResult.Offline ->
+        SealRideOutcome.Failure("You appear to be offline. Reconnect and retry the seal.")
+      ApiResult.RateLimited ->
+        SealRideOutcome.Failure("The proxy is rate limited. Wait a moment, then retry the seal.")
+      ApiResult.NotFound ->
+        SealRideOutcome.Failure("The seal endpoint was not found on the proxy.")
+      is ApiResult.ServerError ->
+        SealRideOutcome.Failure(posted.message)
     }
   }
 
@@ -236,6 +322,7 @@ class MainViewModel(
       return MainViewModel(
         courseRepository = container.courseRepository,
         walletService = container.walletService,
+        apiClient = container.apiClient,
         settingsDataStore = container.settingsDataStore,
         rideHistoryRepository = container.rideHistoryRepository,
       ) as T
