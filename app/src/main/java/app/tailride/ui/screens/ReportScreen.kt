@@ -196,12 +196,13 @@ private fun ReportContent(
   var leaderboardState by remember(result.courseHash) {
     mutableStateOf<RemoteState<List<LeaderboardEntry>>>(RemoteState.Loading)
   }
+  var isSealed by remember(result.rideId) { mutableStateOf(result.sealedSignature != null) }
   var paperPriceState by remember(result.asset.assetKey) {
     mutableStateOf<PaperPriceResult?>(null)
   }
   var showPaperBuySheet by remember(result.rideId) { mutableStateOf(false) }
 
-  LaunchedEffect(result.courseHash) {
+  LaunchedEffect(result.courseHash, isSealed) {
     leaderboardState =
       if (result.courseHash.isBlank()) RemoteState.Empty
       else onLoadLeaderboard(result.courseHash)
@@ -265,7 +266,6 @@ private fun ReportContent(
 
   var isSharing by remember { mutableStateOf(false) }
   var isSealing by remember(result.rideId) { mutableStateOf(false) }
-  var isSealed by remember(result.rideId) { mutableStateOf(result.sealedSignature != null) }
   var sealError by remember(result.rideId) { mutableStateOf<String?>(null) }
   var sealedRank by remember(result.rideId) { mutableStateOf<Int?>(null) }
   var receiptOutcome by remember(result.rideId) { mutableStateOf<SealReceiptOutcome?>(null) }
