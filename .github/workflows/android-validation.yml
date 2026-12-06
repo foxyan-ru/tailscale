@@ -1,55 +1,52 @@
-name: Android validation (assistant/work)
+name: CI/CD
 
 on:
   push:
-    branches:
-      - assistant/work
+    branches: ["assistant/work"]
   pull_request:
-    branches:
-      - assistant/work
+    branches: ["main", "master", "dev"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-validation-${{ github.ref }}
+  group: android-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test-and-build:
-    name: Unit tests and debug APK
+  android-build-and-test:
+    name: Android Build & Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
-      - name: Set up Android SDK tooling
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      # Install packages separately; the setup-android "packages" input does
-      # not parse a multiline list as distinct command-line arguments.
-      - name: Install Android SDK packages
+      - name: Install Android SDK platform 37
         shell: bash
         run: |
           sdkmanager --install \
             "platform-tools" \
-            "platforms;android-36" \
+            "platforms;android-37" \
             "build-tools;36.0.0"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
-      # app/build.gradle.kts signs debug builds with this ignored local file.
-      # Generate an ephemeral key for CI; never commit a signing key.
+      # The debug build type uses this local keystore path.
+      # Generate a temporary CI-only key; never commit a signing key.
       - name: Create CI debug keystore
         shell: bash
         run: |
@@ -67,12 +64,15 @@ jobs:
               -noprompt
           fi
 
-      - name: Run unit tests and assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
+      - name: Run Unit Tests
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+
+      - name: Build Debug APK
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Upload test reports and debug APK
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: tailride-android-validation-${{ github.run_number }}
           path: |
