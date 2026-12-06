@@ -86,6 +86,24 @@ class SolanaRpcBridge(
     payerAddressBase58: String,
     sealMessageHashHex: String,
   ): DevnetMemoPrepResult =
+    prepareDevnetMemoPayload(
+      payerAddressBase58,
+      "tailride:seal:$sealMessageHashHex".toByteArray(StandardCharsets.UTF_8),
+    )
+
+  suspend fun prepareDevnetPaperMemoTransaction(
+    payerAddressBase58: String,
+    compactJsonMessage: String,
+  ): DevnetMemoPrepResult =
+    prepareDevnetMemoPayload(
+      payerAddressBase58,
+      compactJsonMessage.toByteArray(StandardCharsets.UTF_8),
+    )
+
+  private suspend fun prepareDevnetMemoPayload(
+    payerAddressBase58: String,
+    memoPayload: ByteArray,
+  ): DevnetMemoPrepResult =
     withContext(Dispatchers.IO) {
       val lamports = fetchBalanceLamports(payerAddressBase58)
       if (lamports == null) {
@@ -111,8 +129,6 @@ class SolanaRpcBridge(
 
       val payerKey = SolanaPublicKey(Base58.decode(payerAddressBase58))
       val memoProgramKey = SolanaPublicKey(Base58.decode(SeekerConstants.MEMO_PROGRAM_ID))
-      val memoPayload = "tailride:seal:$sealMessageHashHex".toByteArray(StandardCharsets.UTF_8)
-
       val instruction =
         TransactionInstruction(
           programId = memoProgramKey,

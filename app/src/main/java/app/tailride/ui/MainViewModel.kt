@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.tailride.core.AssetRef
 import app.tailride.core.DailyChallenge
 import app.tailride.core.RideResult
+import app.tailride.core.PaperPosition
 import app.tailride.core.TimeRange
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,9 @@ import app.tailride.data.CourseRepository
 import app.tailride.data.CourseRepositoryFactory
 import app.tailride.data.RemoteState
 import app.tailride.data.RideHistoryRepository
+import app.tailride.data.PaperPositionRepository
 import app.tailride.data.SettingsDataStore
+import app.tailride.data.DailyStreak
 import app.tailride.data.db.TailrideDatabase
 import app.tailride.data.remote.ApiResult
 import app.tailride.data.remote.ProxyApiClient
@@ -33,12 +36,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import java.nio.charset.StandardCharsets
 import com.funkatronics.encoders.Base58
 
@@ -68,6 +75,7 @@ class AppContainer(
     )
   val settingsDataStore = SettingsDataStore(appContext)
   val rideHistoryRepository = RideHistoryRepository(database.rideHistoryDao())
+  val paperPositionRepository = PaperPositionRepository(database.paperPositionDao())
 }
 
 sealed interface SealReceiptOutcome {
@@ -85,8 +93,24 @@ sealed interface SealRideOutcome {
   data class Failure(val message: String) : SealRideOutcome
 }
 
+sealed interface PaperPriceResult {
+  data class Available(
+    val priceUsd: Double,
+    val asOf: String,
+    val attribution: String,
+  ) : PaperPriceResult
+  data class Unavailable(val message: String) : PaperPriceResult
+}
+
+sealed interface PaperBuyOutcome {
+  data class Success(val position: PaperPosition) : PaperBuyOutcome
+  data object NeedsDevnetSol : PaperBuyOutcome
+  data class Failure(val message: String) : PaperBuyOutcome
+}
+
 data class MainUiState(
   val dailyState: RemoteState<DailyChallenge> = RemoteState.Loading,
+  val dailyLeaderboardState: RemoteState<List<app.tailride.core.LeaderboardEntry>> = RemoteState.Loading,
   val featuredState: RemoteState<List<AssetRef>> = RemoteState.Loading,
   val searchQuery: String = "",
   val searchState: RemoteState<List<AssetRef>>? = null,
@@ -101,6 +125,7 @@ class MainViewModel(
   private val solanaRpcBridge: SolanaRpcBridge,
   private val settingsDataStore: SettingsDataStore,
   private val rideHistoryRepository: RideHistoryRepository,
+  private val paperPositionRepository: PaperPositionRepository,
 ) : ViewModel() {
 
   val walletState: StateFlow<WalletState> = walletService.state
@@ -126,6 +151,24 @@ class MainViewModel(
       initialValue = emptyList(),
     )
 
+  val dailyStreak: StateFlow<DailyStreak> =
+    settingsDataStore.dailyStreakFlow.stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(5000),
+      initialValue = DailyStreak(),
+    )
+
+  private val currentPaperPrices = MutableStateFlow<Map<String, Double>>(emptyMap())
+
+  val paperPositions: StateFlow<List<PaperPosition>> =
+    combine(paperPositionRepository.positions, currentPaperPrices) { saved, prices ->
+      saved.map { it.copy(currentPriceUsd = prices[it.assetKey]) }
+    }.stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(5000),
+      initialValue = emptyList(),
+    )
+
   private val _uiState = MutableStateFlow(MainUiState())
   val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
@@ -141,6 +184,7 @@ class MainViewModel(
     _uiState.update {
       it.copy(
         dailyState = RemoteState.Loading,
+        dailyLeaderboardState = RemoteState.Loading,
         featuredState = RemoteState.Loading,
       )
     }
@@ -150,9 +194,15 @@ class MainViewModel(
         val dailyDeferred = async { courseRepository.getDailyChallenge() }
         val featured = featuredDeferred.await()
         val daily = dailyDeferred.await()
+        val dailyLeaderboard =
+          (daily as? RemoteState.Success)?.data?.courseHash
+            ?.takeIf { it.isNotBlank() }
+            ?.let { courseRepository.getLeaderboard(it) }
+            ?: RemoteState.Empty
         _uiState.update {
           it.copy(
             dailyState = daily,
+            dailyLeaderboardState = dailyLeaderboard,
             featuredState = featured,
           )
         }
@@ -349,6 +399,123 @@ class MainViewModel(
       is DevnetMemoPrepResult.RpcFailed -> SealReceiptOutcome.Skipped("Receipt skipped. ${prepared.reason}")
     }
 
+  suspend fun loadLeaderboard(courseHash: String): RemoteState<List<app.tailride.core.LeaderboardEntry>> {
+    if (courseHash.isBlank()) return RemoteState.Empty
+    return courseRepository.getLeaderboard(courseHash)
+  }
+
+  suspend fun loadPaperBuyPrice(assetKey: String): PaperPriceResult =
+    when (val response = apiClient.getPrice(assetKey)) {
+      is ApiResult.Success -> {
+        val price = response.data.priceUsd
+        if (price.isFinite() && price > 0.0) {
+          PaperPriceResult.Available(
+            priceUsd = price,
+            asOf = response.data.asOf,
+            attribution = response.data.attribution ?: "Powered by CoinGecko API",
+          )
+        } else {
+          PaperPriceResult.Unavailable("A valid live price is not available for this asset.")
+        }
+      }
+      ApiResult.Offline -> PaperPriceResult.Unavailable("Live pricing is unavailable while offline.")
+      ApiResult.RateLimited -> PaperPriceResult.Unavailable("The price service is busy. Try again in a moment.")
+      ApiResult.NotFound -> PaperPriceResult.Unavailable(
+        "This asset has no price endpoint on the configured proxy, so paper buying is disabled.",
+      )
+      is ApiResult.ServerError -> PaperPriceResult.Unavailable(response.message)
+    }
+
+  fun refreshPaperPositions() {
+    viewModelScope.launch {
+      val saved = paperPositionRepository.positions.first()
+      val keys = saved.map { it.assetKey }.distinct()
+      val fresh = LinkedHashMap<String, Double>()
+      coroutineScope {
+        keys.map { key ->
+          async {
+            when (val response = apiClient.getPrice(key)) {
+              is ApiResult.Success ->
+                response.data.priceUsd.takeIf { it.isFinite() && it > 0.0 }?.let { key to it }
+              else -> null
+            }
+          }
+        }.forEach { deferred -> deferred.await()?.let { (key, price) -> fresh[key] = price } }
+      }
+      currentPaperPrices.update { it + fresh }
+    }
+  }
+
+  suspend fun buyPaperPosition(
+    rideId: String,
+    usdAmount: Double,
+    entryPriceUsd: Double,
+  ): PaperBuyOutcome {
+    val wallet = walletService.state.value as? WalletState.Connected
+      ?: return PaperBuyOutcome.Failure("Connect your Devnet wallet before confirming the paper buy.")
+    val ride = loadRideResult(rideId)
+      ?: return PaperBuyOutcome.Failure("This report could not be loaded. Reopen it and retry.")
+    if (!entryPriceUsd.isFinite() || entryPriceUsd <= 0.0) {
+      return PaperBuyOutcome.Failure("A valid entry price is required. Paper buying is disabled for this asset.")
+    }
+    val issuedAt = System.currentTimeMillis() / 1_000L
+    val memo = try {
+      app.tailride.wallet.PaperTradeMessageBuilder.build(
+        assetKey = ride.asset.assetKey,
+        usdAmount = usdAmount,
+        entryPriceUsd = entryPriceUsd,
+        issuedAtUnix = issuedAt,
+        courseHash = ride.courseHash,
+      )
+    } catch (error: IllegalArgumentException) {
+      return PaperBuyOutcome.Failure(error.message ?: "This report cannot be used for a paper trade.")
+    }
+
+    when (val prepared = solanaRpcBridge.prepareDevnetPaperMemoTransaction(wallet.address, memo)) {
+      DevnetMemoPrepResult.InsufficientDevnetSol -> return PaperBuyOutcome.NeedsDevnetSol
+      is DevnetMemoPrepResult.RpcFailed -> return PaperBuyOutcome.Failure(prepared.reason)
+      is DevnetMemoPrepResult.Ready -> {
+        when (val sent = walletService.signAndSendTransaction(prepared.serializedTx)) {
+          is WalletResult.Success -> {
+            val position = PaperPosition(
+              positionId = sent.value,
+              assetKey = ride.asset.assetKey,
+              assetName = ride.asset.name,
+              assetSymbol = ride.asset.symbol,
+              usdAmount = usdAmount,
+              entryPriceUsd = entryPriceUsd,
+              quantity = usdAmount / entryPriceUsd,
+              courseHash = ride.courseHash,
+              signature = sent.value,
+              createdAtUnix = issuedAt,
+              currentPriceUsd = entryPriceUsd,
+            )
+            paperPositionRepository.save(position.copy(currentPriceUsd = null))
+            currentPaperPrices.update { it + (ride.asset.assetKey to entryPriceUsd) }
+            return PaperBuyOutcome.Success(position)
+          }
+          WalletResult.NoWalletInstalled ->
+            return PaperBuyOutcome.Failure("No compatible Solana wallet was found. Install a wallet and retry.")
+          WalletResult.Cancelled ->
+            return PaperBuyOutcome.Failure("You cancelled the wallet approval. No paper position was saved.")
+          is WalletResult.Error ->
+            return PaperBuyOutcome.Failure(sent.message)
+        }
+      }
+    }
+  }
+
+  suspend fun requestDevnetSolForPaperBuy(): Boolean {
+    val wallet = walletService.state.value as? WalletState.Connected ?: return false
+    return try {
+      withTimeout(45_000L) { solanaRpcBridge.requestDevnetAirdrop(wallet.address) }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+      if (cancelled is TimeoutCancellationException) false else throw cancelled
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
   fun dismissWalletDialog() {
     _uiState.update { it.copy(showWalletNotInstalledDialog = false) }
   }
@@ -373,6 +540,10 @@ class MainViewModel(
     inMemoryRides[result.rideId] = result
     viewModelScope.launch {
       rideHistoryRepository.saveRide(result)
+      val daily = (_uiState.value.dailyState as? RemoteState.Success)?.data
+      if (daily != null && daily.courseHash.isNotBlank() && daily.courseHash == result.courseHash) {
+        settingsDataStore.recordDailyCompletion(daily.date)
+      }
     }
   }
 
@@ -406,6 +577,7 @@ class MainViewModel(
         solanaRpcBridge = container.solanaRpcBridge,
         settingsDataStore = container.settingsDataStore,
         rideHistoryRepository = container.rideHistoryRepository,
+        paperPositionRepository = container.paperPositionRepository,
       ) as T
     }
   }

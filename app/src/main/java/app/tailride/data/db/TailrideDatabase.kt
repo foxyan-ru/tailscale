@@ -17,6 +17,8 @@ abstract class TailrideDatabase : RoomDatabase() {
 
   abstract fun courseCacheDao(): CourseCacheDao
 
+  abstract fun paperPositionDao(): PaperPositionDao
+
   companion object {
     val MIGRATION_1_2 =
       object : Migration(1, 2) {
