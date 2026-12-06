@@ -70,6 +70,8 @@ Issued At: 2026-12-06T12:00:00Z"""
         expectedNonce = "00112233445566778899aabbccddeeff",
         expectedAddress = address,
         expectedStatement = "Sign in to Tailride",
+        expectedUri = "https://tailride.app",
+        expectedVersion = "1",
         expectedChain = SeekerConstants.SOLANA_CLUSTER,
       ),
     )
@@ -82,6 +84,8 @@ Issued At: 2026-12-06T12:00:00Z"""
         expectedNonce = "00112233445566778899aabbccddeeff",
         expectedAddress = address,
         expectedStatement = "Sign in to Tailride",
+        expectedUri = "https://tailride.app",
+        expectedVersion = "1",
         expectedChain = "solana:mainnet",
       ),
     )

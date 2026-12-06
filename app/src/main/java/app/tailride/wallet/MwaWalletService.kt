@@ -111,8 +111,8 @@ class MwaWalletService(
         SeekerConstants.SIWS_DOMAIN,
         null as ByteArray?,
         SeekerConstants.SIWS_STATEMENT,
-        null,
-        null,
+        Uri.parse(SeekerConstants.IDENTITY_URI),
+        "1",
         SeekerConstants.SOLANA_CLUSTER,
         siwsNonce,
         null,
@@ -183,6 +183,8 @@ class MwaWalletService(
                 expectedNonce = siwsNonce,
                 expectedAddress = addressBase58,
                 expectedStatement = SeekerConstants.SIWS_STATEMENT,
+                expectedUri = SeekerConstants.IDENTITY_URI,
+                expectedVersion = "1",
                 expectedChain = SeekerConstants.SOLANA_CLUSTER,
               )
 

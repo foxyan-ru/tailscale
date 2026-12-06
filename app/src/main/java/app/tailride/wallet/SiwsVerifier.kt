@@ -41,6 +41,8 @@ object SiwsVerifier {
     expectedNonce: String? = null,
     expectedAddress: String? = null,
     expectedStatement: String? = null,
+    expectedUri: String? = null,
+    expectedVersion: String? = null,
     expectedChain: String? = null,
   ): Boolean {
     if (!verifyEd25519(publicKey32, signedMessage, signature64)) return false
@@ -52,6 +54,8 @@ object SiwsVerifier {
     if (addressFromKey !in lines) return false
     if (!expectedNonce.isNullOrBlank() && "Nonce: $expectedNonce" !in lines) return false
     if (!expectedStatement.isNullOrBlank() && expectedStatement !in lines) return false
+    if (!expectedUri.isNullOrBlank() && "URI: $expectedUri" !in lines) return false
+    if (!expectedVersion.isNullOrBlank() && "Version: $expectedVersion" !in lines) return false
     if (!expectedChain.isNullOrBlank() && "Chain ID: $expectedChain" !in lines) return false
     return true
   }
