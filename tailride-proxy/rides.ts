@@ -1,18 +1,16 @@
 import bs58 from "bs58";
 import { z } from "zod";
-import { COURSE_HASH_RE, RANGES, RIDE_MAX_AGE_SECONDS } from "./constants";
+import { COURSE_HASH_RE, RIDE_MAX_AGE_SECONDS } from "./constants";
 import { ApiError } from "./errors";
 import type { Env } from "./types";
 
 const RideMessageSchema = z
   .object({
     courseHash: z.string().regex(COURSE_HASH_RE),
-    assetKey: z.string().min(1).max(256).refine((value) => !value.includes("|")),
-    range: z.enum(RANGES),
     survivalBp: z.number().int().min(0).max(10_000),
-    inputHash: z.string().min(1).max(256).refine((value) => !value.includes("|")),
-    nonce: z.string().regex(/^[0-9a-f]{32}$/),
-    issuedAt: z.number().int().positive(),
+    points: z.number().int().min(0).max(1_000_000_000),
+    issuedAt: z.number().int(),
+    nonce: z.string().min(8).max(128),
   })
   .strict();
 
@@ -35,34 +33,6 @@ export function parseRideRequest(raw: unknown): RideRequest {
   return parsed.data;
 }
 
-/** Parse the exact UTF-8 message that the Android wallet signs. No JSON re-serialization occurs. */
-export function parseRideMessage(message: string): RideMessage {
-  const parts = message.split("|");
-  if (parts.length !== 8 || parts[0] !== "tailride:v1") {
-    throw new ApiError(400, "invalid_message", "Ride message must use the canonical tailride:v1 format");
-  }
-
-  const [, courseHash, assetKey, range, survivalRaw, inputHash, nonce, issuedAtRaw] = parts;
-  if (!/^(0|[1-9][0-9]*)$/.test(survivalRaw ?? "") ||
-      !/^(0|[1-9][0-9]*)$/.test(issuedAtRaw ?? "")) {
-    throw new ApiError(400, "invalid_message", "Survival basis points and issuedAt must be canonical integers");
-  }
-
-  const parsed = RideMessageSchema.safeParse({
-    courseHash,
-    assetKey,
-    range,
-    survivalBp: Number(survivalRaw),
-    inputHash,
-    nonce,
-    issuedAt: Number(issuedAtRaw),
-  });
-  if (!parsed.success) {
-    throw new ApiError(400, "invalid_message", parsed.error.issues[0]?.message ?? "Invalid ride message");
-  }
-  return parsed.data;
-}
-
 function decodeBase58(value: string, label: string): Uint8Array {
   try {
     return bs58.decode(value);
@@ -75,7 +45,19 @@ export async function verifyRide(
   request: RideRequest,
   now = Date.now(),
 ): Promise<{ message: RideMessage; publicKey: string }> {
-  const message = parseRideMessage(request.message);
+  let parsedMessage: unknown;
+  try {
+    parsedMessage = JSON.parse(request.message);
+  } catch {
+    throw new ApiError(400, "invalid_message", "Ride message must be valid JSON");
+  }
+
+  const messageResult = RideMessageSchema.safeParse(parsedMessage);
+  if (!messageResult.success) {
+    throw new ApiError(400, "invalid_message", messageResult.error.issues[0]?.message ?? "Invalid ride message");
+  }
+  const message = messageResult.data;
+
   const signature = decodeBase58(request.signature, "signature");
   const publicKey = decodeBase58(request.publicKey, "publicKey");
   if (signature.length !== 64) {
@@ -134,23 +116,10 @@ export async function submitRide(
   let id: number;
   try {
     const inserted = await env.DB.prepare(
-      `INSERT INTO rides (
-         nonce, course_hash, public_key, survival_bp, points, created_at,
-         asset_key, range_code, input_hash, signed_message, signature
-       ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO rides (nonce, course_hash, public_key, survival_bp, points, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
-      .bind(
-        message.nonce,
-        courseHash,
-        publicKey,
-        message.survivalBp,
-        createdAt,
-        message.assetKey,
-        message.range,
-        message.inputHash,
-        request.message,
-        request.signature,
-      )
+      .bind(message.nonce, courseHash, publicKey, message.survivalBp, message.points, createdAt)
       .run();
     id = Number(inserted.meta.last_row_id);
   } catch (error) {
@@ -170,15 +139,17 @@ export async function submitRide(
      WHERE course_hash = ?
        AND (
          survival_bp > ?
-         OR (survival_bp = ? AND points > 0)
-         OR (survival_bp = ? AND points = 0 AND (created_at < ? OR (created_at = ? AND id < ?)))
+         OR (survival_bp = ? AND points > ?)
+         OR (survival_bp = ? AND points = ? AND (created_at < ? OR (created_at = ? AND id < ?)))
        )`,
   )
     .bind(
       courseHash,
       message.survivalBp,
       message.survivalBp,
+      message.points,
       message.survivalBp,
+      message.points,
       createdAt,
       createdAt,
       id,

@@ -21,7 +21,6 @@ import {
 } from "./http";
 import { getLeaderboard, submitRide } from "./rides";
 import { searchAssets } from "./search";
-import { holdsSeekerGenesisToken } from "./seeker";
 import { buildSwapTransaction, getSwapQuote } from "./swap";
 import type { Env } from "./types";
 
@@ -157,12 +156,6 @@ async function handleRides(request: Request, env: Env): Promise<Response> {
   return json(result, 201);
 }
 
-async function handleSeeker(url: URL): Promise<Response> {
-  const address = (url.searchParams.get("address") ?? "").trim();
-  if (!address) throw new ApiError(400, "missing_address", "address is required");
-  return json({ holdsSgt: await holdsSeekerGenesisToken(address) });
-}
-
 async function handleLeaderboard(env: Env, url: URL): Promise<Response> {
   const course = url.searchParams.get("course");
   if (!course) throw new ApiError(400, "missing_course", "course is required");
@@ -241,8 +234,6 @@ export async function handleRequest(
         response = requireGet(method) ?? (await handleFeatured(env, ctx));
       } else if (url.pathname === "/v1/rides") {
         response = requirePost(method) ?? (await handleRides(request, env));
-      } else if (url.pathname === "/v1/seeker") {
-        response = requireGet(method) ?? (await handleSeeker(url));
       } else if (url.pathname === "/v1/leaderboard") {
         response = requireGet(method) ?? (await handleLeaderboard(env, url));
       } else if (url.pathname === "/v1/swap/quote") {
