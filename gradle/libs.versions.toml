@@ -41,10 +41,10 @@ googleServices = "4.5.0"
 credentials = "1.5.0"
 googleid = "1.1.1"
 kotlinxSerializationJson = "1.8.0"
-mwaClientlibKtx = "2.0.7"
-web3Solana = "0.2.5"
+mwaClientlibKtx = "2.2.1"
+web3Solana = "0.3.1"
 rpcCore = "0.2.7"
-multimult = "0.2.3"
+multimult = "0.2.6"
 eddsa = "0.3.0"
 
 
