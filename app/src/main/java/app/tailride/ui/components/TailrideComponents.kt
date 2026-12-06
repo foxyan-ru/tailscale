@@ -35,9 +35,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -133,6 +138,7 @@ fun TailrideButton(
   }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RiskChip(
   data: RiskChipData,
@@ -148,37 +154,54 @@ fun RiskChip(
   val fill = accent.blendWithMoonNight(0.12f)
   val border = accent.blendWithMoonNight(0.40f)
 
-  Surface(
-    shape = CircleShape,
-    color = fill,
-    border = BorderStroke(1.dp, border),
-    tonalElevation = 0.dp,
-    shadowElevation = 0.dp,
-    modifier = modifier.defaultMinSize(minHeight = 48.dp),
+  TooltipBox(
+    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+    tooltip = {
+      if (!data.subtitle.isNullOrBlank()) {
+        PlainTooltip {
+          Text(
+            text = data.subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+    },
+    state = rememberTooltipState(),
+    modifier = modifier,
   ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    Surface(
+      shape = CircleShape,
+      color = fill,
+      border = BorderStroke(1.dp, border),
+      tonalElevation = 0.dp,
+      shadowElevation = 0.dp,
+      modifier = Modifier.defaultMinSize(minHeight = 48.dp),
     ) {
-      Box(
-        modifier = Modifier.size(8.dp).clip(CircleShape).background(accent),
-      )
-      Spacer(modifier = Modifier.width(8.dp))
-      Column {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+      ) {
+        Box(
+          modifier = Modifier.size(8.dp).clip(CircleShape).background(accent),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
           text = data.title,
           style = MaterialTheme.typography.labelMedium.tabular,
           color = MoonLight,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
         )
         if (!data.subtitle.isNullOrBlank()) {
-          Text(
-            text = data.subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = StarDust3,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+          Spacer(modifier = Modifier.width(6.dp))
+          Icon(
+            imageVector = Icons.Rounded.Info,
+            contentDescription = "More information: ${data.subtitle}",
+            tint = StarDust3,
+            modifier = Modifier.size(14.dp),
           )
         }
       }
