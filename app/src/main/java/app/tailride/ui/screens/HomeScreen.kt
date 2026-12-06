@@ -351,77 +351,52 @@ private fun SearchResultCard(
   onClick: () -> Unit,
 ) {
   val accent = assetAccentForKey(asset.assetKey)
-  Surface(
-    shape = RoundedCornerShape(16.dp),
-    color = StarDust9,
-    tonalElevation = 0.dp,
-    shadowElevation = 0.dp,
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .defaultMinSize(minHeight = 68.dp)
-        .clip(RoundedCornerShape(16.dp))
-        .clickable(onClick = onClick)
-        .testTag("search_result_${asset.assetKey}"),
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .defaultMinSize(minHeight = 68.dp)
+      .clip(RoundedCornerShape(12.dp))
+      .clickable(onClick = onClick)
+      .testTag("search_result_${asset.assetKey}")
+      .padding(horizontal = 8.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      AssetLogoAvatar(
-        logoUrl = asset.logoUrl,
-        symbol = asset.symbol,
-        accent = accent,
-        size = 42.dp,
+    AssetLogoAvatar(
+      logoUrl = asset.logoUrl,
+      symbol = asset.symbol,
+      accent = accent,
+      size = 42.dp,
+    )
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = asset.name,
+        style = MaterialTheme.typography.titleSmall,
+        color = MoonLight,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
-
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = asset.name,
-          style = MaterialTheme.typography.titleSmall,
-          color = MoonLight,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(asset.symbol, style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
+        val addr = asset.address
+        if (!addr.isNullOrBlank() && addr.length > 10) {
           Text(
-            text = asset.symbol,
-            style = MaterialTheme.typography.bodySmall,
+            text = "${addr.take(4)}...${addr.takeLast(4)}",
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
             color = StarDust3,
             maxLines = 1,
           )
-          val addr = asset.address
-          if (!addr.isNullOrBlank() && addr.length > 10) {
-            Text(
-              text = "${addr.take(4)}...${addr.takeLast(4)}",
-              style =
-                MaterialTheme.typography.bodySmall.copy(
-                  fontFamily = JetBrainsMonoFontFamily,
-                ),
-              color = StarDust3,
-              maxLines = 1,
-            )
-          }
         }
       }
-
-      Surface(
-        shape = CircleShape,
-        color = accent.blendWithMoonNight(0.18f),
-        border = BorderStroke(1.dp, accent.blendWithMoonNight(0.45f)),
-      ) {
-        Text(
-          text = asset.kind.displayLabel,
-          style = MaterialTheme.typography.labelSmall,
-          color = MoonLight,
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-        )
-      }
     }
+    Text(
+      text = asset.kind.displayLabel,
+      style = MaterialTheme.typography.labelSmall,
+      color = accent,
+    )
   }
 }
 
