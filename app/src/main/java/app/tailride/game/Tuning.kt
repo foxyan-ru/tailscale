@@ -11,6 +11,7 @@ object Tuning {
   const val SMOOTHING_DIVISOR = 120
   const val CLIFF_LANDING_BINS = 4
   const val END_OF_LINE_CHASM_BINS = 8
+  // Treat the liquidity feed as stale when it misses 3 bins or 10% of the selected time window.
   const val END_OF_LINE_MISSING_BINS = 3
   const val END_OF_LINE_MISSING_FRACTION = 0.10
 
@@ -32,7 +33,6 @@ object Tuning {
   const val CHASM_MAX_WIDTH_DP = 120f
   const val END_OF_LINE_LIQUIDITY_FLOOR_USD = 500.0
   const val END_OF_LINE_LIQUIDITY_PEAK_RATIO = 0.05
-  const val END_OF_LINE_PRICE_COLLAPSE_RATIO = 0.03
 
   // Slope clamping
   const val MAX_STANDARD_SLOPE_DEGREES = 65.0
