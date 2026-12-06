@@ -39,6 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -57,10 +58,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -88,6 +91,7 @@ import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.tabular
+import app.tailride.wallet.SeekerConstants
 import com.example.R
 
 @Composable
@@ -668,6 +672,86 @@ fun ConnectWalletChip(
             color = MoonLight,
           )
         }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WalletSheet(
+  walletState: WalletState.Connected,
+  onDismiss: () -> Unit,
+  onDisconnect: () -> Unit,
+) {
+  val clipboard = LocalClipboardManager.current
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    containerColor = StarDust9,
+    contentColor = MoonLight,
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      Text(
+        text = "Wallet connected",
+        style = MaterialTheme.typography.headlineSmall,
+        color = MoonLight,
+      )
+      Text(
+        text = "Solana address",
+        style = MaterialTheme.typography.labelMedium,
+        color = StarDust3,
+      )
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MoonNight,
+        border = BorderStroke(1.dp, StarDust7),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(
+            text = walletState.address,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+            color = MoonLight,
+          )
+          OutlinedButton(
+            onClick = { clipboard.setText(AnnotatedString(walletState.address)) },
+            modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+          ) {
+            Text("Copy address")
+          }
+        }
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text("Network", color = StarDust3, style = MaterialTheme.typography.bodyMedium)
+        Text("Devnet · ${SeekerConstants.SOLANA_CLUSTER}", color = MoonLight, style = MaterialTheme.typography.labelMedium)
+      }
+      if (walletState.isSeekerHolder) {
+        Surface(
+          shape = CircleShape,
+          color = Lambo.blendWithMoonNight(0.16f),
+          border = BorderStroke(1.dp, Lambo),
+        ) {
+          Text(
+            text = "Seeker Genesis",
+            color = Lambo,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+          )
+        }
+      }
+      Button(
+        onClick = onDisconnect,
+        colors = ButtonDefaults.buttonColors(containerColor = Tongue, contentColor = MoonLight),
+        modifier = Modifier.fillMaxWidth().height(50.dp),
+      ) {
+        Text("Disconnect wallet")
       }
     }
   }

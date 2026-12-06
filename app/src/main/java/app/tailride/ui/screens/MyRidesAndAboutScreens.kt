@@ -218,12 +218,25 @@ private fun SavedRideRow(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           if (ride.sealedSignature != null) {
-            Icon(
-              imageVector = Icons.Rounded.Lock,
-              contentDescription = "Sealed ride",
-              tint = BrightGreen,
-              modifier = Modifier.size(16.dp),
-            )
+            Surface(
+              shape = CircleShape,
+              color = BrightGreen.blendWithMoonNight(0.15f),
+              border = BorderStroke(1.dp, BrightGreen.blendWithMoonNight(0.55f)),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Lock,
+                  contentDescription = null,
+                  tint = BrightGreen,
+                  modifier = Modifier.size(13.dp),
+                )
+                Text("Sealed", color = BrightGreen, style = MaterialTheme.typography.labelSmall)
+              }
+            }
           }
           Text(
             text = "${ride.points} pts",
