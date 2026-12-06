@@ -26,11 +26,13 @@ object SealMessageBuilder {
     nonceHex: String,
     issuedAtUnix: Long,
   ): String {
-    require(courseHash.isNotBlank() && '|' !in courseHash) { "Invalid courseHash" }
-    require(assetKey.isNotBlank() && '|' !in assetKey) { "Invalid assetKey" }
-    require(rangeCode.isNotBlank() && '|' !in rangeCode) { "Invalid rangeCode" }
+    requireCanonicalField(courseHash, "courseHash")
+    requireCanonicalField(assetKey, "assetKey")
+    require(rangeCode in setOf("7d", "30d", "90d", "1y", "max")) {
+      "rangeCode must be one of 7d, 30d, 90d, 1y, max"
+    }
     require(survivalBasisPoints in 0..10_000) { "survivalBasisPoints out of range" }
-    require(inputHash.isNotBlank() && '|' !in inputHash) { "Invalid inputHash" }
+    requireCanonicalField(inputHash, "inputHash")
     require(nonceHex.length == 32 && nonceHex.all { it in '0'..'9' || it in 'a'..'f' }) {
       "Nonce must be 16 random bytes encoded as 32 lowercase hex chars"
     }
@@ -38,19 +40,25 @@ object SealMessageBuilder {
 
     return buildString {
       append("tailride:v1|")
-      append(courseHash.trim())
+      append(courseHash)
       append('|')
-      append(assetKey.trim())
+      append(assetKey)
       append('|')
-      append(rangeCode.trim().lowercase(Locale.US))
+      append(rangeCode)
       append('|')
       append(survivalBasisPoints)
       append('|')
-      append(inputHash.trim())
+      append(inputHash)
       append('|')
       append(nonceHex)
       append('|')
       append(issuedAtUnix)
+    }
+  }
+
+  private fun requireCanonicalField(value: String, label: String) {
+    require(value.isNotBlank() && value == value.trim() && '|' !in value) {
+      "Invalid $label"
     }
   }
 

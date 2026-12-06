@@ -76,7 +76,6 @@ class MwaWalletService(
         address = persisted.publicKeyBase58,
         label = persisted.accountLabel,
         isSeekerHolder = persisted.isSeekerHolder,
-        cluster = persisted.cluster,
       )
     refreshSeekerStatusInBackground(persisted.publicKeyBase58)
   }
@@ -87,7 +86,7 @@ class MwaWalletService(
       _state.value = WalletState.Connecting
       walletAdapter.blockchain = Solana.Devnet
 
-      // Fresh explicit connect forces SIWS + fresh authorization for the target cluster.
+      // Fresh explicit connect forces a new SIWS authorization on Devnet.
       walletAdapter.authToken = null
       walletAdapter.blockchain = Solana.Devnet
 
