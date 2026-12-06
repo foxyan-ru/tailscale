@@ -65,6 +65,7 @@ import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.MotionTokens
 import app.tailride.ui.theme.StarDust3
 import app.tailride.ui.theme.StarDust7
+import app.tailride.ui.theme.StarDust8
 import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.rememberEffectiveReduceMotion
