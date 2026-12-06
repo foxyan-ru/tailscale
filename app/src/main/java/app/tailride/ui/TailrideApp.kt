@@ -137,6 +137,8 @@ fun TailrideApp(viewModel: MainViewModel) {
   val rookieAssist by viewModel.rookieAssist.collectAsStateWithLifecycle()
   val reduceMotionPref by viewModel.reduceMotionEnabled.collectAsStateWithLifecycle()
   val rideHistory by viewModel.rideHistory.collectAsStateWithLifecycle()
+  val paperPositions by viewModel.paperPositions.collectAsStateWithLifecycle()
+  val dailyStreak by viewModel.dailyStreak.collectAsStateWithLifecycle()
   val effectiveReduceMotion = rememberEffectiveReduceMotion(reduceMotionPref)
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -265,6 +267,8 @@ fun TailrideApp(viewModel: MainViewModel) {
         composable(TailrideRoutes.HOME) {
           HomeScreen(
             uiState = uiState,
+            dailyLeaderboardState = uiState.dailyLeaderboardState,
+            dailyStreakCount = dailyStreak.count,
             walletState = walletState,
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onSearchQueryChanged = viewModel::onSearchQueryChanged,
@@ -367,6 +371,11 @@ fun TailrideApp(viewModel: MainViewModel) {
             onConnectWallet = handleWalletClick,
             onSealRide = viewModel::sealRide,
             onRequestDevnetSol = viewModel::requestDevnetSolAndRetryReceipt,
+            onLoadLeaderboard = viewModel::loadLeaderboard,
+            onLoadPaperBuyPrice = viewModel::loadPaperBuyPrice,
+            onPaperBuy = viewModel::buyPaperPosition,
+            onGetDevnetSolForPaperBuy = viewModel::requestDevnetSolForPaperBuy,
+            hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onRideAgain = { key, rangeCode, assistEnabled ->
               navController.navigate(TailrideRoutes.ride(key, rangeCode, assistEnabled)) {
                 popUpTo(TailrideRoutes.REPORT) { inclusive = true }
@@ -381,6 +390,8 @@ fun TailrideApp(viewModel: MainViewModel) {
         composable(TailrideRoutes.MY_RIDES) {
           MyRidesScreen(
             rides = rideHistory,
+            paperPositions = paperPositions,
+            onRefreshPaperPositions = viewModel::refreshPaperPositions,
             onRideClick = { rideId ->
               navController.navigate(TailrideRoutes.report(rideId))
             },
