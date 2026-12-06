@@ -14,6 +14,7 @@ import com.solana.mobilewalletadapter.clientlib.protocol.MobileWalletAdapterClie
 import com.solana.mobilewalletadapter.clientlib.protocol.JsonRpc20Client
 import com.solana.mobilewalletadapter.common.signin.SignInWithSolana
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -36,6 +37,7 @@ class MwaWalletService(
   override val state: StateFlow<WalletState> = _state.asStateFlow()
 
   private val mutex = Mutex()
+  private val sessionRestored = CompletableDeferred<Unit>()
 
   private val walletAdapter =
     MobileWalletAdapter(
@@ -51,7 +53,11 @@ class MwaWalletService(
 
   init {
     scope.launch {
-      restorePersistedSession()
+      try {
+        mutex.withLock { restorePersistedSession() }
+      } finally {
+        sessionRestored.complete(Unit)
+      }
     }
   }
 
@@ -80,92 +86,103 @@ class MwaWalletService(
     refreshSeekerStatusInBackground(persisted.publicKeyBase58)
   }
 
-  override suspend fun connect(): WalletResult<WalletState.Connected> =
-    mutex.withLock {
-      val previousState = _state.value as? WalletState.Connected
-      _state.value = WalletState.Connecting
-      walletAdapter.blockchain = Solana.Devnet
+  override suspend fun connect(): WalletResult<WalletState.Connected> {
+    sessionRestored.await()
+    return mutex.withLock { reauthorizeWithSiws(expectedPublicKey = null) }
+  }
 
-      // Fresh explicit connect forces a new SIWS authorization on Devnet.
+  /**
+   * Renew an expired MWA authorization with a fresh SIWS prompt. The old public key is pinned
+   * during renewals so an authorization refresh cannot silently switch accounts.
+   */
+  private suspend fun reauthorizeWithSiws(
+    expectedPublicKey: ByteArray?,
+  ): WalletResult<WalletState.Connected> {
+    val previousState = _state.value as? WalletState.Connected
+    _state.value = WalletState.Connecting
+    walletAdapter.authToken = null
+    walletAdapter.blockchain = Solana.Devnet
+
+    val siwsNonce = SealMessageBuilder.generateNonceHex()
+    val signInPayload =
+      SignInWithSolana.Payload(
+        SeekerConstants.SIWS_DOMAIN,
+        null as ByteArray?,
+        SeekerConstants.SIWS_STATEMENT,
+        null,
+        null,
+        SeekerConstants.SOLANA_CLUSTER,
+        siwsNonce,
+        null,
+        null,
+        null,
+        null,
+        null,
+      )
+
+    val txResult =
+      runTransactTimed {
+        walletAdapter.blockchain = Solana.Devnet
+        walletAdapter.transact(activityResultSender, signInPayload = signInPayload) { authResult ->
+          authResult
+        }
+      }
+
+    fun restorePreviousState() {
       walletAdapter.authToken = null
-      walletAdapter.blockchain = Solana.Devnet
+      _state.value = previousState ?: WalletState.Disconnected
+    }
 
-      val siwsNonce = SealMessageBuilder.generateNonceHex()
-      val signInPayload =
-        SignInWithSolana.Payload(
-          SeekerConstants.SIWS_DOMAIN,
-          null as ByteArray?,
-          SeekerConstants.SIWS_STATEMENT,
-          null,
-          null,
-          SeekerConstants.SOLANA_CLUSTER,
-          siwsNonce,
-          null,
-          null,
-          null,
-          null,
-          null,
-        )
+    return when (txResult) {
+      is TimedTransactResult.Timeout -> {
+        restorePreviousState()
+        WalletResult.Error("Wallet connection timed out. Tap Retry to try again.")
+      }
+      is TimedTransactResult.Result -> {
+        when (val res = txResult.value) {
+          is TransactionResult.Success -> {
+            val authResult = res.authResult
+            val signInResult = authResult.signInResult
+            val account = authResult.accounts.firstOrNull()
+            val pubBytes = signInResult?.publicKey
 
-      val txResult =
-        runTransactTimed {
-          walletAdapter.transact(activityResultSender, signInPayload = signInPayload) { authResult ->
-            authResult
-          }
-        }
+            if (pubBytes == null || pubBytes.size != 32) {
+              restorePreviousState()
+              return WalletResult.Error("Wallet did not return a valid SIWS public key.")
+            }
+            if (account?.publicKey != null && !account.publicKey.contentEquals(pubBytes)) {
+              restorePreviousState()
+              return WalletResult.Error("Wallet SIWS proof did not match the authorized account.")
+            }
+            if (expectedPublicKey != null && !expectedPublicKey.contentEquals(pubBytes)) {
+              restorePreviousState()
+              return WalletResult.Error("The wallet selected a different account. Reconnect and try again.")
+            }
 
-      return@withLock when (txResult) {
-        is TimedTransactResult.Timeout -> {
-          _state.value = previousState ?: WalletState.Disconnected
-          WalletResult.Error("Wallet connection timed out. Tap Retry to try again.")
-        }
-        is TimedTransactResult.Result -> {
-          when (val res = txResult.value) {
-            is TransactionResult.Success -> {
-              val authResult = res.authResult
-              val signInResult = authResult.signInResult
-              val account = authResult.accounts.firstOrNull()
-              val pubBytes = signInResult?.publicKey ?: account?.publicKey
-              if (pubBytes == null || pubBytes.size != 32) {
-                walletAdapter.authToken = null
-                _state.value = WalletState.Disconnected
-                return@withLock WalletResult.Error("Wallet did not return a valid Solana account.")
-              }
-              if (signInResult == null) {
-                walletAdapter.authToken = null
-                _state.value = WalletState.Disconnected
-                return@withLock WalletResult.Error(
-                  "Sign-In With Solana proof was missing from wallet response.",
-                )
-              }
+            val addressBase58 = Base58.encodeToString(pubBytes)
+            val verified =
+              SiwsVerifier.verifySignInResult(
+                publicKey32 = pubBytes,
+                signedMessage = signInResult.signedMessage,
+                signature64 = signInResult.signature,
+                expectedDomain = SeekerConstants.SIWS_DOMAIN,
+                expectedNonce = siwsNonce,
+                expectedAddress = addressBase58,
+                expectedStatement = SeekerConstants.SIWS_STATEMENT,
+                expectedChain = SeekerConstants.SOLANA_CLUSTER,
+              )
 
-              val addressBase58 = Base58.encodeToString(pubBytes)
-              val verified =
-                SiwsVerifier.verifySignInResult(
-                  publicKey32 = pubBytes,
-                  signedMessage = signInResult.signedMessage,
-                  signature64 = signInResult.signature,
-                  expectedDomain = SeekerConstants.SIWS_DOMAIN,
-                  expectedNonce = siwsNonce,
-                  expectedAddress = addressBase58,
-                  expectedStatement = SeekerConstants.SIWS_STATEMENT,
-                  expectedChain = SeekerConstants.SOLANA_CLUSTER,
-                )
+            if (!verified) {
+              restorePreviousState()
+              return WalletResult.Error(
+                "Sign-In With Solana signature verification failed. Tap Retry to connect again.",
+              )
+            }
 
-              if (!verified) {
-                walletAdapter.authToken = null
-                _state.value = WalletState.Disconnected
-                return@withLock WalletResult.Error(
-                  "Sign-In With Solana signature verification failed. Tap Retry to connect again.",
-                )
-              }
-
-              val newToken = authResult.authToken
-              walletAdapter.authToken = newToken
-              activePublicKeyBytes = pubBytes
-              val label = account?.accountLabel
-              val seekerKnown = previousState?.isSeekerHolder == true
-
+            val newToken = authResult.authToken
+            val label = account?.accountLabel ?: previousState?.label
+            val seekerKnown = previousState?.isSeekerHolder == true
+            try {
               sessionStore.save(
                 PersistedWalletSession(
                   authToken = newToken,
@@ -175,31 +192,40 @@ class MwaWalletService(
                   updatedAtMs = System.currentTimeMillis(),
                 ),
               )
+            } catch (cancelled: CancellationException) {
+              throw cancelled
+            } catch (_: Throwable) {
+              restorePreviousState()
+              return WalletResult.Error("Could not securely save the wallet session. Try connecting again.")
+            }
 
-              val connected =
-                WalletState.Connected(
-                  address = addressBase58,
-                  label = label,
-                  isSeekerHolder = seekerKnown,
-                )
-              _state.value = connected
-              refreshSeekerStatusInBackground(addressBase58)
-              WalletResult.Success(connected)
-            }
-            is TransactionResult.NoWalletFound -> {
-              _state.value = previousState ?: WalletState.Disconnected
-              WalletResult.NoWalletInstalled
-            }
-            is TransactionResult.Failure -> {
-              _state.value = previousState ?: WalletState.Disconnected
-              mapFailure(res)
-            }
+            walletAdapter.authToken = newToken
+            activePublicKeyBytes = pubBytes
+            val connected =
+              WalletState.Connected(
+                address = addressBase58,
+                label = label,
+                isSeekerHolder = seekerKnown,
+              )
+            _state.value = connected
+            refreshSeekerStatusInBackground(addressBase58)
+            WalletResult.Success(connected)
+          }
+          is TransactionResult.NoWalletFound -> {
+            restorePreviousState()
+            WalletResult.NoWalletInstalled
+          }
+          is TransactionResult.Failure -> {
+            restorePreviousState()
+            mapFailure(res)
           }
         }
       }
     }
+  }
 
   override suspend fun disconnect() {
+    sessionRestored.await()
     mutex.withLock {
       val token = walletAdapter.authToken
       if (!token.isNullOrBlank()) {
@@ -218,8 +244,9 @@ class MwaWalletService(
     }
   }
 
-  override suspend fun signMessage(bytes: ByteArray): WalletResult<ByteArray> =
-    mutex.withLock {
+  override suspend fun signMessage(bytes: ByteArray): WalletResult<ByteArray> {
+    sessionRestored.await()
+    return mutex.withLock {
       val currentConnected = _state.value as? WalletState.Connected
       val keyBytes = activePublicKeyBytes
       if (currentConnected == null || keyBytes == null) {
@@ -230,9 +257,12 @@ class MwaWalletService(
 
       var outcome = executeSignMessage(bytes, keyBytes)
       if (outcome is SignRetryResult.AuthExpired) {
-        walletAdapter.authToken = null
-        walletAdapter.blockchain = Solana.Devnet
-        outcome = executeSignMessage(bytes, keyBytes)
+        when (val renewed = reauthorizeWithSiws(expectedPublicKey = keyBytes)) {
+          is WalletResult.Success -> outcome = executeSignMessage(bytes, keyBytes)
+          WalletResult.NoWalletInstalled -> return@withLock WalletResult.NoWalletInstalled
+          WalletResult.Cancelled -> return@withLock WalletResult.Cancelled
+          is WalletResult.Error -> return@withLock WalletResult.Error(renewed.message)
+        }
       }
 
       return@withLock when (outcome) {
@@ -244,9 +274,11 @@ class MwaWalletService(
         is SignRetryResult.Failure -> WalletResult.Error(outcome.message)
       }
     }
+  }
 
-  override suspend fun signAndSendTransaction(bytes: ByteArray): WalletResult<String> =
-    mutex.withLock {
+  override suspend fun signAndSendTransaction(bytes: ByteArray): WalletResult<String> {
+    sessionRestored.await()
+    return mutex.withLock {
       val currentConnected = _state.value as? WalletState.Connected
       if (currentConnected == null || activePublicKeyBytes == null) {
         return@withLock WalletResult.Error("Connect your wallet first.")
@@ -256,9 +288,14 @@ class MwaWalletService(
 
       var outcome = executeSignAndSendTransaction(bytes)
       if (outcome is SignRetryResult.AuthExpired) {
-        walletAdapter.authToken = null
-        walletAdapter.blockchain = Solana.Devnet
-        outcome = executeSignAndSendTransaction(bytes)
+        val expectedKey = activePublicKeyBytes
+          ?: return@withLock WalletResult.Error("Connect your wallet first.")
+        when (val renewed = reauthorizeWithSiws(expectedPublicKey = expectedKey)) {
+          is WalletResult.Success -> outcome = executeSignAndSendTransaction(bytes)
+          WalletResult.NoWalletInstalled -> return@withLock WalletResult.NoWalletInstalled
+          WalletResult.Cancelled -> return@withLock WalletResult.Cancelled
+          is WalletResult.Error -> return@withLock WalletResult.Error(renewed.message)
+        }
       }
 
       return@withLock when (outcome) {
@@ -270,6 +307,7 @@ class MwaWalletService(
         is SignRetryResult.Failure -> WalletResult.Error(outcome.message)
       }
     }
+  }
 
   private suspend fun executeSignMessage(
     bytes: ByteArray,
@@ -279,6 +317,9 @@ class MwaWalletService(
       runTransactTimed {
         walletAdapter.transact(activityResultSender) { authResult ->
           val targetAddr = authResult.accounts.firstOrNull()?.publicKey ?: expectedKeyBytes
+          if (!targetAddr.contentEquals(expectedKeyBytes)) {
+            throw IllegalStateException("The wallet selected a different account. Reconnect and try again.")
+          }
           val signResult =
             signMessagesDetached(
               messages = arrayOf(bytes),
@@ -323,6 +364,12 @@ class MwaWalletService(
     val timed =
       runTransactTimed {
         walletAdapter.transact(activityResultSender) { authResult ->
+          val expectedKey = activePublicKeyBytes
+            ?: throw IllegalStateException("Wallet session expired. Reconnect and retry.")
+          val authorizedKey = authResult.accounts.firstOrNull()?.publicKey ?: expectedKey
+          if (!authorizedKey.contentEquals(expectedKey)) {
+            throw IllegalStateException("The wallet selected a different account. Reconnect and try again.")
+          }
           val sendResult =
             signAndSendTransactions(
               transactions = arrayOf(serializedTx),
@@ -409,10 +456,8 @@ class MwaWalletService(
       TimedTransactResult.Timeout
     } catch (e: ActivityNotFoundException) {
       TimedTransactResult.Result(TransactionResult.NoWalletFound(e.message ?: "No wallet installed"))
-    } catch (e: CancellationException) {
-      TimedTransactResult.Result(
-        TransactionResult.Failure<T>("Wallet session cancelled", e),
-      )
+    } catch (cancelled: CancellationException) {
+      throw cancelled
     } catch (t: Throwable) {
       TimedTransactResult.Result(
         TransactionResult.Failure<T>(t.message ?: "Wallet interaction failed", Exception(t)),
