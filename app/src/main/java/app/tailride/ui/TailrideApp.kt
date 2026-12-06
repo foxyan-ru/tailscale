@@ -265,7 +265,7 @@ fun TailrideApp(viewModel: MainViewModel) {
         composable(TailrideRoutes.HOME) {
           HomeScreen(
             uiState = uiState,
-            walletState = connectedWalletState,
+            walletState = walletState,
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onSearchQueryChanged = viewModel::onSearchQueryChanged,
             onRetrySearch = viewModel::retrySearch,
@@ -407,7 +407,7 @@ fun TailrideApp(viewModel: MainViewModel) {
 
     if (connectedWalletState != null && showWalletSheet) {
       WalletSheet(
-        walletState = walletState,
+        walletState = connectedWalletState,
         onDismiss = { showWalletSheet = false },
         onDisconnect = {
           showWalletSheet = false
