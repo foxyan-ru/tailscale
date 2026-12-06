@@ -52,6 +52,7 @@ import app.tailride.core.RideResult
 import app.tailride.core.RideVerdict
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseTerrainPreview
+import app.tailride.ui.components.DailyRideBackdrop
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.BrightGreen
 import app.tailride.ui.theme.MoonLight
@@ -163,40 +164,37 @@ fun MyRidesScreen(
           modifier = Modifier.weight(1f).fillMaxWidth(),
           contentAlignment = Alignment.Center,
         ) {
-          Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = StarDust9,
-            border = BorderStroke(1.dp, StarDust7),
-            modifier = Modifier.fillMaxWidth(),
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
           ) {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(12.dp),
-              modifier = Modifier.padding(24.dp),
+            Box(
+              modifier = Modifier.fillMaxWidth().height(188.dp).clip(RoundedCornerShape(28.dp)),
             ) {
-              Icon(
-                imageVector = Icons.Rounded.History,
-                contentDescription = null,
-                tint = StarDust3,
-                modifier = Modifier.size(40.dp),
-              )
-              Text(
-                text = if (rides.isEmpty()) "No rides saved yet" else "No rides match these filters",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MoonLight,
-              )
-              Text(
-                text = "Pick an asset on Home and test-drive its price history in 60 seconds.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = StarDust3,
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-              TailrideButton(
-                text = "Browse rides",
-                onClick = onBrowseHome,
-                testTag = "my_rides_browse_button",
+              DailyRideBackdrop(accent = Sky, modifier = Modifier.fillMaxSize())
+              RiderEmblem(
+                bodyColor = Sky,
+                sledColor = MoonLight,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 10.dp).size(116.dp),
               )
             }
+            Text(
+              text = if (rides.isEmpty()) "Your first ride is waiting" else "No rides found",
+              style = MaterialTheme.typography.displaySmall,
+              color = MoonLight,
+            )
+            Text(
+              text = if (rides.isEmpty()) "Pick a track on Home, find your line, and see how far you get."
+                else "Clear your filters and take another look.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = StarDust3,
+            )
+            TailrideButton(
+              text = "Find a track",
+              onClick = onBrowseHome,
+              testTag = "my_rides_browse_button",
+            )
           }
         }
       } else {
@@ -385,20 +383,31 @@ private fun SavedRideRow(
         modifier = Modifier.size(104.dp, 68.dp).clip(RoundedCornerShape(12.dp)).background(StarDust9),
       )
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+          text = when (ride.endReason) {
+            app.tailride.core.EndReason.FINISHED -> "You made it to the finish"
+            app.tailride.core.EndReason.CRASH -> "Crashed at ${ride.survivalPct}%"
+            app.tailride.core.EndReason.CHASM -> "Dropped at ${ride.survivalPct}%"
+            app.tailride.core.EndReason.STALL -> "Stopped at ${ride.survivalPct}%"
+          },
+          style = MaterialTheme.typography.titleMedium,
+          color = if (isCrash) HazardRed else BrightGreen,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = ride.asset.name,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MoonLight,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            text = ride.asset.name,
-            style = MaterialTheme.typography.titleMedium,
-            color = MoonLight,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-          )
           Text(ride.verdict.title, style = MaterialTheme.typography.labelSmall, color = verdictAccent, maxLines = 1)
+          Text("${ride.asset.symbol} on $dateLabel", style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
         }
-        Text(text = "${ride.asset.symbol} ride on $dateLabel", style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(text = "${ride.survivalPct}% of track", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) HazardRed else BrightGreen)
+          Text(text = "${ride.survivalPct}% survived", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) HazardRed else BrightGreen)
           if (ride.sealedSignature != null) Text("Sealed", style = MaterialTheme.typography.labelSmall, color = BrightGreen)
           Text("${ride.points} points", style = MaterialTheme.typography.labelSmall.tabular, color = StarDust3)
         }
