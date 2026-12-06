@@ -4,7 +4,7 @@ import { COURSE_HASH_RE, RIDE_MAX_AGE_SECONDS } from "./constants";
 import { ApiError } from "./errors";
 import type { Env } from "./types";
 
-const LegacyRideMessageSchema = z
+const RideMessageSchema = z
   .object({
     courseHash: z.string().regex(COURSE_HASH_RE),
     survivalBp: z.number().int().min(0).max(10_000),
@@ -22,17 +22,7 @@ const RideRequestSchema = z
   })
   .strict();
 
-export interface RideMessage {
-  courseHash: string;
-  survivalBp: number;
-  points: number;
-  issuedAt: number;
-  nonce: string;
-  assetKey?: string;
-  range?: string;
-  inputHash?: string;
-}
-
+export type RideMessage = z.infer<typeof RideMessageSchema>;
 export type RideRequest = z.infer<typeof RideRequestSchema>;
 
 export function parseRideRequest(raw: unknown): RideRequest {
@@ -43,75 +33,11 @@ export function parseRideRequest(raw: unknown): RideRequest {
   return parsed.data;
 }
 
-function parseCanonicalRideMessage(raw: string): RideMessage {
-  const parts = raw.split("|");
-  if (parts.length !== 8 || parts[0] !== "tailride:v1") {
-    throw new ApiError(400, "invalid_message", "Ride message must use the Tailride v1 signing format");
-  }
-
-  const [, courseHash, assetKey, range, survivalRaw, inputHash, nonce, issuedAtRaw] = parts;
-  if (!COURSE_HASH_RE.test(courseHash ?? "")) {
-    throw new ApiError(400, "invalid_message", "courseHash must be a 64-character hex hash");
-  }
-  if (!assetKey || assetKey.trim() !== assetKey || assetKey.length > 256) {
-    throw new ApiError(400, "invalid_message", "assetKey is invalid");
-  }
-  if (!["7d", "30d", "90d", "1y", "max"].includes(range ?? "")) {
-    throw new ApiError(400, "invalid_message", "range is invalid");
-  }
-  if (!/^(0|[1-9][0-9]{0,4})$/.test(survivalRaw ?? "")) {
-    throw new ApiError(400, "invalid_message", "survivalBasisPoints must be an integer");
-  }
-  const survivalBp = Number(survivalRaw);
-  if (survivalBp < 0 || survivalBp > 10_000) {
-    throw new ApiError(400, "invalid_message", "survivalBasisPoints is out of range");
-  }
-  if (!/^[a-f0-9]{64}$/i.test(inputHash ?? "")) {
-    throw new ApiError(400, "invalid_message", "inputHash must be a 64-character hex hash");
-  }
-  if (!/^[a-f0-9]{32}$/.test(nonce ?? "")) {
-    throw new ApiError(400, "invalid_message", "nonce must contain 16 random bytes as lowercase hex");
-  }
-  if (!/^[1-9][0-9]{0,11}$/.test(issuedAtRaw ?? "")) {
-    throw new ApiError(400, "invalid_message", "issuedAtUnix must be a positive integer");
-  }
-
-  // The signed v1 message carries survival, but deliberately no unsigned client score.
-  // Use its signed survival basis points as the deterministic leaderboard tiebreaker.
-  return {
-    courseHash: courseHash!.toLowerCase(),
-    survivalBp,
-    points: survivalBp,
-    issuedAt: Number(issuedAtRaw),
-    nonce: nonce!,
-    assetKey,
-    range,
-    inputHash: inputHash!.toLowerCase(),
-  };
-}
-
-function parseRideMessage(raw: string): RideMessage {
-  if (raw.startsWith("tailride:v1|")) return parseCanonicalRideMessage(raw);
-
-  let decoded: unknown;
-  try {
-    decoded = JSON.parse(raw);
-  } catch {
-    throw new ApiError(400, "invalid_message", "Ride message must be valid Tailride v1 text or legacy JSON");
-  }
-
-  const legacy = LegacyRideMessageSchema.safeParse(decoded);
-  if (!legacy.success) {
-    throw new ApiError(400, "invalid_message", legacy.error.issues[0]?.message ?? "Invalid ride message");
-  }
-  return legacy.data;
-}
-
 function decodeBase58(value: string, label: string): Uint8Array {
   try {
     return bs58.decode(value);
   } catch {
-    throw new ApiError(400, "invalid_signature", label + " must be base58 encoded");
+    throw new ApiError(400, "invalid_signature", `${label} must be base58 encoded`);
   }
 }
 
@@ -119,7 +45,18 @@ export async function verifyRide(
   request: RideRequest,
   now = Date.now(),
 ): Promise<{ message: RideMessage; publicKey: string }> {
-  const message = parseRideMessage(request.message);
+  let parsedMessage: unknown;
+  try {
+    parsedMessage = JSON.parse(request.message);
+  } catch {
+    throw new ApiError(400, "invalid_message", "Ride message must be valid JSON");
+  }
+
+  const messageResult = RideMessageSchema.safeParse(parsedMessage);
+  if (!messageResult.success) {
+    throw new ApiError(400, "invalid_message", messageResult.error.issues[0]?.message ?? "Invalid ride message");
+  }
+  const message = messageResult.data;
 
   const signature = decodeBase58(request.signature, "signature");
   const publicKey = decodeBase58(request.publicKey, "publicKey");
@@ -155,7 +92,7 @@ export async function verifyRide(
 
   const nowSeconds = Math.floor(now / 1_000);
   if (Math.abs(nowSeconds - message.issuedAt) > RIDE_MAX_AGE_SECONDS) {
-    throw new ApiError(400, "stale_ride", "issuedAt must be within " + RIDE_MAX_AGE_SECONDS + " seconds of now");
+    throw new ApiError(400, "stale_ride", `issuedAt must be within ${RIDE_MAX_AGE_SECONDS} seconds of now`);
   }
 
   return { message, publicKey: request.publicKey };
@@ -227,7 +164,6 @@ interface LeaderboardRow {
   survival_bp: number;
   points: number;
   created_at: string;
-  sealed_count: number;
 }
 
 export async function getLeaderboard(
@@ -236,14 +172,7 @@ export async function getLeaderboard(
 ): Promise<{
   course: string;
   count: number;
-  rides: Array<{
-    rank: number;
-    publicKey: string;
-    survivalBp: number;
-    points: number;
-    createdAt: string;
-    isGoldenRider: boolean;
-  }>;
+  rides: Array<{ rank: number; publicKey: string; survivalBp: number; points: number; createdAt: string }>;
 }> {
   if (!COURSE_HASH_RE.test(courseHash)) {
     throw new ApiError(400, "invalid_course", "course must be a 64-character hex hash");
@@ -251,8 +180,7 @@ export async function getLeaderboard(
 
   const normalized = courseHash.toLowerCase();
   const rows = await env.DB.prepare(
-    `SELECT public_key, survival_bp, points, created_at,
-       (SELECT COUNT(*) FROM rides AS all_rides WHERE all_rides.public_key = rides.public_key) AS sealed_count
+    `SELECT public_key, survival_bp, points, created_at
      FROM rides
      WHERE course_hash = ?
      ORDER BY survival_bp DESC, points DESC, created_at ASC, id ASC
@@ -272,7 +200,6 @@ export async function getLeaderboard(
       survivalBp: row.survival_bp,
       points: row.points,
       createdAt: row.created_at,
-      isGoldenRider: row.sealed_count >= 5,
     })),
   };
 }

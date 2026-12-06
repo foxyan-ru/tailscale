@@ -21,8 +21,6 @@ import {
 } from "./http";
 import { getLeaderboard, submitRide } from "./rides";
 import { searchAssets } from "./search";
-import { getPrice } from "./price";
-import { checkSeeker } from "./seeker";
 import { buildSwapTransaction, getSwapQuote } from "./swap";
 import type { Env } from "./types";
 
@@ -127,27 +125,6 @@ async function handleSearch(
 
   const result = await searchAssets(env, ctx, query);
   return json(result.onchain ? withOnchainAttribution(result) : result);
-}
-
-async function handlePrice(
-  env: Env,
-  ctx: ExecutionContext,
-  url: URL,
-): Promise<Response> {
-  const key = url.searchParams.get("key");
-  if (!key) throw new ApiError(400, "missing_key", "key is required");
-  const price = await getPrice(env, ctx, key);
-  return json(key.startsWith("onchain:") ? withOnchainAttribution(price) : price);
-}
-
-async function handleSeeker(
-  env: Env,
-  ctx: ExecutionContext,
-  url: URL,
-): Promise<Response> {
-  const address = url.searchParams.get("address");
-  if (!address) throw new ApiError(400, "missing_address", "address is required");
-  return json(await checkSeeker(env, ctx, address));
 }
 
 async function handleFeatured(env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -255,10 +232,6 @@ export async function handleRequest(
         response = requireGet(method) ?? (await handleGetDaily(env, ctx));
       } else if (url.pathname === "/v1/featured") {
         response = requireGet(method) ?? (await handleFeatured(env, ctx));
-      } else if (url.pathname === "/v1/price") {
-        response = requireGet(method) ?? (await handlePrice(env, ctx, url));
-      } else if (url.pathname === "/v1/seeker") {
-        response = requireGet(method) ?? (await handleSeeker(env, ctx, url));
       } else if (url.pathname === "/v1/rides") {
         response = requirePost(method) ?? (await handleRides(request, env));
       } else if (url.pathname === "/v1/leaderboard") {
