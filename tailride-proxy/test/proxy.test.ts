@@ -259,6 +259,80 @@ describe("rides", () => {
     expect(board.count).toBe(1);
   });
 
+  it("accepts the canonical Tailride v1 message and returns it on the leaderboard", async () => {
+    const courseHash = "c".repeat(64);
+    const keyPair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
+      "sign",
+      "verify",
+    ])) as CryptoKeyPair;
+    const publicKey = bs58.encode(
+      new Uint8Array((await crypto.subtle.exportKey("raw", keyPair.publicKey)) as ArrayBuffer),
+    );
+    const now = Math.floor(Date.now() / 1000);
+    const nonce = "00112233445566778899aabbccddeeff";
+    const message = [
+      "tailride:v1",
+      courseHash,
+      "coin:bitcoin",
+      "30d",
+      "8375",
+      "a".repeat(64),
+      nonce,
+      String(now),
+    ].join("|");
+    const signature = bs58.encode(
+      new Uint8Array(
+        await crypto.subtle.sign(
+          { name: "Ed25519" },
+          keyPair.privateKey,
+          new TextEncoder().encode(message),
+        ),
+      ),
+    );
+
+    const response = await handleRequest(
+      new Request("http://localhost/v1/rides", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message, signature, publicKey }),
+      }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ ok: true, rank: 1 });
+
+    const leaderboard = await handleRequest(
+      new Request("http://localhost/v1/leaderboard?course=" + courseHash),
+      env,
+      ctx,
+    );
+    const board = (await leaderboard.json()) as {
+      rides: Array<{ publicKey: string; survivalBp: number; points: number; isGoldenRider: boolean }>;
+    };
+    expect(board.rides).toHaveLength(1);
+    expect(board.rides[0]).toMatchObject({
+      publicKey,
+      survivalBp: 8375,
+      points: 8375,
+      isGoldenRider: false,
+    });
+  });
+
+  it("rejects an invalid Tailride v1 field sequence before signature verification", async () => {
+    const malformed = "tailride:v1|bad|coin:bitcoin|30d|8375|abc|00112233445566778899aabbccddeeff|1";
+    const response = await handleRequest(
+      new Request("http://localhost/v1/rides", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: malformed, signature: "1".repeat(64), publicKey: "1".repeat(32) }),
+      }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(400);
+  });
+
   it("rejects duplicate nonces", async () => {
     const courseHash = "b".repeat(64);
     const body = await signedRide(courseHash, "nonce-67890");
