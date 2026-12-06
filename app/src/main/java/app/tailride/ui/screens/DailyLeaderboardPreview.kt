@@ -63,7 +63,7 @@ fun DailyLeaderboardPreview(
                 val message = buildString {
                   appendLine("Today's Tailride leaderboard")
                   topThree.forEach { row ->
-                    appendLine("#${row.rank} ${shortWalletAddress(row.address)} · ${row.survivalPct}% · ${row.points} pts")
+                    appendLine("#${row.rank} ${shortWalletAddress(row.address)} · ${row.survivalPct}% · ${row.points} pts${if (row.isGoldenRider) " · Golden rider" else ""}")
                   }
                 }
                 val send = Intent(Intent.ACTION_SEND).apply {
@@ -85,11 +85,20 @@ fun DailyLeaderboardPreview(
                 style = MaterialTheme.typography.bodySmall,
                 color = MoonLight,
               )
-              Text(
-                text = "${entry.survivalPct}% · ${entry.points} pts",
-                style = MaterialTheme.typography.bodySmall.tabular,
-                color = StarDust3,
-              )
+              Column(horizontalAlignment = Alignment.End) {
+                Text(
+                  text = "${entry.survivalPct}% · ${entry.points} pts",
+                  style = MaterialTheme.typography.bodySmall.tabular,
+                  color = StarDust3,
+                )
+                if (entry.isGoldenRider) {
+                  Text(
+                    text = "Golden rider",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Lambo,
+                  )
+                }
+              }
             }
           }
         }

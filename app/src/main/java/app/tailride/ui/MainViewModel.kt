@@ -421,7 +421,7 @@ class MainViewModel(
       ApiResult.Offline -> PaperPriceResult.Unavailable("Live pricing is unavailable while offline.")
       ApiResult.RateLimited -> PaperPriceResult.Unavailable("The price service is busy. Try again in a moment.")
       ApiResult.NotFound -> PaperPriceResult.Unavailable(
-        "This asset has no price endpoint on the configured proxy, so paper buying is disabled.",
+        "A live price is not available for this asset, so paper buying is disabled.",
       )
       is ApiResult.ServerError -> PaperPriceResult.Unavailable(response.message)
     }

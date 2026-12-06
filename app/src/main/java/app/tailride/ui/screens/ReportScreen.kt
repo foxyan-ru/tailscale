@@ -633,7 +633,7 @@ private fun ReportContent(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = when (val price = paperPriceState) {
+              text = when (paperPriceState) {
                 null -> "Checking price…"
                 is PaperPriceResult.Available -> "Paper buy"
                 is PaperPriceResult.Unavailable -> "Unavailable"
