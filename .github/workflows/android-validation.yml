@@ -19,6 +19,9 @@ jobs:
     name: Android Build & Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Maven Central rate-limits (HTTP 429) GitHub runners; use Google's Central mirror instead.
+      MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
     steps:
       - name: Checkout repository
