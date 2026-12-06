@@ -225,17 +225,10 @@ fun StatCard(
   supporting: String? = null,
   valueColor: Color = MoonLight,
 ) {
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = StarDust9,
-    tonalElevation = 0.dp,
-    shadowElevation = 0.dp,
-    modifier = modifier,
+  Column(
+    modifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Column(
-      modifier = Modifier.padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
       Text(
         text = label,
         style = MaterialTheme.typography.bodySmall,
@@ -259,7 +252,6 @@ fun StatCard(
           overflow = TextOverflow.Ellipsis,
         )
       }
-    }
   }
 }
 
