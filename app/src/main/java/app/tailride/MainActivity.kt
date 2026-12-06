@@ -10,11 +10,14 @@ import app.tailride.ui.AppContainer
 import app.tailride.ui.MainViewModel
 import app.tailride.ui.TailrideApp
 import app.tailride.ui.theme.TailrideTheme
+import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
 
 class MainActivity : ComponentActivity() {
 
+  private val activityResultSender = ActivityResultSender(this)
+
   private val viewModel: MainViewModel by viewModels {
-    MainViewModel.Factory(AppContainer(applicationContext))
+    MainViewModel.Factory(AppContainer(applicationContext, activityResultSender))
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

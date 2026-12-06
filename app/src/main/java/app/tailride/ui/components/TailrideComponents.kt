@@ -25,7 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,17 +50,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.tailride.core.RiskChipData
 import app.tailride.core.RiskTone
 import app.tailride.core.TailrideConstants
 import app.tailride.core.WalletState
+import app.tailride.data.CourseLoadResult
+import app.tailride.data.RemoteState
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
@@ -223,13 +236,15 @@ fun StatCard(
 @Composable
 fun SampleSnapshotBanner(
   dateLabel: String? = null,
+  isSavedSnapshot: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   val text =
-    if (!dateLabel.isNullOrBlank()) {
-      "Sample snapshot · $dateLabel (dev fixture)"
-    } else {
-      stringResource(R.string.sample_snapshot_banner)
+    when {
+      isSavedSnapshot && !dateLabel.isNullOrBlank() -> "Saved snapshot from $dateLabel"
+      isSavedSnapshot -> "Saved snapshot from cache"
+      !dateLabel.isNullOrBlank() -> "Sample snapshot · $dateLabel (dev fixture)"
+      else -> stringResource(R.string.sample_snapshot_banner)
     }
 
   Surface(
@@ -261,9 +276,222 @@ fun SampleSnapshotBanner(
 }
 
 @Composable
+fun AssetLogoAvatar(
+  logoUrl: String?,
+  symbol: String,
+  accent: Color,
+  size: Dp = 40.dp,
+  modifier: Modifier = Modifier,
+) {
+  val monogram: @Composable () -> Unit = {
+    Box(
+      modifier =
+        Modifier
+          .size(size)
+          .clip(CircleShape)
+          .background(accent.blendWithMoonNight(0.24f))
+          .border(1.dp, accent.blendWithMoonNight(0.45f), CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        text = symbol.take(2).ifBlank { "?" },
+        style = MaterialTheme.typography.labelMedium,
+        color = MoonLight,
+      )
+    }
+  }
+
+  if (logoUrl.isNullOrBlank()) {
+    Box(modifier = modifier) { monogram() }
+  } else {
+    val context = LocalContext.current
+    SubcomposeAsyncImage(
+      model =
+        ImageRequest.Builder(context)
+          .data(logoUrl)
+          .crossfade(true)
+          .build(),
+      contentDescription = "$symbol logo",
+      contentScale = ContentScale.Crop,
+      loading = { monogram() },
+      error = { monogram() },
+      modifier =
+        modifier
+          .size(size)
+          .clip(CircleShape)
+          .background(StarDust8)
+          .border(1.dp, StarDust7, CircleShape),
+    )
+  }
+}
+
+@Composable
+fun TransportStateCard(
+  state: RemoteState<*>,
+  emptyMessage: String,
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+  testTag: String = "transport_state_card",
+) {
+  val (icon, title, body, tint) =
+    when (state) {
+      is RemoteState.Offline ->
+        Quad(
+          Icons.Rounded.CloudOff,
+          "You appear to be offline",
+          "Check your connection and try again, or open a previously cached track.",
+          Sky,
+        )
+      is RemoteState.RateLimited ->
+        Quad(
+          Icons.Rounded.HourglassTop,
+          "Too many requests right now",
+          "The price proxy asked us to slow down for a moment.",
+          Lambo,
+        )
+      is RemoteState.ServerError ->
+        Quad(
+          Icons.Rounded.WarningAmber,
+          "Could not load market data",
+          "The data server returned an unexpected response.",
+          Tongue,
+        )
+      is RemoteState.Empty ->
+        Quad(
+          Icons.Rounded.SearchOff,
+          "Nothing found",
+          emptyMessage,
+          StarDust3,
+        )
+      else -> return
+    }
+
+  TransportErrorBannerContent(
+    icon = icon,
+    title = title,
+    body = body,
+    tint = tint,
+    onRetry = onRetry,
+    modifier = modifier.testTag(testTag),
+  )
+}
+
+@Composable
+fun CourseErrorCard(
+  result: CourseLoadResult,
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val (icon, title, body, tint) =
+    when (result) {
+      is CourseLoadResult.Offline ->
+        Quad(
+          Icons.Rounded.CloudOff,
+          "Offline and no saved snapshot",
+          "Reconnect to fetch this track's candles. Future tracks you open are cached for offline play.",
+          Sky,
+        )
+      is CourseLoadResult.RateLimited ->
+        Quad(
+          Icons.Rounded.HourglassTop,
+          "Rate limited",
+          "Please wait a few seconds and tap Retry.",
+          Lambo,
+        )
+      is CourseLoadResult.Empty ->
+        Quad(
+          Icons.Rounded.SearchOff,
+          "Not enough price history",
+          "This asset needs at least 30 valid candles in the selected range.",
+          StarDust3,
+        )
+      is CourseLoadResult.ServerError ->
+        Quad(
+          Icons.Rounded.WarningAmber,
+          "Could not load track",
+          result.message,
+          Tongue,
+        )
+      is CourseLoadResult.Success -> return
+    }
+
+  TransportErrorBannerContent(
+    icon = icon,
+    title = title,
+    body = body,
+    tint = tint,
+    onRetry = onRetry,
+    modifier = modifier.testTag("course_error_card"),
+  )
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@Composable
+private fun TransportErrorBannerContent(
+  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  title: String,
+  body: String,
+  tint: Color,
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = StarDust9,
+    border = BorderStroke(1.dp, StarDust7),
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = tint,
+          modifier = Modifier.size(22.dp),
+        )
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleSmall,
+          color = MoonLight,
+        )
+      }
+      Text(
+        text = body,
+        style = MaterialTheme.typography.bodySmall,
+        color = StarDust3,
+      )
+      OutlinedButton(
+        onClick = onRetry,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, GeckoGreen),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = GeckoGreen),
+        modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("retry_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Refresh,
+          contentDescription = null,
+          modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(text = "Retry", style = MaterialTheme.typography.labelLarge)
+      }
+    }
+  }
+}
+
+@Composable
 fun AttributionFooter(
   showGeckoTerminal: Boolean,
   modifier: Modifier = Modifier,
+  attributionText: String = stringResource(R.string.attribution_coingecko),
+  onchainAttributionText: String = stringResource(R.string.attribution_geckoterminal),
 ) {
   val uriHandler = LocalUriHandler.current
 
@@ -292,7 +520,7 @@ fun AttributionFooter(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-          text = stringResource(R.string.attribution_coingecko),
+          text = attributionText,
           style = MaterialTheme.typography.bodySmall,
           color = StarDust3,
         )
@@ -323,7 +551,7 @@ fun AttributionFooter(
           )
           Spacer(modifier = Modifier.width(8.dp))
           Text(
-            text = stringResource(R.string.attribution_geckoterminal),
+            text = onchainAttributionText,
             style = MaterialTheme.typography.bodySmall,
             color = StarDust3,
           )

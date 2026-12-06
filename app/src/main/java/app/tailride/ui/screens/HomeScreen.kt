@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,9 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,18 +59,23 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.tailride.core.AssetRef
+import app.tailride.core.DailyChallenge
+import app.tailride.core.TimeRange
 import app.tailride.core.WalletState
+import app.tailride.data.RemoteState
 import app.tailride.ui.MainUiState
+import app.tailride.ui.components.AssetLogoAvatar
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.ConnectWalletChip
 import app.tailride.ui.components.SampleSnapshotBanner
+import app.tailride.ui.components.TransportStateCard
 import app.tailride.ui.theme.Amber
 import app.tailride.ui.theme.GeckoGreen
+import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.MoonLight
@@ -80,6 +88,7 @@ import app.tailride.ui.theme.StarDust8
 import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.assetAccentForKey
 import app.tailride.ui.theme.blendWithMoonNight
+import com.example.BuildConfig
 import com.example.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -89,11 +98,18 @@ fun HomeScreen(
   uiState: MainUiState,
   walletState: WalletState,
   onSearchQueryChanged: (String) -> Unit,
+  onRetrySearch: () -> Unit,
+  onRetryHome: () -> Unit,
   onWalletClick: () -> Unit,
+  onDailyClick: (key: String, range: TimeRange, mystery: Boolean) -> Unit,
   onAssetClick: (AssetRef) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val isSeekerHolder = (walletState as? WalletState.Connected)?.isSeekerHolder == true
+  val isSearching = uiState.searchQuery.isNotBlank()
+  val hasOnchainOnScreen =
+    ((uiState.searchState as? RemoteState.Success)?.data?.any { it.isOnchain } == true) ||
+      ((uiState.featuredState as? RemoteState.Success)?.data?.any { it.isOnchain } == true)
 
   Column(
     modifier = modifier.fillMaxSize().background(MoonNight),
@@ -128,8 +144,10 @@ fun HomeScreen(
         }
       }
 
-      item {
-        SampleSnapshotBanner()
+      if (BuildConfig.USE_FIXTURES) {
+        item {
+          SampleSnapshotBanner()
+        }
       }
 
       item {
@@ -139,40 +157,119 @@ fun HomeScreen(
         )
       }
 
-      item {
-        DailyRideCard(
-          asset = uiState.dailyAsset,
-          isSeekerHolder = isSeekerHolder,
-          onClick = { uiState.dailyAsset?.let(onAssetClick) },
-        )
-      }
+      if (isSearching) {
+        item {
+          Text(
+            text = "Search results",
+            style = MaterialTheme.typography.titleMedium,
+            color = MoonLight,
+          )
+        }
 
-      item {
-        Text(
-          text = stringResource(R.string.featured_rides_title),
-          style = MaterialTheme.typography.titleLarge,
-          color = MoonLight,
-          modifier = Modifier.padding(top = 4.dp),
-        )
-      }
+        when (val searchState = uiState.searchState) {
+          null,
+          is RemoteState.Loading -> {
+            item {
+              Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                CircularProgressIndicator(
+                  color = GeckoGreen,
+                  modifier = Modifier.testTag("search_loading_indicator"),
+                )
+              }
+            }
+          }
+          is RemoteState.Empty,
+          is RemoteState.Offline,
+          is RemoteState.RateLimited,
+          is RemoteState.ServerError -> {
+            item {
+              TransportStateCard(
+                state = searchState,
+                emptyMessage = "No matching coins, Solana tokens, stocks, or commodities found.",
+                onRetry = onRetrySearch,
+                testTag = "search_transport_state",
+              )
+            }
+          }
+          is RemoteState.Success -> {
+            items(searchState.data, key = { it.assetKey }) { asset ->
+              SearchResultCard(
+                asset = asset,
+                onClick = { onAssetClick(asset) },
+              )
+            }
+          }
+        }
+      } else {
+        item {
+          DailyRideSection(
+            dailyState = uiState.dailyState,
+            isSeekerHolder = isSeekerHolder,
+            onRetry = onRetryHome,
+            onClick = onDailyClick,
+          )
+        }
 
-      item {
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-          contentPadding = PaddingValues(end = 8.dp),
-          modifier = Modifier.fillMaxWidth().testTag("featured_rides_row"),
-        ) {
-          items(uiState.featuredAssets, key = { it.assetKey }) { asset ->
-            FeaturedRideCard(
-              asset = asset,
-              onClick = { onAssetClick(asset) },
-            )
+        item {
+          Text(
+            text = stringResource(R.string.featured_rides_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = MoonLight,
+            modifier = Modifier.padding(top = 4.dp),
+          )
+        }
+
+        when (val featured = uiState.featuredState) {
+          is RemoteState.Loading -> {
+            item {
+              Box(
+                modifier = Modifier.fillMaxWidth().height(140.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                CircularProgressIndicator(
+                  color = GeckoGreen,
+                  modifier = Modifier.testTag("featured_loading_indicator"),
+                )
+              }
+            }
+          }
+          is RemoteState.Empty,
+          is RemoteState.Offline,
+          is RemoteState.RateLimited,
+          is RemoteState.ServerError -> {
+            item {
+              TransportStateCard(
+                state = featured,
+                emptyMessage = "No featured rides are available right now.",
+                onRetry = onRetryHome,
+                testTag = "featured_transport_state",
+              )
+            }
+          }
+          is RemoteState.Success -> {
+            item {
+              LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(end = 8.dp),
+                modifier = Modifier.fillMaxWidth().testTag("featured_rides_row"),
+              ) {
+                items(featured.data, key = { it.assetKey }) { asset ->
+                  FeaturedRideCard(
+                    asset = asset,
+                    onClick = { onAssetClick(asset) },
+                  )
+                }
+              }
+            }
           }
         }
       }
     }
 
-    AttributionFooter(showGeckoTerminal = false)
+    AttributionFooter(showGeckoTerminal = hasOnchainOnScreen)
   }
 }
 
@@ -191,7 +288,7 @@ private fun SearchBarField(
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+      modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 6.dp),
     ) {
       Icon(
         imageVector = Icons.Rounded.Search,
@@ -216,7 +313,100 @@ private fun SearchBarField(
           singleLine = true,
           textStyle = MaterialTheme.typography.bodyMedium.copy(color = MoonLight),
           cursorBrush = SolidColor(GeckoGreen),
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().testTag("home_search_input"),
+        )
+      }
+      if (query.isNotEmpty()) {
+        IconButton(
+          onClick = { onQueryChanged("") },
+          modifier = Modifier.size(48.dp).testTag("home_search_clear"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Close,
+            contentDescription = "Clear search",
+            tint = StarDust3,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SearchResultCard(
+  asset: AssetRef,
+  onClick: () -> Unit,
+) {
+  val accent = assetAccentForKey(asset.assetKey)
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = StarDust9,
+    border = BorderStroke(1.dp, StarDust7),
+    tonalElevation = 0.dp,
+    shadowElevation = 0.dp,
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .defaultMinSize(minHeight = 68.dp)
+        .clip(RoundedCornerShape(16.dp))
+        .clickable(onClick = onClick)
+        .testTag("search_result_${asset.assetKey}"),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      AssetLogoAvatar(
+        logoUrl = asset.logoUrl,
+        symbol = asset.symbol,
+        accent = accent,
+        size = 42.dp,
+      )
+
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = asset.name,
+          style = MaterialTheme.typography.titleSmall,
+          color = MoonLight,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = asset.symbol,
+            style = MaterialTheme.typography.bodySmall,
+            color = StarDust3,
+            maxLines = 1,
+          )
+          val addr = asset.address
+          if (!addr.isNullOrBlank() && addr.length > 10) {
+            Text(
+              text = "${addr.take(4)}...${addr.takeLast(4)}",
+              style =
+                MaterialTheme.typography.bodySmall.copy(
+                  fontFamily = JetBrainsMonoFontFamily,
+                ),
+              color = StarDust3,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+
+      Surface(
+        shape = CircleShape,
+        color = accent.blendWithMoonNight(0.18f),
+        border = BorderStroke(1.dp, accent.blendWithMoonNight(0.45f)),
+      ) {
+        Text(
+          text = asset.kind.displayLabel,
+          style = MaterialTheme.typography.labelSmall,
+          color = MoonLight,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
       }
     }
@@ -224,15 +414,56 @@ private fun SearchBarField(
 }
 
 @Composable
+private fun DailyRideSection(
+  dailyState: RemoteState<DailyChallenge>,
+  isSeekerHolder: Boolean,
+  onRetry: () -> Unit,
+  onClick: (key: String, range: TimeRange, mystery: Boolean) -> Unit,
+) {
+  when (dailyState) {
+    is RemoteState.Loading -> {
+      Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = StarDust9,
+        border = BorderStroke(1.dp, StarDust7),
+        modifier = Modifier.fillMaxWidth().height(160.dp),
+      ) {
+        Box(contentAlignment = Alignment.Center) {
+          CircularProgressIndicator(color = GeckoGreen)
+        }
+      }
+    }
+    is RemoteState.Empty,
+    is RemoteState.Offline,
+    is RemoteState.RateLimited,
+    is RemoteState.ServerError -> {
+      TransportStateCard(
+        state = dailyState,
+        emptyMessage = "No daily challenge is available today.",
+        onRetry = onRetry,
+        testTag = "daily_transport_state",
+      )
+    }
+    is RemoteState.Success -> {
+      val daily = dailyState.data
+      DailyRideCard(
+        daily = daily,
+        isSeekerHolder = isSeekerHolder,
+        onClick = { onClick(daily.key, daily.range, daily.mystery) },
+      )
+    }
+  }
+}
+
+@Composable
 private fun DailyRideCard(
-  asset: AssetRef?,
+  daily: DailyChallenge,
   isSeekerHolder: Boolean,
   onClick: () -> Unit,
 ) {
   val reduceMotion = LocalReduceMotion.current
   var isBobbingActive by remember { mutableStateOf(!reduceMotion) }
 
-  // Accessibility: idle rider bobbing stops after 5 seconds and has a manual pause control.
   LaunchedEffect(isBobbingActive, reduceMotion) {
     if (reduceMotion) {
       isBobbingActive = false
@@ -261,7 +492,7 @@ private fun DailyRideCard(
       0f
     }
 
-  val accent = asset?.let { assetAccentForKey(it.assetKey) } ?: Sky
+  val accent = if (daily.mystery) Sky else assetAccentForKey(daily.key)
   val cardBg = accent.blendWithMoonNight(0.12f)
   val cardBorder = accent.blendWithMoonNight(0.40f)
   val riderColor = if (isSeekerHolder) Lambo else accent
@@ -277,7 +508,7 @@ private fun DailyRideCard(
       Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(24.dp))
-        .clickable(enabled = asset != null, onClick = onClick)
+        .clickable(onClick = onClick)
         .testTag("daily_ride_card"),
   ) {
     Column(modifier = Modifier.padding(20.dp)) {
@@ -291,12 +522,30 @@ private fun DailyRideCard(
           color = accent.blendWithMoonNight(0.24f),
           border = BorderStroke(1.dp, accent.blendWithMoonNight(0.40f)),
         ) {
-          Text(
-            text = stringResource(R.string.daily_ride_badge),
-            style = MaterialTheme.typography.labelMedium,
-            color = MoonLight,
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-          )
+          ) {
+            if (daily.mystery) {
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                contentDescription = null,
+                tint = Sky,
+                modifier = Modifier.size(14.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+              text =
+                if (daily.mystery) {
+                  "Daily mystery · ${daily.date}"
+                } else {
+                  stringResource(R.string.daily_ride_badge)
+                },
+              style = MaterialTheme.typography.labelMedium,
+              color = MoonLight,
+            )
+          }
         }
 
         if (!reduceMotion) {
@@ -329,37 +578,51 @@ private fun DailyRideCard(
         )
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = stringResource(R.string.daily_ride_title),
+            text =
+              if (daily.mystery) {
+                "Ride today's mystery track"
+              } else {
+                stringResource(R.string.daily_ride_title)
+              },
             style = MaterialTheme.typography.headlineSmall,
             color = MoonLight,
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = stringResource(R.string.daily_ride_subtitle),
+            text =
+              if (daily.mystery) {
+                "Name and ticker stay hidden until you finish and read the report."
+              } else {
+                stringResource(R.string.daily_ride_subtitle)
+              },
             style = MaterialTheme.typography.bodyMedium,
             color = StarDust3,
           )
         }
       }
 
-      if (asset != null) {
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = "Today: ${asset.name} (${asset.symbol})",
-            style = MaterialTheme.typography.labelLarge,
-            color = MoonLight,
-          )
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-            contentDescription = "Open daily ride",
-            tint = GeckoGreen,
-          )
-        }
+      Spacer(modifier = Modifier.height(16.dp))
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text =
+            if (daily.mystery) {
+              "Hidden asset · ${daily.range.label} track"
+            } else {
+              "Today: ${daily.asset.name} (${daily.asset.symbol})"
+            },
+          style = MaterialTheme.typography.labelLarge,
+          color = MoonLight,
+          modifier = Modifier.testTag("daily_ride_footer_label"),
+        )
+        Icon(
+          imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+          contentDescription = "Open daily ride",
+          tint = GeckoGreen,
+        )
       }
     }
   }
@@ -379,7 +642,7 @@ private fun FeaturedRideCard(
     shadowElevation = 0.dp,
     modifier =
       Modifier
-        .width(200.dp)
+        .width(204.dp)
         .clip(RoundedCornerShape(16.dp))
         .clickable(onClick = onClick)
         .testTag("featured_card_${asset.id}"),
@@ -390,21 +653,12 @@ private fun FeaturedRideCard(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth(),
       ) {
-        Box(
-          modifier =
-            Modifier
-              .size(36.dp)
-              .clip(CircleShape)
-              .background(accent.blendWithMoonNight(0.24f))
-              .border(1.dp, accent.blendWithMoonNight(0.40f), CircleShape),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = asset.symbol.take(2),
-            style = MaterialTheme.typography.labelMedium,
-            color = MoonLight,
-          )
-        }
+        AssetLogoAvatar(
+          logoUrl = asset.logoUrl,
+          symbol = asset.symbol,
+          accent = accent,
+          size = 36.dp,
+        )
         Surface(
           shape = CircleShape,
           color = StarDust8,
@@ -464,7 +718,6 @@ fun RiderEmblem(
   Canvas(modifier = modifier) {
     val w = size.width
     val h = size.height
-    // Sled runner
     drawLine(
       color = sledColor,
       start = Offset(w * 0.16f, h * 0.78f),
@@ -472,7 +725,6 @@ fun RiderEmblem(
       strokeWidth = h * 0.08f,
       cap = StrokeCap.Round,
     )
-    // Round rider body (never green or yellow for standard rider)
     drawCircle(
       color = bodyColor,
       radius = w * 0.28f,
@@ -484,7 +736,6 @@ fun RiderEmblem(
       center = Offset(w * 0.50f, h * 0.45f),
       style = Stroke(width = w * 0.03f),
     )
-    // White eyes
     drawCircle(
       color = MoonLight,
       radius = w * 0.06f,

@@ -65,6 +65,7 @@ import app.tailride.core.EndReason
 import app.tailride.core.HazardType
 import app.tailride.core.LoadedCourse
 import app.tailride.core.RideResult
+import app.tailride.core.TailrideConstants
 import app.tailride.core.TimeRange
 import app.tailride.core.WalletState
 import app.tailride.data.CourseLoadResult
@@ -73,6 +74,7 @@ import app.tailride.game.RiderSnapshot
 import app.tailride.game.Stats
 import app.tailride.game.Tuning
 import app.tailride.ui.components.AttributionFooter
+import app.tailride.ui.components.CourseErrorCard
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.Amber
@@ -373,18 +375,22 @@ fun RideScreen(
   assetKey: String,
   rangeCode: String,
   rookieAssist: Boolean,
+  isMystery: Boolean = false,
   walletState: WalletState,
-  loadCourse: suspend (String, TimeRange) -> CourseLoadResult,
+  loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
   onBack: () -> Unit,
   onRideCompleted: (RideResult) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val range = remember(rangeCode) { TimeRange.fromCode(rangeCode) }
+  var retryNonce by remember { mutableIntStateOf(0) }
   var loadResult by remember { mutableStateOf<CourseLoadResult?>(null) }
 
-  LaunchedEffect(assetKey, range) {
-    loadResult = loadCourse(assetKey, range)
+  LaunchedEffect(assetKey, range, isMystery, retryNonce) {
+    loadResult = loadCourse(assetKey, range, isMystery)
   }
+
+  val successLoaded = (loadResult as? CourseLoadResult.Success)?.loaded
 
   Column(modifier = modifier.fillMaxSize().background(MoonNight)) {
     when (val res = loadResult) {
@@ -393,13 +399,22 @@ fun RideScreen(
           CircularProgressIndicator(color = GeckoGreen)
         }
       }
-      is CourseLoadResult.Error -> {
+      is CourseLoadResult.Empty,
+      is CourseLoadResult.Offline,
+      is CourseLoadResult.RateLimited,
+      is CourseLoadResult.ServerError -> {
         Column(
           modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
           verticalArrangement = Arrangement.Center,
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          Text(res.message, style = MaterialTheme.typography.bodyLarge, color = StarDust3)
+          CourseErrorCard(
+            result = res,
+            onRetry = {
+              loadResult = null
+              retryNonce++
+            },
+          )
           Spacer(modifier = Modifier.height(16.dp))
           TailrideButton(text = "Back to Garage", onClick = onBack)
         }
@@ -417,7 +432,12 @@ fun RideScreen(
     }
 
     // Solid Moon Night attribution footer below terrain canvas (never over art)
-    AttributionFooter(showGeckoTerminal = false)
+    AttributionFooter(
+      showGeckoTerminal = successLoaded?.onchainDataPresent == true,
+      attributionText = successLoaded?.attributionText ?: TailrideConstants.DEFAULT_COINGECKO_ATTRIBUTION,
+      onchainAttributionText =
+        successLoaded?.onchainAttributionText ?: TailrideConstants.DEFAULT_GECKOTERMINAL_ATTRIBUTION,
+    )
   }
 }
 
@@ -633,6 +653,7 @@ private fun RidePlayfield(
               courseHash = course.courseHash,
               completedAtMs = System.currentTimeMillis(),
               isSampleSnapshot = loaded.isSampleSnapshot,
+              isSavedSnapshot = loaded.isSavedSnapshot,
               snapshotDateLabel = loaded.snapshotDateLabel,
               onchainDataPresent = loaded.onchainDataPresent,
               terrainX = course.x,
@@ -912,8 +933,11 @@ private fun RidePlayfield(
           .padding(horizontal = 12.dp, vertical = 10.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      if (loaded.isSampleSnapshot) {
-        SampleSnapshotBanner(dateLabel = loaded.snapshotDateLabel)
+      if (loaded.isSavedSnapshot || loaded.isSampleSnapshot) {
+        SampleSnapshotBanner(
+          dateLabel = loaded.snapshotDateLabel,
+          isSavedSnapshot = loaded.isSavedSnapshot,
+        )
       }
 
       Surface(
@@ -955,10 +979,11 @@ private fun RidePlayfield(
             val price = course.binPrices.getOrNull(hudBin) ?: course.stats.startPrice
             val ts = course.binTimestamps.getOrNull(hudBin) ?: 0L
             val dateText = if (ts > 0L) dateFormatter.format(Date(ts)) else course.range.label
+            val hudTitleSymbol = if (loaded.isMystery) "MYSTERY" else loaded.asset.symbol
 
             Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
               Text(
-                text = "${loaded.asset.symbol} · $dateText",
+                text = "$hudTitleSymbol · $dateText",
                 style = MaterialTheme.typography.labelMedium,
                 color = StarDust3,
               )

@@ -47,6 +47,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.tailride.core.TimeRange
 import app.tailride.ui.components.WalletNotInstalledDialog
 import app.tailride.ui.screens.AboutScreen
 import app.tailride.ui.screens.GarageScreen
@@ -69,16 +70,25 @@ import kotlin.math.roundToInt
 
 object TailrideRoutes {
   const val HOME = "home"
-  const val GARAGE = "garage/{assetKey}"
-  const val RIDE = "ride/{assetKey}/{range}?rookieAssist={rookieAssist}"
+  const val GARAGE = "garage/{assetKey}?range={range}&mystery={mystery}"
+  const val RIDE = "ride/{assetKey}/{range}?rookieAssist={rookieAssist}&mystery={mystery}"
   const val REPORT = "report/{rideId}"
   const val MY_RIDES = "myrides"
   const val ABOUT = "about"
 
-  fun garage(assetKey: String): String = "garage/${Uri.encode(assetKey)}"
+  fun garage(
+    assetKey: String,
+    rangeCode: String = TimeRange.D30.code,
+    mystery: Boolean = false,
+  ): String = "garage/${Uri.encode(assetKey)}?range=${Uri.encode(rangeCode)}&mystery=$mystery"
 
-  fun ride(assetKey: String, range: String, rookieAssist: Boolean = true): String =
-    "ride/${Uri.encode(assetKey)}/${Uri.encode(range)}?rookieAssist=$rookieAssist"
+  fun ride(
+    assetKey: String,
+    range: String,
+    rookieAssist: Boolean = true,
+    mystery: Boolean = false,
+  ): String =
+    "ride/${Uri.encode(assetKey)}/${Uri.encode(range)}?rookieAssist=$rookieAssist&mystery=$mystery"
 
   fun report(rideId: String): String = "report/${Uri.encode(rideId)}"
 }
@@ -241,7 +251,12 @@ fun TailrideApp(viewModel: MainViewModel) {
             uiState = uiState,
             walletState = walletState,
             onSearchQueryChanged = viewModel::onSearchQueryChanged,
+            onRetrySearch = viewModel::retrySearch,
+            onRetryHome = viewModel::loadHome,
             onWalletClick = viewModel::onWalletChipClick,
+            onDailyClick = { key, range, mystery ->
+              navController.navigate(TailrideRoutes.garage(key, range.code, mystery))
+            },
             onAssetClick = { asset ->
               navController.navigate(TailrideRoutes.garage(asset.assetKey))
             },
@@ -250,19 +265,37 @@ fun TailrideApp(viewModel: MainViewModel) {
 
         composable(
           route = TailrideRoutes.GARAGE,
-          arguments = listOf(navArgument("assetKey") { type = NavType.StringType }),
+          arguments =
+            listOf(
+              navArgument("assetKey") { type = NavType.StringType },
+              navArgument("range") {
+                type = NavType.StringType
+                defaultValue = TimeRange.D30.code
+              },
+              navArgument("mystery") {
+                type = NavType.BoolType
+                defaultValue = false
+              },
+            ),
         ) { backStackEntry ->
           val assetKey = Uri.decode(backStackEntry.arguments?.getString("assetKey").orEmpty())
+          val rangeCode =
+            Uri.decode(backStackEntry.arguments?.getString("range") ?: TimeRange.D30.code)
+          val mystery = backStackEntry.arguments?.getBoolean("mystery") ?: false
           GarageScreen(
             assetKey = assetKey,
+            initialRange = TimeRange.fromCode(rangeCode),
+            isMystery = mystery,
             rookieAssist = rookieAssist,
             onRookieAssistChanged = viewModel::setRookieAssist,
             walletState = walletState,
             loadCourse = viewModel::loadCourse,
             onBack = { navController.popBackStack() },
             onWalletClick = viewModel::onWalletChipClick,
-            onStartRide = { key, range, assistEnabled ->
-              navController.navigate(TailrideRoutes.ride(key, range.code, assistEnabled))
+            onStartRide = { key, range, assistEnabled, isMysteryMode ->
+              navController.navigate(
+                TailrideRoutes.ride(key, range.code, assistEnabled, isMysteryMode),
+              )
             },
           )
         }
@@ -277,15 +310,21 @@ fun TailrideApp(viewModel: MainViewModel) {
                 type = NavType.BoolType
                 defaultValue = true
               },
+              navArgument("mystery") {
+                type = NavType.BoolType
+                defaultValue = false
+              },
             ),
         ) { backStackEntry ->
           val assetKey = Uri.decode(backStackEntry.arguments?.getString("assetKey").orEmpty())
           val range = Uri.decode(backStackEntry.arguments?.getString("range").orEmpty())
           val assistEnabled = backStackEntry.arguments?.getBoolean("rookieAssist") ?: true
+          val mystery = backStackEntry.arguments?.getBoolean("mystery") ?: false
           RideScreen(
             assetKey = assetKey,
             rangeCode = range,
             rookieAssist = assistEnabled,
+            isMystery = mystery,
             walletState = walletState,
             loadCourse = viewModel::loadCourse,
             onBack = { navController.popBackStack() },

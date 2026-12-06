@@ -7,11 +7,17 @@ import kotlinx.coroutines.flow.StateFlow
 interface WalletService {
   val state: StateFlow<WalletState>
 
-  suspend fun connect(): WalletResult<WalletState.Connected>
+  suspend fun connect(cluster: String = SeekerConstants.CLUSTER_DEVNET): WalletResult<WalletState.Connected>
 
   suspend fun disconnect()
 
-  suspend fun signMessage(bytes: ByteArray): WalletResult<ByteArray>
+  suspend fun signMessage(
+    bytes: ByteArray,
+    cluster: String = SeekerConstants.CLUSTER_DEVNET,
+  ): WalletResult<ByteArray>
 
-  suspend fun signAndSendTransaction(bytes: ByteArray, cluster: String): WalletResult<String>
+  suspend fun signAndSendTransaction(
+    bytes: ByteArray,
+    cluster: String = SeekerConstants.CLUSTER_DEVNET,
+  ): WalletResult<String>
 }

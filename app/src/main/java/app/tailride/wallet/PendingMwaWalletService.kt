@@ -6,13 +6,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-// Placeholder MWA implementation until Solana Mobile MWA 2.0 is wired in the wallet phase.
-// Never simulates signing; reports NoWalletInstalled safely so the user sees the install prompt.
+// Minimal test/fallback WalletService that never simulates signing and always reports NoWalletInstalled.
 class PendingMwaWalletService : WalletService {
   private val _state = MutableStateFlow<WalletState>(WalletState.Disconnected)
   override val state: StateFlow<WalletState> = _state.asStateFlow()
 
-  override suspend fun connect(): WalletResult<WalletState.Connected> {
+  override suspend fun connect(cluster: String): WalletResult<WalletState.Connected> {
     _state.value = WalletState.Disconnected
     return WalletResult.NoWalletInstalled
   }
@@ -21,8 +20,10 @@ class PendingMwaWalletService : WalletService {
     _state.value = WalletState.Disconnected
   }
 
-  override suspend fun signMessage(bytes: ByteArray): WalletResult<ByteArray> =
-    WalletResult.NoWalletInstalled
+  override suspend fun signMessage(
+    bytes: ByteArray,
+    cluster: String,
+  ): WalletResult<ByteArray> = WalletResult.NoWalletInstalled
 
   override suspend fun signAndSendTransaction(
     bytes: ByteArray,

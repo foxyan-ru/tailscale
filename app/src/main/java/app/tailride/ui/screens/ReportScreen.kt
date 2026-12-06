@@ -223,8 +223,11 @@ private fun ReportContent(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        if (result.isSampleSnapshot) {
-          SampleSnapshotBanner(dateLabel = result.snapshotDateLabel)
+        if (result.isSavedSnapshot || result.isSampleSnapshot) {
+          SampleSnapshotBanner(
+            dateLabel = result.snapshotDateLabel,
+            isSavedSnapshot = result.isSavedSnapshot,
+          )
         }
 
         if (result.survivalPct == 100 && reduceMotion) {

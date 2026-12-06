@@ -4,12 +4,39 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [RideHistoryEntity::class], version = 1, exportSchema = false)
+@Database(
+  entities = [RideHistoryEntity::class, CourseCacheEntity::class],
+  version = 2,
+  exportSchema = false,
+)
 abstract class TailrideDatabase : RoomDatabase() {
   abstract fun rideHistoryDao(): RideHistoryDao
 
+  abstract fun courseCacheDao(): CourseCacheDao
+
   companion object {
+    val MIGRATION_1_2 =
+      object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `course_cache` (
+              `cacheKey` TEXT NOT NULL,
+              `assetKey` TEXT NOT NULL,
+              `rangeCode` TEXT NOT NULL,
+              `payloadJson` TEXT NOT NULL,
+              `cachedAtMs` INTEGER NOT NULL,
+              `dateLabel` TEXT NOT NULL,
+              PRIMARY KEY(`cacheKey`)
+            )
+            """.trimIndent(),
+          )
+        }
+      }
+
     @Volatile private var instance: TailrideDatabase? = null
 
     fun getInstance(context: Context): TailrideDatabase =
@@ -21,6 +48,7 @@ abstract class TailrideDatabase : RoomDatabase() {
                 TailrideDatabase::class.java,
                 "tailride.db",
               )
+              .addMigrations(MIGRATION_1_2)
               .build()
               .also { instance = it }
         }

@@ -20,7 +20,12 @@ android {
     versionCode = 1
     versionName = "1.0"
 
-    buildConfigField("String", "PROXY_BASE_URL", "\"\"")
+    val proxyBaseUrl =
+      providers
+        .gradleProperty("TAILRIDE_PROXY_BASE_URL")
+        .orElse("https://api.tailride.example.com")
+        .get()
+    buildConfigField("String", "PROXY_BASE_URL", "\"$proxyBaseUrl\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -47,13 +52,27 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       buildConfigField("boolean", "PREVIEW_WALLET", "false")
+      buildConfigField("boolean", "USE_FIXTURES", "false")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
-      buildConfigField("boolean", "PREVIEW_WALLET", "true")
+      val useFixtures =
+        providers
+          .gradleProperty("TAILRIDE_USE_FIXTURES")
+          .orElse("false")
+          .get()
+          .toBoolean()
+      val previewWallet =
+        providers
+          .gradleProperty("TAILRIDE_PREVIEW_WALLET")
+          .orElse("false")
+          .get()
+          .toBoolean()
+      buildConfigField("boolean", "PREVIEW_WALLET", previewWallet.toString())
+      buildConfigField("boolean", "USE_FIXTURES", useFixtures.toString())
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -109,7 +128,7 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
-  // implementation(libs.coil.compose)
+  implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   // Uncomment to use Firestore:
@@ -123,19 +142,25 @@ dependencies {
   // implementation(libs.googleid)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
+  implementation(libs.eddsa)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.serialization.json)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
-  // implementation(libs.okhttp)
+  implementation(libs.multimult)
+  implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
+  implementation(libs.solana.mwa.clientlib.ktx)
+  implementation(libs.solana.rpc.core)
+  implementation(libs.solana.web3)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.mockwebserver)
   testImplementation(libs.robolectric)
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
