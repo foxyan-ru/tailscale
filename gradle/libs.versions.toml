@@ -43,7 +43,7 @@ googleid = "1.1.1"
 kotlinxSerializationJson = "1.8.0"
 mwaClientlibKtx = "2.1.1"
 web3Solana = "0.3.1"
-rpcCore = "0.2.7"
+rpcCore = "0.2.11"
 multimult = "0.2.6"
 eddsa = "0.3.0"
 
@@ -105,6 +105,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 solana-mwa-clientlib-ktx = { group = "com.solanamobile", name = "mobile-wallet-adapter-clientlib-ktx", version.ref = "mwaClientlibKtx" }
 solana-web3 = { group = "com.solanamobile", name = "web3-solana", version.ref = "web3Solana" }
 solana-rpc-core = { group = "com.solanamobile", name = "rpc-core", version.ref = "rpcCore" }
+solana-rpc-solana = { group = "com.solanamobile", name = "rpc-solana", version.ref = "rpcCore" }
 multimult = { group = "io.github.funkatronics", name = "multimult", version.ref = "multimult" }
 eddsa = { group = "net.i2p.crypto", name = "eddsa", version.ref = "eddsa" }
 

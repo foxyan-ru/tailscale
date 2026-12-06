@@ -87,7 +87,7 @@ class SolanaRpcBridge(
         return@withContext DevnetMemoPrepResult.InsufficientDevnetSol
       }
 
-      val blockhash =
+      val blockhash: String? =
         try {
           val response = rpcClient.getLatestBlockhash()
           response.result?.blockhash

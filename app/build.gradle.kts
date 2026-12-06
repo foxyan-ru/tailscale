@@ -161,6 +161,7 @@ dependencies {
   // implementation(libs.retrofit)
   implementation(libs.solana.mwa.clientlib.ktx)
   implementation(libs.solana.rpc.core)
+  implementation(libs.solana.rpc.solana)
   implementation(libs.solana.web3)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

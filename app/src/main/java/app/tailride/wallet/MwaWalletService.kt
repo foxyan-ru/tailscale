@@ -6,12 +6,13 @@ import app.tailride.core.WalletResult
 import app.tailride.core.WalletState
 import com.funkatronics.encoders.Base58
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
+import com.solana.mobilewalletadapter.clientlib.Blockchain
 import com.solana.mobilewalletadapter.clientlib.ConnectionIdentity
 import com.solana.mobilewalletadapter.clientlib.MobileWalletAdapter
 import com.solana.mobilewalletadapter.clientlib.Solana
 import com.solana.mobilewalletadapter.clientlib.TransactionResult
 import com.solana.mobilewalletadapter.clientlib.protocol.MobileWalletAdapterClient
-import com.solana.mobilewalletadapter.common.protocol.JsonRpc20Client
+import com.solana.mobilewalletadapter.clientlib.protocol.JsonRpc20Client
 import com.solana.mobilewalletadapter.common.signin.SignInWithSolana
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -103,11 +104,18 @@ class MwaWalletService(
       val signInPayload =
         SignInWithSolana.Payload(
           SeekerConstants.SIWS_DOMAIN,
+          null as ByteArray?,
           SeekerConstants.SIWS_STATEMENT,
-        ).apply {
-          nonce = siwsNonce
-          chainId = cluster
-        }
+          null,
+          null,
+          cluster,
+          siwsNonce,
+          null,
+          null,
+          null,
+          null,
+          null,
+        )
 
       val txResult =
         runTransactTimed {
@@ -148,7 +156,7 @@ class MwaWalletService(
                   signedMessage = signInResult.signedMessage,
                   signature64 = signInResult.signature,
                   expectedDomain = SeekerConstants.SIWS_DOMAIN,
-                  expectedNonce = null,
+                  expectedNonce = siwsNonce,
                   expectedAddress = addressBase58,
                 )
 
@@ -417,7 +425,7 @@ class MwaWalletService(
     }
   }
 
-  private fun blockchainForCluster(cluster: String): Solana =
+  private fun blockchainForCluster(cluster: String): Blockchain =
     when (cluster) {
       SeekerConstants.CLUSTER_MAINNET -> Solana.Mainnet
       else -> Solana.Devnet
@@ -435,15 +443,15 @@ class MwaWalletService(
       TimedTransactResult.Result(TransactionResult.NoWalletFound(e.message ?: "No wallet installed"))
     } catch (e: CancellationException) {
       TimedTransactResult.Result(
-        TransactionResult.Failure("Wallet session cancelled", e),
+        TransactionResult.Failure<T>("Wallet session cancelled", e),
       )
     } catch (t: Throwable) {
       TimedTransactResult.Result(
-        TransactionResult.Failure(t.message ?: "Wallet interaction failed", Exception(t)),
+        TransactionResult.Failure<T>(t.message ?: "Wallet interaction failed", Exception(t)),
       )
     }
 
-  private fun mapFailure(failure: TransactionResult.Failure): WalletResult<Nothing> {
+  private fun mapFailure(failure: TransactionResult.Failure<*>): WalletResult<Nothing> {
     val msg = failure.message.orEmpty() + " " + failure.e.message.orEmpty()
     val lower = msg.lowercase()
     return when {
@@ -464,7 +472,7 @@ class MwaWalletService(
     }
   }
 
-  private fun <T> classifySignFailure(failure: TransactionResult.Failure): SignRetryResult<T> {
+  private fun <T> classifySignFailure(failure: TransactionResult.Failure<*>): SignRetryResult<T> {
     val exc = failure.e
     val msg = (failure.message.orEmpty() + " " + exc.message.orEmpty()).lowercase()
     val rpcCode = (exc as? JsonRpc20Client.JsonRpc20RemoteException)?.code
