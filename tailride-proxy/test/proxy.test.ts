@@ -3,6 +3,10 @@ import bs58 from "bs58";
 import { clearMemoryCache } from "../src/cache";
 import { USDC_MINT, SOL_MINT } from "../src/constants";
 import { todayUtc } from "../src/http";
+import {
+  SGT_GROUP_ADDRESS,
+  TOKEN_2022_PROGRAM_ID,
+} from "../src/seeker";
 import worker, { checkRateLimit, handleRequest, resetRateLimitsForTest } from "../src/index";
 import type { Env } from "../src/types";
 import {
@@ -199,6 +203,85 @@ describe("search", () => {
     expect(body.results.some((result) => result.key === "coin:bonk")).toBe(true);
     expect(body.results.some((result) => result.key === `onchain:solana:${mint}`)).toBe(true);
     expect(body.onchainAttribution).toBe("On-chain data provided by GeckoTerminal");
+  });
+});
+
+describe("seeker", () => {
+  it("checks Token-2022 mint group membership through the proxy only", async () => {
+    const address = "11111111111111111111111111111111";
+    const mint = "So11111111111111111111111111111111111111112";
+    const calls: string[] = [];
+    restoreFetch = installFetchMock((url, init) => {
+      if (url.hostname !== "api.mainnet-beta.solana.com") {
+        throw new Error("Unexpected upstream host");
+      }
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        method: string;
+        params: unknown[];
+      };
+      calls.push(body.method);
+      if (body.method === "getTokenAccountsByOwner") {
+        expect(body.params[1]).toEqual({ programId: TOKEN_2022_PROGRAM_ID });
+        return jsonResponse({
+          result: {
+            value: [{
+              account: {
+                data: {
+                  parsed: {
+                    info: {
+                      mint,
+                      tokenAmount: { amount: "1", uiAmount: 1 },
+                    },
+                  },
+                },
+              },
+            }],
+          },
+        });
+      }
+      if (body.method === "getMultipleAccounts") {
+        expect(body.params[0]).toEqual([mint]);
+        return jsonResponse({
+          result: {
+            value: [{
+              data: {
+                parsed: {
+                  info: {
+                    extensions: [{
+                      extension: "tokenGroupMember",
+                      state: { group: SGT_GROUP_ADDRESS },
+                    }],
+                  },
+                },
+              },
+            }],
+          },
+        });
+      }
+      throw new Error("Unexpected RPC method");
+    });
+
+    const response = await handleRequest(
+      new Request(`http://localhost/v1/seeker?address=${address}`),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { holdsSgt: boolean };
+    expect(body.holdsSgt).toBe(true);
+    expect(calls).toEqual(["getTokenAccountsByOwner", "getMultipleAccounts"]);
+  });
+
+  it("fails closed when the read-only mainnet lookup is unavailable", async () => {
+    restoreFetch = installFetchMock(() => jsonResponse({ error: "RPC unavailable" }, 503));
+    const response = await handleRequest(
+      new Request("http://localhost/v1/seeker?address=11111111111111111111111111111111"),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { holdsSgt: boolean };
+    expect(body.holdsSgt).toBe(false);
   });
 });
 
