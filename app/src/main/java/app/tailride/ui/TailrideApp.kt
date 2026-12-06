@@ -51,7 +51,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.tailride.core.TimeRange
 import app.tailride.core.WalletState
-import app.tailride.ui.components.WalletNotInstalledDialog
+import app.tailride.ui.components.WalletNotInstalledSheet
 import app.tailride.ui.components.WalletSheet
 import app.tailride.ui.screens.AboutScreen
 import app.tailride.ui.screens.GarageScreen
@@ -428,7 +428,13 @@ fun TailrideApp(viewModel: MainViewModel) {
     }
 
     if (uiState.showWalletNotInstalledDialog) {
-      WalletNotInstalledDialog(onDismiss = viewModel::dismissWalletDialog)
+      WalletNotInstalledSheet(
+        onDismiss = viewModel::dismissWalletDialog,
+        onRetry = {
+          viewModel.dismissWalletDialog()
+          viewModel.onWalletChipClick()
+        },
+      )
     }
   }
 }

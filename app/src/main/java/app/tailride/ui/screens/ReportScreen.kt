@@ -96,6 +96,7 @@ import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.Yellow
 import app.tailride.ui.theme.blendWithMoonNight
+import app.tailride.ui.theme.verdictAccentFor
 import app.tailride.ui.theme.tabular
 import com.example.R
 import kotlin.math.cos
@@ -103,6 +104,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private fun rideOutcomeHeadline(result: RideResult): String =
+  when (result.endReason) {
+    app.tailride.core.EndReason.FINISHED -> "You reached the finish"
+    app.tailride.core.EndReason.CRASH -> "You crashed at ${result.survivalPct}%"
+    app.tailride.core.EndReason.CHASM -> "The track dropped at ${result.survivalPct}%"
+    app.tailride.core.EndReason.STALL -> "You stalled at ${result.survivalPct}%"
+  }
 
 @Composable
 fun ReportScreen(
@@ -211,14 +220,8 @@ private fun ReportContent(
     paperPriceState = onLoadPaperBuyPrice(result.asset.assetKey)
   }
 
-  val (targetBg, verdictAccent) =
-    when (result.verdict) {
-      RideVerdict.SMOOTH_CRUISER -> ForestGreen to BrightGreen
-      RideVerdict.BUMPY -> DeepBlue to Sky
-      RideVerdict.ROLLERCOASTER -> DeepPurple to Pink
-      RideVerdict.CLIFF_DIVER -> Crimson to Tongue
-      RideVerdict.RUG_SHAPED -> Plum to Pink
-    }
+  val targetBg = MoonNight
+  val verdictAccent = verdictAccentFor(result.verdict)
 
   var revealed by remember(result.rideId) { mutableStateOf(reduceMotion) }
   LaunchedEffect(result.rideId, reduceMotion) {
@@ -303,7 +306,7 @@ private fun ReportContent(
               Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = BrightGreen, modifier = Modifier.size(18.dp))
               Spacer(modifier = Modifier.width(8.dp))
               Text(
-                text = "Finished the entire track!",
+                text = "You reached the finish!",
                 style = MaterialTheme.typography.labelLarge,
                 color = MoonLight,
               )
@@ -311,24 +314,26 @@ private fun ReportContent(
           }
         }
 
-        // Asset & Verdict header
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Show what happened to the rider first; the verdict describes the course style.
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+          Text(result.asset.name, style = MaterialTheme.typography.labelLarge, color = StarDust3)
+          Text("${result.asset.symbol} price history", style = MaterialTheme.typography.bodySmall, color = StarDust3)
           Text(
-            text = "${result.asset.name} (${result.asset.symbol}) · ${result.range.label}",
-            style = MaterialTheme.typography.labelLarge,
-            color = StarDust3,
-          )
-          Text(
-            text = result.verdict.title,
+            text = rideOutcomeHeadline(result),
             style = MaterialTheme.typography.displayMedium,
             color = MoonLight,
             modifier = Modifier.testTag("report_verdict_title"),
           )
-          Text(
-            text = result.verdict.summary,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MoonLight,
-          )
+          Row(
+            modifier = Modifier.clip(CircleShape).background(verdictAccent.copy(alpha = 0.16f))
+              .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text("Track style", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(result.verdict.title, style = MaterialTheme.typography.labelMedium, color = verdictAccent)
+          }
+          Text(result.verdict.summary, style = MaterialTheme.typography.bodyLarge, color = MoonLight)
         }
 
         // Big Survival % Ring
@@ -362,7 +367,7 @@ private fun ReportContent(
                 modifier = Modifier.testTag("report_survival_pct"),
               )
               Text(
-                text = "survived",
+                text = "track covered",
                 style = MaterialTheme.typography.bodySmall,
                 color = StarDust3,
               )
@@ -397,7 +402,7 @@ private fun ReportContent(
                 val noun = if (result.hasLiquidityDrops) "liquidity drops" else "drops"
                 "You cleared ${result.hazardsCleared} of ${result.hazardsTotal} $noun."
               } else {
-                "Calm track with 0 major drops."
+                "No major drops on this run."
               }
             Text(
               text = recapText,

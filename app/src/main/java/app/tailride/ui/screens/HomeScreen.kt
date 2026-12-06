@@ -70,10 +70,12 @@ import app.tailride.core.WalletState
 import app.tailride.data.RemoteState
 import app.tailride.ui.MainUiState
 import app.tailride.ui.components.AssetLogoAvatar
+import app.tailride.ui.components.DailyRideBackdrop
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.ConnectWalletChip
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TransportStateCard
+import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.Amber
 import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
@@ -485,207 +487,96 @@ private fun DailyRideCard(
 ) {
   val reduceMotion = LocalReduceMotion.current
   var isBobbingActive by remember { mutableStateOf(!reduceMotion) }
-
   LaunchedEffect(isBobbingActive, reduceMotion) {
-    if (reduceMotion) {
-      isBobbingActive = false
-    } else if (isBobbingActive) {
+    if (reduceMotion) isBobbingActive = false
+    else if (isBobbingActive) {
       delay(MotionTokens.IDLE_BOB_LIMIT_MS)
       isBobbingActive = false
     }
   }
-
   val bobOffsetPx =
     if (isBobbingActive && !reduceMotion) {
       val transition = rememberInfiniteTransition(label = "daily_rider_bob")
-      val offset by
-        transition.animateFloat(
-          initialValue = -4f,
-          targetValue = 4f,
-          animationSpec =
-            infiniteRepeatable(
-              animation = tween(durationMillis = 900, easing = MotionTokens.StandardEasing),
-              repeatMode = RepeatMode.Reverse,
-            ),
-          label = "bob_y",
-        )
+      val offset by transition.animateFloat(
+        initialValue = -4f, targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+          animation = tween(durationMillis = 900, easing = MotionTokens.StandardEasing),
+          repeatMode = RepeatMode.Reverse,
+        ),
+        label = "daily_rider_bob_offset",
+      )
       offset
-    } else {
-      0f
-    }
-
+    } else 0f
   val accent = if (daily.mystery) Sky else assetAccentForKey(daily.key)
-  val cardBg = accent.blendWithMoonNight(0.12f)
-  val cardBorder = accent.blendWithMoonNight(0.40f)
   val riderColor = if (hasGoldenRiderUnlocked) Lambo else accent
   val sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3
 
-  Surface(
-    shape = RoundedCornerShape(24.dp),
-    color = cardBg,
-    border = BorderStroke(1.dp, cardBorder),
-    tonalElevation = 0.dp,
-    shadowElevation = 0.dp,
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(24.dp))
-        .clickable(onClick = onClick)
-        .testTag("daily_ride_card"),
-  ) {
-    Column(modifier = Modifier.padding(20.dp)) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+  Column(modifier = Modifier.fillMaxWidth().testTag("daily_ride_card")) {
+    Box(modifier = Modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(28.dp))) {
+      DailyRideBackdrop(accent = accent, modifier = Modifier.fillMaxSize())
+      Column(
+        modifier = Modifier.fillMaxWidth(0.76f).align(Alignment.TopStart).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Surface(
-          shape = CircleShape,
-          color = accent.blendWithMoonNight(0.24f),
-          border = BorderStroke(1.dp, accent.blendWithMoonNight(0.40f)),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-          ) {
-            if (daily.mystery) {
-              Icon(
-                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                contentDescription = null,
-                tint = Sky,
-                modifier = Modifier.size(14.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Surface(shape = CircleShape, color = accent.copy(alpha = 0.18f)) {
             Text(
-              text =
-                if (daily.mystery) {
-                  "Daily mystery · ${daily.date}"
-                } else {
-                  stringResource(R.string.daily_ride_badge)
-                },
+              if (daily.mystery) "Mystery ride" else "Daily ride",
               style = MaterialTheme.typography.labelMedium,
               color = MoonLight,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             )
           }
-        }
-
-        if (!reduceMotion) {
-          IconButton(
-            onClick = { isBobbingActive = !isBobbingActive },
-            modifier = Modifier.size(48.dp).testTag("daily_bob_toggle"),
-          ) {
-            Icon(
-              imageVector = if (isBobbingActive) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-              contentDescription = if (isBobbingActive) "Pause rider motion" else "Play rider motion",
-              tint = StarDust3,
-            )
+          if (hasGoldenRiderUnlocked) {
+            Text(if (isSeekerHolder) "Seeker Genesis" else "Golden rider", style = MaterialTheme.typography.labelSmall, color = Lambo)
           }
         }
-      }
-
-      if (hasGoldenRiderUnlocked) {
-        Surface(
-          shape = CircleShape,
-          color = Lambo.blendWithMoonNight(0.16f),
-          border = BorderStroke(1.dp, Lambo),
-          modifier = Modifier.padding(top = 10.dp),
-        ) {
-          Text(
-            text = if (isSeekerHolder) "Seeker Genesis" else "Golden rider unlocked",
-            style = MaterialTheme.typography.labelSmall,
-            color = Lambo,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        RiderEmblem(
-          bodyColor = riderColor,
-          sledColor = sledColor,
-          modifier =
-            Modifier
-              .size(64.dp)
-              .offset { IntOffset(0, bobOffsetPx.roundToInt()) },
-        )
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text =
-              if (daily.mystery) {
-                "Ride today's mystery track"
-              } else {
-                stringResource(R.string.daily_ride_title)
-              },
-            style = MaterialTheme.typography.headlineSmall,
-            color = MoonLight,
-          )
-          Spacer(modifier = Modifier.height(4.dp))
-          Text(
-            text =
-              if (daily.mystery) {
-                "Name and ticker stay hidden until you finish and read the report."
-              } else {
-                stringResource(R.string.daily_ride_subtitle)
-              },
-            style = MaterialTheme.typography.bodyMedium,
-            color = StarDust3,
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.height(16.dp))
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
         Text(
-          text =
-            if (daily.mystery) {
-              "Hidden asset · ${daily.range.label} track"
-            } else {
-              "Today: ${daily.asset.name} (${daily.asset.symbol})"
-            },
-          style = MaterialTheme.typography.labelLarge,
+          if (daily.mystery) "No ticker. Just reflexes." else "Feel the market's rhythm.",
+          style = MaterialTheme.typography.headlineMedium,
           color = MoonLight,
-          modifier = Modifier.testTag("daily_ride_footer_label"),
-        )
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-          contentDescription = "Open daily ride",
-          tint = GeckoGreen,
-        )
-      }
-      Spacer(modifier = Modifier.height(8.dp))
-      var nextCourseCountdown by remember(daily.date) { mutableStateOf(nextDailyCourseCountdown()) }
-      LaunchedEffect(daily.date) {
-        while (true) {
-          nextCourseCountdown = nextDailyCourseCountdown()
-          delay(1_000L)
-        }
-      }
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(
-          text = "Daily streak · $streakCount ${if (streakCount == 1) "day" else "days"}",
-          style = MaterialTheme.typography.labelSmall,
-          color = Lambo,
         )
         Text(
-          text = "Next course in $nextCourseCountdown",
-          style = MaterialTheme.typography.labelSmall.tabular,
+          if (daily.mystery) "Ride the hidden track. See what it was after the finish."
+          else "One thumb. Real price history. One minute on the course.",
+          style = MaterialTheme.typography.bodyMedium,
           color = StarDust3,
         )
       }
+      RiderEmblem(
+        bodyColor = riderColor,
+        sledColor = sledColor,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
+          .offset { IntOffset(0, bobOffsetPx.roundToInt()) }.size(104.dp),
+      )
+      if (!reduceMotion) {
+        IconButton(
+          onClick = { isBobbingActive = !isBobbingActive },
+          modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(48.dp).testTag("daily_bob_toggle"),
+        ) {
+          Icon(
+            imageVector = if (isBobbingActive) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = if (isBobbingActive) "Pause rider motion" else "Play rider motion",
+            tint = StarDust3,
+          )
+        }
+      }
+      Row(
+        modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text("Streak", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+        Text("\$streakCount ${if (streakCount == 1) "day" else "days"}", style = MaterialTheme.typography.labelMedium.tabular, color = Lambo)
+      }
     }
+    Spacer(modifier = Modifier.height(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
+      Text(if (daily.mystery) "Today's asset is hidden" else daily.asset.name, style = MaterialTheme.typography.titleLarge, color = MoonLight)
+      Text(if (daily.mystery) "The answer appears in your report." else "${daily.range.label} of price history", style = MaterialTheme.typography.bodySmall, color = StarDust3)
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    TailrideButton(text = "Start today's ride", onClick = onClick, testTag = "daily_ride_start_button")
   }
 }
 
@@ -770,7 +661,7 @@ private fun FeaturedRideCard(
 
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-          text = "Inspect track",
+          text = "Ride this track",
           style = MaterialTheme.typography.labelMedium,
           color = GeckoGreen,
         )

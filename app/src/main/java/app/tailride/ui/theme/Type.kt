@@ -32,6 +32,14 @@ val InterFontFamily =
     ),
   )
 
+val SpaceGroteskFontFamily =
+  FontFamily(
+    Font(resId = R.font.space_grotesk, weight = FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(resId = R.font.space_grotesk, weight = FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(resId = R.font.space_grotesk, weight = FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+    Font(resId = R.font.space_grotesk, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+  )
+
 val JetBrainsMonoFontFamily =
   FontFamily(
     Font(
@@ -54,7 +62,7 @@ val TailrideTypography =
     // Display: weight 700, 120% line height, -0.01em tracking
     displayLarge =
       TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = (36f * 1.2f).sp,
@@ -62,7 +70,7 @@ val TailrideTypography =
       ),
     displayMedium =
       TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 30.sp,
         lineHeight = (30f * 1.2f).sp,
@@ -70,7 +78,7 @@ val TailrideTypography =
       ),
     displaySmall =
       TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = (26f * 1.2f).sp,
@@ -79,7 +87,7 @@ val TailrideTypography =
     // Headlines: weight 700, 130% line height, -0.02em tracking
     headlineLarge =
       TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = (24f * 1.3f).sp,
@@ -87,7 +95,7 @@ val TailrideTypography =
       ),
     headlineMedium =
       TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = (20f * 1.3f).sp,

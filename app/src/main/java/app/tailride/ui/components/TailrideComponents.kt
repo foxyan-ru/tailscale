@@ -120,7 +120,7 @@ fun TailrideButton(
     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
     colors =
       ButtonDefaults.buttonColors(
-        containerColor = GeckoGreen,
+        containerColor = MoonLight,
         contentColor = MoonNight,
         disabledContainerColor = StarDust8,
         disabledContentColor = StarDust3,
@@ -222,9 +222,8 @@ fun StatCard(
   valueColor: Color = MoonLight,
 ) {
   Surface(
-    shape = RoundedCornerShape(16.dp),
+    shape = RoundedCornerShape(18.dp),
     color = StarDust9,
-    border = BorderStroke(1.dp, StarDust7),
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
     modifier = modifier,
@@ -521,75 +520,31 @@ fun AttributionFooter(
   onchainAttributionText: String = stringResource(R.string.attribution_geckoterminal),
 ) {
   val uriHandler = LocalUriHandler.current
-
-  Column(
-    modifier = modifier.fillMaxWidth().background(MoonNight).testTag("attribution_footer"),
+  Row(
+    modifier = modifier.fillMaxWidth().background(MoonNight).padding(horizontal = 16.dp).testTag("attribution_footer"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(20.dp),
   ) {
-    HorizontalDivider(thickness = 1.dp, color = StarDust7)
-    Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(
+      modifier = Modifier.defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(10.dp))
+        .clickable { uriHandler.openUri(TailrideConstants.COINGECKO_ATTRIBUTION_URL) }
+        .padding(horizontal = 4.dp, vertical = 8.dp).testTag("coingecko_attribution_link"),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
+      Image(painter = painterResource(R.drawable.cg_logo), contentDescription = attributionText, modifier = Modifier.size(16.dp))
+      Text("CoinGecko", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+    }
+    if (showGeckoTerminal) {
       Row(
+        modifier = Modifier.defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(10.dp))
+          .clickable { uriHandler.openUri(TailrideConstants.GECKOTERMINAL_ATTRIBUTION_URL) }
+          .padding(horizontal = 4.dp, vertical = 8.dp).testTag("geckoterminal_attribution_link"),
         verticalAlignment = Alignment.CenterVertically,
-        modifier =
-          Modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { uriHandler.openUri(TailrideConstants.COINGECKO_ATTRIBUTION_URL) }
-            .padding(horizontal = 4.dp)
-            .testTag("coingecko_attribution_link"),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
       ) {
-        Image(
-          painter = painterResource(R.drawable.cg_logo),
-          contentDescription = "CoinGecko logo",
-          modifier = Modifier.size(20.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = attributionText,
-          style = MaterialTheme.typography.bodySmall,
-          color = StarDust3,
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-          contentDescription = null,
-          tint = StarDust3,
-          modifier = Modifier.size(12.dp),
-        )
-      }
-
-      if (showGeckoTerminal) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          modifier =
-            Modifier
-              .defaultMinSize(minHeight = 48.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .clickable { uriHandler.openUri(TailrideConstants.GECKOTERMINAL_ATTRIBUTION_URL) }
-              .padding(horizontal = 4.dp)
-              .testTag("geckoterminal_attribution_link"),
-        ) {
-          Image(
-            painter = painterResource(R.drawable.gt_logo),
-            contentDescription = "GeckoTerminal logo",
-            modifier = Modifier.size(20.dp),
-          )
-          Spacer(modifier = Modifier.width(8.dp))
-          Text(
-            text = onchainAttributionText,
-            style = MaterialTheme.typography.bodySmall,
-            color = StarDust3,
-          )
-          Spacer(modifier = Modifier.width(4.dp))
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-            contentDescription = null,
-            tint = StarDust3,
-            modifier = Modifier.size(12.dp),
-          )
-        }
+        Image(painter = painterResource(R.drawable.gt_logo), contentDescription = onchainAttributionText, modifier = Modifier.size(16.dp))
+        Text("GeckoTerminal", style = MaterialTheme.typography.labelSmall, color = StarDust3)
       }
     }
   }
@@ -606,13 +561,13 @@ fun ConnectWalletChip(
 
   val background =
     if (isConnected) {
-      GeckoGreen.blendWithMoonNight(0.12f)
+      Sky.blendWithMoonNight(0.12f)
     } else {
       StarDust9
     }
   val border =
     if (isConnected) {
-      GeckoGreen.blendWithMoonNight(0.40f)
+      Sky.blendWithMoonNight(0.40f)
     } else {
       StarDust7
     }
@@ -635,7 +590,7 @@ fun ConnectWalletChip(
           Icon(
             imageVector = Icons.Rounded.AccountBalanceWallet,
             contentDescription = stringResource(R.string.connect_wallet),
-            tint = GeckoGreen,
+            tint = Sky,
             modifier = Modifier.size(16.dp),
           )
           Spacer(modifier = Modifier.width(8.dp))
@@ -647,7 +602,7 @@ fun ConnectWalletChip(
         }
         is WalletState.Connecting -> {
           CircularProgressIndicator(
-            color = GeckoGreen,
+            color = Sky,
             strokeWidth = 2.dp,
             modifier = Modifier.size(14.dp),
           )
@@ -660,7 +615,7 @@ fun ConnectWalletChip(
         }
         is WalletState.Connected -> {
           Box(
-            modifier = Modifier.size(8.dp).clip(CircleShape).background(GeckoGreen),
+            modifier = Modifier.size(8.dp).clip(CircleShape).background(Sky),
           )
           Spacer(modifier = Modifier.width(8.dp))
           Text(
@@ -757,39 +712,28 @@ fun WalletSheet(
   }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WalletNotInstalledDialog(
-  onDismiss: () -> Unit,
-) {
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    containerColor = StarDust9,
-    titleContentColor = MoonLight,
-    textContentColor = StarDust3,
-    shape = RoundedCornerShape(24.dp),
-    title = {
+fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
+  ModalBottomSheet(onDismissRequest = onDismiss, containerColor = StarDust9, contentColor = MoonLight) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      Text("Connect the demo wallet", style = MaterialTheme.typography.headlineSmall, color = MoonLight)
       Text(
-        text = stringResource(R.string.wallet_dialog_title),
-        style = MaterialTheme.typography.headlineSmall,
-      )
-    },
-    text = {
-      Text(
-        text = stringResource(R.string.wallet_dialog_body),
+        "Use the Fake devnet Wallet for this demo. It needs Devnet SOL before it can approve a sealed ride or a paper buy. Open the wallet and request an airdrop, then try again. These are test tokens, not real money.",
         style = MaterialTheme.typography.bodyMedium,
+        color = StarDust3,
       )
-    },
-    confirmButton = {
-      TextButton(
-        onClick = onDismiss,
-        modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("wallet_dialog_dismiss"),
-      ) {
-        Text(
-          text = stringResource(R.string.wallet_dialog_dismiss),
-          color = GeckoGreen,
-          style = MaterialTheme.typography.labelLarge,
-        )
+      Button(
+        onClick = onRetry,
+        colors = ButtonDefaults.buttonColors(containerColor = MoonLight, contentColor = MoonNight),
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+      ) { Text("Try connecting again", style = MaterialTheme.typography.titleMedium) }
+      TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
+        Text("Not now", color = StarDust3)
       }
-    },
-  )
+    }
+  }
 }

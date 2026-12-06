@@ -59,6 +59,7 @@ import app.tailride.data.CourseLoadResult
 import app.tailride.ui.components.AssetLogoAvatar
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.ConnectWalletChip
+import app.tailride.ui.components.CourseTerrainPreview
 import app.tailride.ui.components.CourseErrorCard
 import app.tailride.ui.components.RiskChip
 import app.tailride.ui.components.SampleSnapshotBanner
@@ -182,137 +183,46 @@ fun GarageScreen(
             )
           }
 
-          // Asset header with accent glow (hides name/symbol/logo for Daily Mystery)
-          Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = accent.blendWithMoonNight(0.12f),
-            border = BorderStroke(1.dp, accent.blendWithMoonNight(0.40f)),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth(),
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
           ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(16.dp),
-              modifier = Modifier.padding(16.dp),
-            ) {
-              if (hideIdentity) {
-                RiderEmblem(
-                  bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
-                  sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
-                  modifier = Modifier.size(56.dp),
-                )
-              } else {
-                AssetLogoAvatar(
-                  logoUrl = loaded.asset.logoUrl,
-                  symbol = loaded.asset.symbol,
-                  accent = if (isSeekerHolder) Lambo else accent,
-                  size = 56.dp,
-                )
-              }
-              Column(modifier = Modifier.weight(1f)) {
-                Surface(
-                  shape = CircleShape,
-                  color = StarDust9,
-                  border = BorderStroke(1.dp, StarDust7),
-                ) {
-                  Text(
-                    text = if (hideIdentity) "Mystery track" else loaded.asset.kind.displayLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = StarDust3,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                  )
-                }
-                if (hasGoldenRiderUnlocked) {
-                  Text(
-                    text = if (isSeekerHolder) "Seeker Genesis" else "Golden rider unlocked",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Lambo,
-                    modifier = Modifier.padding(top = 5.dp),
-                  )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                  text = if (hideIdentity) "Hidden asset" else loaded.asset.name,
-                  style = MaterialTheme.typography.headlineMedium,
-                  color = MoonLight,
-                  modifier = Modifier.testTag("garage_asset_name"),
-                )
-                Text(
-                  text =
-                    if (hideIdentity) {
-                      "Revealed on your Ride Report"
-                    } else {
-                      loaded.asset.symbol
-                    },
-                  style = MaterialTheme.typography.titleSmall,
-                  color = StarDust3,
-                  modifier = Modifier.testTag("garage_asset_symbol"),
-                )
-              }
-            }
-          }
-
-          // Sparkline preview drawn with Canvas directly from Course (x, y, hazards)
-          Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = StarDust9,
-            border = BorderStroke(1.dp, StarDust7),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth().testTag("garage_sparkline_card"),
-          ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Text(
-                  text = stringResource(R.string.garage_preview_label),
-                  style = MaterialTheme.typography.labelMedium,
-                  color = StarDust3,
-                )
-                val changeFormatted =
-                  String.format(
-                    Locale.US,
-                    "%+.1f%%",
-                    course.stats.returnPct,
-                  )
-                Text(
-                  text = changeFormatted,
-                  style = MaterialTheme.typography.titleMedium.tabular,
-                  color = if (course.stats.returnPct >= 0.0) BrightGreen else Tongue,
-                )
-              }
-
-              Spacer(modifier = Modifier.height(12.dp))
-
-              CourseSparklineCanvas(
-                course = course,
-                modifier =
-                  Modifier.fillMaxWidth().height(140.dp).testTag("garage_sparkline_canvas"),
+            if (hideIdentity) {
+              RiderEmblem(
+                bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
+                sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
+                modifier = Modifier.size(60.dp),
               )
-
-              Spacer(modifier = Modifier.height(12.dp))
-
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Text(
-                  text = "Start ${formatCompactPrice(course.stats.startPrice)}",
-                  style = MaterialTheme.typography.bodySmall.tabular,
-                  color = StarDust3,
-                )
-                Text(
-                  text = "End ${formatCompactPrice(course.stats.endPrice)}",
-                  style = MaterialTheme.typography.bodySmall.tabular,
-                  color = MoonLight,
-                )
+            } else {
+              AssetLogoAvatar(logoUrl = loaded.asset.logoUrl, symbol = loaded.asset.symbol, accent = accent, size = 60.dp)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+              Text(if (hideIdentity) "Mystery track" else loaded.asset.name, style = MaterialTheme.typography.headlineMedium, color = MoonLight, modifier = Modifier.testTag("garage_asset_name"))
+              Text(
+                if (hideIdentity) "The asset is revealed after your ride" else "${loaded.asset.symbol} price history",
+                style = MaterialTheme.typography.bodySmall, color = StarDust3, modifier = Modifier.testTag("garage_asset_symbol"),
+              )
+              if (hasGoldenRiderUnlocked) {
+                Text(if (isSeekerHolder) "Seeker Genesis" else "Golden rider unlocked", style = MaterialTheme.typography.labelSmall, color = Lambo)
               }
             }
           }
+          Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("The course", style = MaterialTheme.typography.titleLarge, color = MoonLight)
+            Text(courseHeadline(course.hazards), style = MaterialTheme.typography.bodyMedium, color = StarDust3)
+            Box(modifier = Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(24.dp)).background(StarDust9)) {
+              CourseTerrainPreview(
+                x = course.x, y = course.y, hazards = course.hazards, accent = accent,
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
+              )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+              Text("Start ${formatCompactPrice(course.stats.startPrice)}", style = MaterialTheme.typography.bodySmall.tabular, color = StarDust3)
+              Text("Finish ${formatCompactPrice(course.stats.endPrice)}", style = MaterialTheme.typography.bodySmall.tabular, color = MoonLight)
+            }
+          }
+
 
           // RiskChips derived from Course hazards & SecuritySummary
           FlowRow(
@@ -343,10 +253,10 @@ fun GarageScreen(
                     Modifier
                       .defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
                       .clip(CircleShape)
-                      .background(if (selected) GeckoGreen else StarDust9)
+                      .background(if (selected) MoonLight else StarDust9)
                       .border(
                         width = 1.dp,
-                        color = if (selected) GeckoGreen else StarDust7,
+                        color = if (selected) MoonLight else StarDust7,
                         shape = CircleShape,
                       )
                       .clickable { selectedRange = range }
@@ -371,7 +281,6 @@ fun GarageScreen(
           Surface(
             shape = RoundedCornerShape(16.dp),
             color = StarDust9,
-            border = BorderStroke(1.dp, StarDust7),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(),
@@ -399,7 +308,7 @@ fun GarageScreen(
                 colors =
                   SwitchDefaults.colors(
                     checkedThumbColor = MoonNight,
-                    checkedTrackColor = GeckoGreen,
+                    checkedTrackColor = Sky,
                     uncheckedThumbColor = StarDust3,
                     uncheckedTrackColor = StarDust8,
                     uncheckedBorderColor = StarDust7,
@@ -430,95 +339,19 @@ fun GarageScreen(
   }
 }
 
-@Composable
-private fun CourseSparklineCanvas(
-  course: Course,
-  modifier: Modifier = Modifier,
-) {
-  val xs = course.x
-  val ys = course.y
-  val hazards = course.hazards
-
-  Canvas(modifier = modifier) {
-    if (xs.size < 2 || ys.size < 2) return@Canvas
-    val padX = 8.dp.toPx()
-    val padY = 12.dp.toPx()
-    val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
-    val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
-
-    val maxX = max(1f, xs.last())
-    var minY = Float.POSITIVE_INFINITY
-    var maxY = Float.NEGATIVE_INFINITY
-    for (v in ys) {
-      if (v < minY) minY = v
-      if (v > maxY) maxY = v
-    }
-    val spanY = max(1f, maxY - minY)
-
-    fun mapPoint(i: Int): Offset {
-      val nx = (xs[i] / maxX).coerceIn(0f, 1f)
-      val ny = ((ys[i] - minY) / spanY).coerceIn(0f, 1f)
-      return Offset(padX + nx * usableW, padY + (1f - ny) * usableH)
-    }
-
-    drawLine(
-      color = StarDust7,
-      start = Offset(padX, size.height - padY),
-      end = Offset(size.width - padX, size.height - padY),
-      strokeWidth = 1.dp.toPx(),
-    )
-
-    for (i in 1 until xs.size) {
-      val start = mapPoint(i - 1)
-      val end = mapPoint(i)
-      val rising = ys[i] >= ys[i - 1]
-      val segmentColor = if (rising) BrightGreen else Tongue
-
-      drawLine(
-        color = segmentColor,
-        start = start,
-        end = end,
-        strokeWidth = 3.dp.toPx(),
-        cap = StrokeCap.Round,
-      )
-
-      if (i % 4 == 0) {
-        val tickDir = if (rising) -4.dp.toPx() else 4.dp.toPx()
-        drawLine(
-          color = segmentColor,
-          start = end,
-          end = Offset(end.x, end.y + tickDir),
-          strokeWidth = 1.5.dp.toPx(),
-          cap = StrokeCap.Round,
-        )
-      }
-    }
-
-    for (hazard in hazards) {
-      val idx = hazard.binIndex.coerceIn(0, xs.lastIndex)
-      val pos = mapPoint(idx)
-      val markerColor =
-        when (hazard.type) {
-          HazardType.CLIFF -> Tongue
-          HazardType.PUMP -> Lambo
-          HazardType.CHASM,
-          HazardType.END_OF_LINE -> Pink
-          HazardType.BOOST,
-          HazardType.MUD -> continue
-        }
-      drawCircle(
-        color = MoonNight,
-        radius = 5.dp.toPx(),
-        center = pos,
-      )
-      drawCircle(
-        color = markerColor,
-        radius = 3.5.dp.toPx(),
-        center = pos,
-      )
-    }
+private fun courseHeadline(hazards: List<app.tailride.core.Hazard>): String {
+  val drops = hazards.count { it.type == HazardType.CLIFF || it.type == HazardType.CHASM || it.type == HazardType.END_OF_LINE }
+  val boosts = hazards.count { it.type == HazardType.PUMP || it.type == HazardType.BOOST }
+  return when {
+    drops >= 3 -> "A few sharp drops. Keep your balance."
+    drops == 2 -> "Two big drops are waiting on this track."
+    drops == 1 && boosts > 0 -> "One big drop, with a boost to help you through."
+    drops == 1 -> "One big drop to watch for."
+    boosts > 0 -> "Mostly smooth ground, with a little lift."
+    else -> "A steady course. Find your rhythm."
   }
 }
+
 
 private fun formatCompactPrice(price: Double): String =
   when {

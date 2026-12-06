@@ -51,6 +51,7 @@ import app.tailride.core.PaperPosition
 import app.tailride.core.RideResult
 import app.tailride.core.RideVerdict
 import app.tailride.ui.components.AttributionFooter
+import app.tailride.ui.components.CourseTerrainPreview
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.BrightGreen
 import app.tailride.ui.theme.GeckoGreen
@@ -65,6 +66,9 @@ import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.blendWithMoonNight
+import app.tailride.ui.theme.assetAccentForKey
+import app.tailride.ui.theme.verdictAccentFor
+import app.tailride.ui.theme.HazardRed
 import app.tailride.ui.theme.tabular
 import com.example.R
 import java.text.SimpleDateFormat
@@ -83,7 +87,7 @@ fun MyRidesScreen(
   var selectedTab by remember { mutableStateOf(0) }
   var selectedAssetKey by remember { mutableStateOf("all") }
   var sealedOnly by remember { mutableStateOf(false) }
-  var bestFirst by remember { mutableStateOf(true) }
+  var bestFirst by remember { mutableStateOf(false) }
   val uriHandler = LocalUriHandler.current
 
   androidx.compose.runtime.LaunchedEffect(selectedTab) {
@@ -131,35 +135,30 @@ fun MyRidesScreen(
     Spacer(modifier = Modifier.height(12.dp))
 
     if (selectedTab == 0) {
-      Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        FilterChip(
-          selected = selectedAssetKey == "all",
-          onClick = { selectedAssetKey = "all" },
-          label = { Text("All assets") },
-        )
-        assets.forEach { asset ->
+      if (rides.size >= 5) {
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           FilterChip(
-            selected = selectedAssetKey == asset.asset.assetKey,
-            onClick = { selectedAssetKey = asset.asset.assetKey },
-            label = { Text(asset.asset.symbol) },
+            selected = selectedAssetKey == "all",
+            onClick = { selectedAssetKey = "all" },
+            label = { Text("All assets") },
           )
+          assets.forEach { asset ->
+            FilterChip(
+              selected = selectedAssetKey == asset.asset.assetKey,
+              onClick = { selectedAssetKey = asset.asset.assetKey },
+              label = { Text(asset.asset.symbol) },
+            )
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FilterChip(selected = sealedOnly, onClick = { sealedOnly = !sealedOnly }, label = { Text("Sealed only") })
+          FilterChip(selected = bestFirst, onClick = { bestFirst = !bestFirst }, label = { Text(if (bestFirst) "Best first" else "Newest first") })
         }
       }
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-          selected = sealedOnly,
-          onClick = { sealedOnly = !sealedOnly },
-          label = { Text("Sealed only") },
-        )
-        FilterChip(
-          selected = bestFirst,
-          onClick = { bestFirst = !bestFirst },
-          label = { Text(if (bestFirst) "Best first" else "Newest first") },
-        )
-      }
+
       if (filteredRides.isEmpty()) {
         Box(
           modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -292,7 +291,7 @@ private fun PaperPositionRow(
         Column(modifier = Modifier.weight(1f)) {
           Text(position.assetName, style = MaterialTheme.typography.titleMedium, color = MoonLight)
           Text(
-            text = "${position.assetSymbol} · $${position.usdAmount.toInt()} paper",
+            text = "${position.assetSymbol} paper buy for ${position.usdAmount.toInt()}",
             style = MaterialTheme.typography.bodySmall,
             color = StarDust3,
           )
@@ -364,111 +363,49 @@ private fun SavedRideRow(
   ride: RideResult,
   onClick: () -> Unit,
 ) {
-  val dateLabel =
-    remember(ride.completedAtMs) {
-      SimpleDateFormat("MMM d", Locale.US).format(Date(ride.completedAtMs))
-    }
-  val verdictColor =
-    when (ride.verdict) {
-      RideVerdict.SMOOTH_CRUISER -> BrightGreen
-      RideVerdict.BUMPY -> Sky
-      RideVerdict.ROLLERCOASTER -> Pink
-      RideVerdict.CLIFF_DIVER -> Tongue
-      RideVerdict.RUG_SHAPED -> Pink
-    }
+  val dateLabel = remember(ride.completedAtMs) {
+    SimpleDateFormat("MMM d", Locale.US).format(Date(ride.completedAtMs))
+  }
+  val accent = assetAccentForKey(ride.asset.assetKey)
+  val verdictAccent = verdictAccentFor(ride.verdict)
+  val isCrash = ride.endReason != app.tailride.core.EndReason.FINISHED
 
-  Surface(
-    shape = RoundedCornerShape(16.dp),
-    color = StarDust9,
-    border = BorderStroke(1.dp, StarDust7),
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .clickable(onClick = onClick)
-        .testTag("my_ride_card_${ride.rideId}"),
-  ) {
-    Column(
-      modifier = Modifier.padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
+  Column(modifier = Modifier.fillMaxWidth()) {
+    Row(
+      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .clickable(onClick = onClick).padding(vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+      CourseTerrainPreview(
+        x = ride.terrainX,
+        y = ride.terrainY,
+        accent = accent,
+        progressFraction = ride.survivalPct / 100f,
+        crashAtProgress = isCrash,
+        modifier = Modifier.size(104.dp, 68.dp).clip(RoundedCornerShape(12.dp)).background(StarDust9),
+      )
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
             text = ride.asset.name,
             style = MaterialTheme.typography.titleMedium,
             color = MoonLight,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
           )
-          Text(
-            text = "${ride.asset.symbol} · ${ride.range.label} · $dateLabel",
-            style = MaterialTheme.typography.bodySmall.tabular,
-            color = StarDust3,
-          )
+          Text(ride.verdict.title, style = MaterialTheme.typography.labelSmall, color = verdictAccent, maxLines = 1)
         }
-
-        Surface(
-          shape = CircleShape,
-          color = verdictColor.blendWithMoonNight(0.18f),
-          border = BorderStroke(1.dp, verdictColor.blendWithMoonNight(0.55f)),
-        ) {
-          Text(
-            text = ride.verdict.title,
-            style = MaterialTheme.typography.labelMedium,
-            color = verdictColor,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-          )
-        }
-      }
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = "Survived ${ride.survivalPct}%",
-          style = MaterialTheme.typography.labelLarge.tabular,
-          color = MoonLight,
-        )
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          if (ride.sealedSignature != null) {
-            Surface(
-              shape = CircleShape,
-              color = BrightGreen.blendWithMoonNight(0.15f),
-              border = BorderStroke(1.dp, BrightGreen.blendWithMoonNight(0.55f)),
-            ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.Lock,
-                  contentDescription = null,
-                  tint = BrightGreen,
-                  modifier = Modifier.size(13.dp),
-                )
-                Text("Sealed", color = BrightGreen, style = MaterialTheme.typography.labelSmall)
-              }
-            }
-          }
-          Text(
-            text = "${ride.points} pts",
-            style = MaterialTheme.typography.labelLarge.tabular,
-            color = StarDust3,
-          )
+        Text(text = "${ride.asset.symbol} ride on $dateLabel", style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(text = "${ride.survivalPct}% of track", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) HazardRed else BrightGreen)
+          if (ride.sealedSignature != null) Text("Sealed", style = MaterialTheme.typography.labelSmall, color = BrightGreen)
+          Text("${ride.points} points", style = MaterialTheme.typography.labelSmall.tabular, color = StarDust3)
         }
       }
     }
+    androidx.compose.material3.HorizontalDivider(color = StarDust8, thickness = 1.dp)
   }
 }
 
