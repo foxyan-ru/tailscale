@@ -148,22 +148,15 @@ data class LeaderboardResponseDto(
 
 @Serializable
 data class SealRideRequestDto(
-  val rideId: String,
-  val assetKey: String,
-  val range: String,
-  val courseHash: String,
-  val inputHash: String,
-  val survivalPct: Int,
-  val points: Int,
-  val endReason: String,
-  val address: String,
+  val message: String,
   val signature: String,
+  val publicKey: String,
 )
 
 @Serializable
 data class SealRideResponseDto(
-  val verified: Boolean = false,
-  val rideId: String? = null,
+  val ok: Boolean = false,
+  val rank: Int? = null,
 )
 
 
