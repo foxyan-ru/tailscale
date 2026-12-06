@@ -141,7 +141,7 @@ Errors use:
 
 ## Seeker Genesis eligibility
 
-`GET /v1/seeker?address=<wallet-public-key>` performs a read-only Token-2022 account lookup against Solana mainnet from the Worker. It returns `{ "holdsSgt": boolean }`. RPC failures intentionally fail closed as `false`; the Android app never connects to a mainnet RPC or requests a mainnet signature.
+`GET /v1/seeker?address=<wallet-public-key>` uses Solana Mobile's maintained `@solana-mobile/skr-genesis-token` verifier against Solana mainnet from the Worker. It returns `{ "holdsSgt": boolean }`. RPC failures intentionally fail closed as `false`; the Android app never connects to a mainnet RPC or requests a mainnet signature.
 
 ## Ride verification
 
