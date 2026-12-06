@@ -213,13 +213,16 @@ describe("rides", () => {
         (await crypto.subtle.exportKey("raw", keyPair.publicKey)) as ArrayBuffer,
       ),
     );
-    const message = JSON.stringify({
+    const message = [
+      "tailride:v1",
       courseHash,
-      survivalBp: 9000,
-      points: 1234,
-      issuedAt: Math.floor(Date.now() / 1000),
+      "coin:bitcoin",
+      "30d",
+      "9000",
+      "a".repeat(64),
       nonce,
-    });
+      String(Math.floor(Date.now() / 1000)),
+    ].join("|");
     const signature = bs58.encode(
       new Uint8Array(
         await crypto.subtle.sign(
@@ -234,7 +237,7 @@ describe("rides", () => {
 
   it("stores a signed ride and returns a leaderboard entry", async () => {
     const courseHash = "a".repeat(64);
-    const body = await signedRide(courseHash, "nonce-12345");
+    const body = await signedRide(courseHash, "0123456789abcdef0123456789abcdef");
     const response = await handleRequest(
       new Request("http://localhost/v1/rides", {
         method: "POST",
@@ -259,9 +262,24 @@ describe("rides", () => {
     expect(board.count).toBe(1);
   });
 
+  it("rejects a non-canonical range in the signed message", async () => {
+    const valid = await signedRide("c".repeat(64), "00112233445566778899aabbccddeeff");
+    const invalid = { ...valid, message: valid.message.replace("|30d|", "|30days|") };
+    const response = await handleRequest(
+      new Request("http://localhost/v1/rides", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(invalid),
+      }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(400);
+  });
+
   it("rejects duplicate nonces", async () => {
     const courseHash = "b".repeat(64);
-    const body = await signedRide(courseHash, "nonce-67890");
+    const body = await signedRide(courseHash, "fedcba9876543210fedcba9876543210");
     const request = new Request("http://localhost/v1/rides", {
       method: "POST",
       headers: { "content-type": "application/json" },
