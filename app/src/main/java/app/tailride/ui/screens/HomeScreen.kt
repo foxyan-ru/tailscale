@@ -76,6 +76,7 @@ import app.tailride.ui.components.ConnectWalletChip
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TransportStateCard
 import app.tailride.ui.components.TailrideButton
+import app.tailride.ui.theme.ActionLime
 import app.tailride.ui.theme.Amber
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
@@ -142,7 +143,7 @@ fun HomeScreen(
               color = MoonLight,
             )
             Text(
-              text = "Test-drive risk in 60 seconds",
+              text = "Real price moves. One tiny rider. Your call.",
               style = MaterialTheme.typography.bodySmall,
               color = StarDust3,
             )
@@ -508,7 +509,7 @@ private fun DailyRideCard(
   val sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3
 
   Column(modifier = Modifier.fillMaxWidth().testTag("daily_ride_card")) {
-    Box(modifier = Modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(28.dp))) {
+    Box(modifier = Modifier.fillMaxWidth().height(258.dp).clip(RoundedCornerShape(28.dp))) {
       DailyRideBackdrop(accent = accent, modifier = Modifier.fillMaxSize())
       Column(
         modifier = Modifier.fillMaxWidth(0.68f).align(Alignment.TopStart).padding(20.dp),
@@ -528,13 +529,13 @@ private fun DailyRideCard(
           }
         }
         Text(
-          if (daily.mystery) "No ticker. Just reflexes." else "Feel the market's rhythm.",
+          if (daily.mystery) "No ticker. Just reflexes." else "Ride the shape of a real market.",
           style = MaterialTheme.typography.headlineMedium,
           color = MoonLight,
         )
         Text(
-          if (daily.mystery) "Ride the hidden track. See what it was after the finish."
-          else "One thumb. Real price history. One minute on the course.",
+          if (daily.mystery) "The asset stays secret until you cross the line."
+          else "One thumb. One minute. A course built from real price moves.",
           style = MaterialTheme.typography.bodyMedium,
           color = StarDust3,
         )
@@ -543,7 +544,7 @@ private fun DailyRideCard(
         bodyColor = riderColor,
         sledColor = sledColor,
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
-          .offset { IntOffset(0, bobOffsetPx.roundToInt()) }.size(104.dp),
+          .offset { IntOffset(0, bobOffsetPx.roundToInt()) }.size(136.dp),
       )
       if (!reduceMotion) {
         IconButton(
@@ -598,76 +599,26 @@ private fun FeaturedRideCard(
   onClick: () -> Unit,
 ) {
   val accent = assetAccentForKey(asset.assetKey)
-  Surface(
-    shape = RoundedCornerShape(16.dp),
-    color = StarDust9,
-    tonalElevation = 0.dp,
-    shadowElevation = 0.dp,
-    modifier =
-      Modifier
-        .width(204.dp)
-        .clip(RoundedCornerShape(16.dp))
-        .clickable(onClick = onClick)
-        .testTag("featured_card_${asset.id}"),
+  Column(
+    modifier = Modifier
+      .width(204.dp)
+      .clip(RoundedCornerShape(18.dp))
+      .clickable(onClick = onClick)
+      .padding(12.dp)
+      .testTag("featured_card_${asset.id}"),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Column(modifier = Modifier.padding(16.dp)) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        AssetLogoAvatar(
-          logoUrl = asset.logoUrl,
-          symbol = asset.symbol,
-          accent = accent,
-          size = 36.dp,
-        )
-        Surface(
-          shape = CircleShape,
-          color = StarDust8,
-        ) {
-          Text(
-            text = asset.kind.displayLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = StarDust3,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-          )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      AssetLogoAvatar(logoUrl = asset.logoUrl, symbol = asset.symbol, accent = accent, size = 40.dp)
+      Column(modifier = Modifier.weight(1f)) {
+        Text(asset.name, style = MaterialTheme.typography.titleSmall, color = MoonLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(asset.symbol, style = MaterialTheme.typography.bodySmall, color = StarDust3)
       }
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      Text(
-        text = asset.name,
-        style = MaterialTheme.typography.titleMedium,
-        color = MoonLight,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-      Text(
-        text = asset.symbol,
-        style = MaterialTheme.typography.bodySmall,
-        color = StarDust3,
-        maxLines = 1,
-      )
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-          text = "Ride this track",
-          style = MaterialTheme.typography.labelMedium,
-          color = Sky,
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-          contentDescription = null,
-          tint = MoonLight,
-          modifier = Modifier.size(14.dp),
-        )
-      }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text("Ride this track", style = MaterialTheme.typography.labelMedium, color = ActionLime)
+      Spacer(modifier = Modifier.width(4.dp))
+      Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = ActionLime, modifier = Modifier.size(14.dp))
     }
   }
 }
@@ -681,33 +632,31 @@ fun RiderEmblem(
   Canvas(modifier = modifier) {
     val w = size.width
     val h = size.height
-    drawLine(
-      color = sledColor,
-      start = Offset(w * 0.16f, h * 0.78f),
-      end = Offset(w * 0.82f, h * 0.72f),
-      strokeWidth = h * 0.08f,
-      cap = StrokeCap.Round,
+
+    // Hover shadow and board give the rider a readable silhouette at small sizes.
+    drawOval(
+      color = MoonNight.copy(alpha = 0.42f),
+      topLeft = Offset(w * 0.10f, h * 0.82f),
+      size = androidx.compose.ui.geometry.Size(w * 0.82f, h * 0.10f),
     )
-    drawCircle(
-      color = bodyColor,
-      radius = w * 0.28f,
-      center = Offset(w * 0.50f, h * 0.45f),
-    )
-    drawCircle(
-      color = MoonNight,
-      radius = w * 0.28f,
-      center = Offset(w * 0.50f, h * 0.45f),
-      style = Stroke(width = w * 0.03f),
-    )
-    drawCircle(
+    drawLine(sledColor, Offset(w * 0.14f, h * 0.78f), Offset(w * 0.88f, h * 0.72f), h * 0.075f, cap = StrokeCap.Round)
+    drawCircle(sledColor, w * 0.045f, Offset(w * 0.24f, h * 0.82f))
+    drawCircle(sledColor, w * 0.045f, Offset(w * 0.78f, h * 0.77f))
+
+    // Knees bent, torso forward and arm extended as the rider leans into the course.
+    drawLine(bodyColor, Offset(w * 0.48f, h * 0.43f), Offset(w * 0.37f, h * 0.61f), w * 0.16f, cap = StrokeCap.Round)
+    drawLine(bodyColor, Offset(w * 0.43f, h * 0.49f), Offset(w * 0.68f, h * 0.56f), w * 0.09f, cap = StrokeCap.Round)
+    drawLine(bodyColor, Offset(w * 0.39f, h * 0.60f), Offset(w * 0.25f, h * 0.73f), w * 0.09f, cap = StrokeCap.Round)
+    drawLine(bodyColor, Offset(w * 0.40f, h * 0.60f), Offset(w * 0.58f, h * 0.70f), w * 0.09f, cap = StrokeCap.Round)
+    drawCircle(bodyColor, w * 0.16f, Offset(w * 0.59f, h * 0.28f))
+    drawArc(
       color = MoonLight,
-      radius = w * 0.06f,
-      center = Offset(w * 0.43f, h * 0.42f),
-    )
-    drawCircle(
-      color = MoonLight,
-      radius = w * 0.06f,
-      center = Offset(w * 0.58f, h * 0.42f),
+      startAngle = 202f,
+      sweepAngle = 142f,
+      useCenter = false,
+      topLeft = Offset(w * 0.43f, h * 0.12f),
+      size = androidx.compose.ui.geometry.Size(w * 0.33f, h * 0.32f),
+      style = Stroke(width = w * 0.045f, cap = StrokeCap.Round),
     )
   }
 }
