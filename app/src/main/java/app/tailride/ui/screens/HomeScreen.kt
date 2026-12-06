@@ -294,7 +294,6 @@ private fun SearchBarField(
   Surface(
     shape = RoundedCornerShape(16.dp),
     color = StarDust9,
-    border = BorderStroke(1.dp, StarDust7),
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("home_search_field"),
@@ -354,7 +353,6 @@ private fun SearchResultCard(
   Surface(
     shape = RoundedCornerShape(16.dp),
     color = StarDust9,
-    border = BorderStroke(1.dp, StarDust7),
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
     modifier =
@@ -441,8 +439,7 @@ private fun DailyRideSection(
       Surface(
         shape = RoundedCornerShape(24.dp),
         color = StarDust9,
-        border = BorderStroke(1.dp, StarDust7),
-        modifier = Modifier.fillMaxWidth().height(160.dp),
+            modifier = Modifier.fillMaxWidth().height(160.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {
           CircularProgressIndicator(color = MoonLight)
@@ -604,7 +601,6 @@ private fun FeaturedRideCard(
   Surface(
     shape = RoundedCornerShape(16.dp),
     color = StarDust9,
-    border = BorderStroke(1.dp, StarDust7),
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
     modifier =

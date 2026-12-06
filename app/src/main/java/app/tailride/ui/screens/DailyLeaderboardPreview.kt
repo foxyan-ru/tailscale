@@ -1,7 +1,6 @@
 package app.tailride.ui.screens
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +22,6 @@ import app.tailride.ui.components.shortWalletAddress
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
 import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.tabular
 
@@ -71,7 +69,7 @@ fun DailyLeaderboardPreview(
                 }
                 context.startActivity(Intent.createChooser(send, "Share daily leaderboard"))
               },
-            ) { Text("Share", color = Lambo) }
+            ) { Text("Share", color = MoonLight) }
           }
           topThree.forEach { entry ->
             Row(

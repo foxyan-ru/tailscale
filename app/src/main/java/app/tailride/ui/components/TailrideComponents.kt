@@ -270,7 +270,7 @@ fun SampleSnapshotBanner(
 ) {
   val text =
     when {
-      isSavedSnapshot && !dateLabel.isNullOrBlank() -> "Saved snapshot from $dateLabel"
+      isSavedSnapshot && !dateLabel.isNullOrBlank() -> "Saved track from ${friendlySnapshotDate(dateLabel)}"
       isSavedSnapshot -> "Saved snapshot from cache"
       !dateLabel.isNullOrBlank() -> "Sample track from ${friendlySnapshotDate(dateLabel)}"
       else -> stringResource(R.string.sample_snapshot_banner)
@@ -423,8 +423,8 @@ fun CourseErrorCard(
       is CourseLoadResult.RateLimited ->
         Quad(
           Icons.Rounded.HourglassTop,
-          "Rate limited",
-          "Please wait a few seconds and tap Retry.",
+          "One moment",
+          "This track data is busy. Give it a moment, then try again.",
           Lambo,
         )
       is CourseLoadResult.Empty ->
@@ -438,7 +438,7 @@ fun CourseErrorCard(
         Quad(
           Icons.Rounded.WarningAmber,
           "Could not load track",
-          result.message,
+          "Something went wrong while building this track. Try again in a moment.",
           Tongue,
         )
       is CourseLoadResult.Success -> return

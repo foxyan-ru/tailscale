@@ -381,7 +381,6 @@ private fun ReportContent(
         Surface(
           shape = RoundedCornerShape(16.dp),
           color = MoonNight.copy(alpha = 0.65f),
-          border = BorderStroke(1.dp, StarDust7),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(
@@ -616,7 +615,7 @@ private fun ReportContent(
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(
               1.dp,
-              if (paperPriceState is PaperPriceResult.Available) GeckoGreen else StarDust7,
+              if (paperPriceState is PaperPriceResult.Available) Sky else StarDust7,
             ),
             colors =
               ButtonDefaults.outlinedButtonColors(
