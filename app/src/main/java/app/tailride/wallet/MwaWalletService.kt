@@ -342,10 +342,13 @@ class MwaWalletService(
             if (sigBytes == null || sigBytes.isEmpty()) {
               return SignRetryResult.Failure("Wallet did not return a transaction signature.")
             }
-            val signerKey = authResult.accounts.firstOrNull()?.publicKey ?: activePublicKeyBytes
-            if (signerKey != null) {
-              persistUpdatedAuth(authResult, signerKey)
+            val expectedKey = activePublicKeyBytes
+              ?: return SignRetryResult.Failure("Wallet session expired. Reconnect and retry.")
+            val signerKey = authResult.accounts.firstOrNull()?.publicKey ?: expectedKey
+            if (!signerKey.contentEquals(expectedKey)) {
+              return SignRetryResult.Failure("The wallet selected a different account. Reconnect and try again.")
             }
+            persistUpdatedAuth(authResult, signerKey)
             SignRetryResult.Success(Base58.encodeToString(sigBytes))
           }
           is TransactionResult.NoWalletFound -> SignRetryResult.NoWallet

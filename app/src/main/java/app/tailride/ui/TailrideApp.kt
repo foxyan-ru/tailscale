@@ -342,7 +342,7 @@ fun TailrideApp(viewModel: MainViewModel) {
             rangeCode = range,
             rookieAssist = assistEnabled,
             isMystery = mystery,
-            walletState = walletState,
+            hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             loadCourse = viewModel::loadCourse,
             onBack = { navController.popBackStack() },
             onRidePersisted = viewModel::recordCompletedRide,

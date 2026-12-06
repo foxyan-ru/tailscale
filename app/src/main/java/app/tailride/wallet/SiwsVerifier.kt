@@ -45,13 +45,14 @@ object SiwsVerifier {
   ): Boolean {
     if (!verifyEd25519(publicKey32, signedMessage, signature64)) return false
     val text = String(signedMessage, StandardCharsets.UTF_8)
+    val lines = text.lineSequence().toList()
     val addressFromKey = Base58.encodeToString(publicKey32)
     if (expectedAddress != null && addressFromKey != expectedAddress) return false
-    if (!text.startsWith(expectedDomain)) return false
-    if (!text.contains(addressFromKey)) return false
-    if (!expectedNonce.isNullOrBlank() && !text.contains("Nonce: $expectedNonce")) return false
-    if (!expectedStatement.isNullOrBlank() && !text.contains("\n$expectedStatement\n")) return false
-    if (!expectedChain.isNullOrBlank() && !text.contains("Chain ID: $expectedChain")) return false
+    if (lines.firstOrNull() != "$expectedDomain wants you to sign in with your Solana account:") return false
+    if (addressFromKey !in lines) return false
+    if (!expectedNonce.isNullOrBlank() && "Nonce: $expectedNonce" !in lines) return false
+    if (!expectedStatement.isNullOrBlank() && expectedStatement !in lines) return false
+    if (!expectedChain.isNullOrBlank() && "Chain ID: $expectedChain" !in lines) return false
     return true
   }
 }

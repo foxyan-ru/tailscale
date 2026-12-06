@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -212,20 +213,30 @@ class SolanaRpcBridge(
           },
         )
       }
-    val req =
+    return executeRpc(payload)
+      ?.get("result")
+      ?.jsonObject
+      ?.get("value")
+      ?.jsonPrimitive
+      ?.longOrNull
+  }
+
+  private fun executeRpc(payload: JsonObject): JsonObject? {
+    val request =
       Request.Builder()
         .url(devnetRpcUrl)
-        .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+        .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
         .header("Accept", "application/json")
         .build()
     return try {
-      okHttpClient.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) return null
-        val body = resp.body?.string() ?: return null
-        val root = json.parseToJsonElement(body).jsonObject
-        root["result"]?.jsonObject?.get("value")?.jsonPrimitive?.longOrNull
+      okHttpClient.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) return null
+        val body = response.body?.string() ?: return null
+        json.parseToJsonElement(body).jsonObject
       }
-    } catch (_: Throwable) {
+    } catch (_: IOException) {
+      null
+    } catch (_: IllegalArgumentException) {
       null
     }
   }

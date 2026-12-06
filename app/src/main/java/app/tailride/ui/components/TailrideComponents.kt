@@ -712,7 +712,7 @@ fun WalletSheet(
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
-            text = walletState.address,
+            text = walletState.shortAddress,
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
             color = MoonLight,
           )

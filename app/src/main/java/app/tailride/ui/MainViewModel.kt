@@ -277,7 +277,14 @@ class MainViewModel(
           inMemoryRides[rideId] = ride.copy(sealedSignature = signature)
           val messageHash = SealMessageBuilder.sha256Hex(message)
           pendingSealMessageHashes[rideId] = messageHash
-          val receipt = createMemoReceipt(wallet.address, messageHash)
+          val receipt =
+            try {
+              createMemoReceipt(wallet.address, messageHash)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+              throw cancelled
+            } catch (_: Throwable) {
+              SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
+            }
           SealRideOutcome.Success(
             signature = signature,
             rank = posted.data.rank,
@@ -301,11 +308,24 @@ class MainViewModel(
       ?: return SealReceiptOutcome.Skipped("Receipt skipped (no connected Devnet wallet)")
     val messageHash = pendingSealMessageHashes[rideId]
       ?: return SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
-    val airdropped = solanaRpcBridge.requestDevnetAirdrop(wallet.address)
+    val airdropped =
+      try {
+        solanaRpcBridge.requestDevnetAirdrop(wallet.address)
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (_: Throwable) {
+        false
+      }
     if (!airdropped) {
       return SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
     }
-    return createMemoReceipt(wallet.address, messageHash)
+    return try {
+      createMemoReceipt(wallet.address, messageHash)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+      throw cancelled
+    } catch (_: Throwable) {
+      SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
+    }
   }
 
   private suspend fun createMemoReceipt(

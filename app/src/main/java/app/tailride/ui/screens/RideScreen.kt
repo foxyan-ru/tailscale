@@ -381,7 +381,7 @@ fun RideScreen(
   rangeCode: String,
   rookieAssist: Boolean,
   isMystery: Boolean = false,
-  walletState: WalletState,
+  hasGoldenRiderUnlocked: Boolean,
   loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
   onBack: () -> Unit,
   onRideCompleted: (RideResult) -> Unit,
@@ -429,7 +429,7 @@ fun RideScreen(
         RidePlayfield(
           loaded = res.loaded,
           rookieAssist = rookieAssist,
-          isSeekerHolder = (walletState as? WalletState.Connected)?.isSeekerHolder == true,
+          hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
           onBack = onBack,
           onRideCompleted = onRideCompleted,
           onRidePersisted = onRidePersisted,
@@ -452,7 +452,7 @@ fun RideScreen(
 private fun RidePlayfield(
   loaded: LoadedCourse,
   rookieAssist: Boolean,
-  isSeekerHolder: Boolean,
+  hasGoldenRiderUnlocked: Boolean,
   onBack: () -> Unit,
   onRideCompleted: (RideResult) -> Unit,
   onRidePersisted: (RideResult) -> Unit,
@@ -465,8 +465,8 @@ private fun RidePlayfield(
   val reduceMotion = LocalReduceMotion.current
 
   val accent = assetAccentForKey(loaded.asset.assetKey)
-  val riderBodyColor = if (isSeekerHolder) Lambo else accent
-  val riderSledColor = if (isSeekerHolder) Amber else StarDust3
+  val riderBodyColor = if (hasGoldenRiderUnlocked) Lambo else accent
+  val riderSledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3
 
   var frameTick by remember { mutableIntStateOf(0) }
   var hudProgress by remember { mutableFloatStateOf(0f) }

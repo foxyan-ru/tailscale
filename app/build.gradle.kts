@@ -27,12 +27,7 @@ android {
         .orElse("https://tailride-proxy.simonlevi453.workers.dev")
         .get()
     buildConfigField("String", "PROXY_BASE_URL", "\"$proxyBaseUrl\"")
-    val solanaRpcUrl =
-      providers
-        .gradleProperty("TAILRIDE_SOLANA_RPC_URL")
-        .orElse("https://api.devnet.solana.com")
-        .get()
-    buildConfigField("String", "SOLANA_RPC_URL", "\"$solanaRpcUrl\"")
+    buildConfigField("String", "SOLANA_RPC_URL", "\"https://api.devnet.solana.com\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
