@@ -220,7 +220,12 @@ class MainViewModel(
       ?: return SealRideOutcome.Failure("Connect your wallet before sealing this ride.")
     val ride = loadRideResult(rideId)
       ?: return SealRideOutcome.Failure("This ride could not be loaded. Reopen the report and retry.")
-    ride.sealedSignature?.let { return SealRideOutcome.Success(it) }
+    ride.sealedSignature?.let {
+      return SealRideOutcome.Success(
+        signature = it,
+        receipt = SealReceiptOutcome.Skipped("Receipt was not requested for this previously sealed ride."),
+      )
+    }
 
     val nonce = SealMessageBuilder.generateNonceHex()
     val issuedAt = System.currentTimeMillis() / 1_000L

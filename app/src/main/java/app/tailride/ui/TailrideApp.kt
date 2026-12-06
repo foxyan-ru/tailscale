@@ -308,7 +308,7 @@ fun TailrideApp(viewModel: MainViewModel) {
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             loadCourse = viewModel::loadCourse,
             onBack = { navController.popBackStack() },
-            onWalletClick = viewModel::onWalletChipClick,
+            onWalletClick = handleWalletClick,
             onStartRide = { key, range, assistEnabled, isMysteryMode ->
               navController.navigate(
                 TailrideRoutes.ride(key, range.code, assistEnabled, isMysteryMode),
@@ -365,6 +365,7 @@ fun TailrideApp(viewModel: MainViewModel) {
             walletState = walletState,
             onConnectWallet = handleWalletClick,
             onSealRide = viewModel::sealRide,
+            onRequestDevnetSol = viewModel::requestDevnetSolAndRetryReceipt,
             onRideAgain = { key, rangeCode, assistEnabled ->
               navController.navigate(TailrideRoutes.ride(key, rangeCode, assistEnabled)) {
                 popUpTo(TailrideRoutes.REPORT) { inclusive = true }

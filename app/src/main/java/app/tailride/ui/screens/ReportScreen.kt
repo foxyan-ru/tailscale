@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import app.tailride.core.RideResult
 import app.tailride.core.WalletState
 import app.tailride.ui.SealRideOutcome
+import app.tailride.ui.SealReceiptOutcome
 import app.tailride.core.RideVerdict
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.SampleSnapshotBanner
@@ -103,6 +105,7 @@ fun ReportScreen(
   walletState: WalletState,
   onConnectWallet: () -> Unit,
   onSealRide: suspend (String) -> SealRideOutcome,
+  onRequestDevnetSol: suspend (String) -> SealReceiptOutcome,
   onRideAgain: (assetKey: String, rangeCode: String, rookieAssist: Boolean) -> Unit,
   onDone: () -> Unit,
   modifier: Modifier = Modifier,
@@ -146,6 +149,7 @@ fun ReportScreen(
     walletState = walletState,
     onConnectWallet = onConnectWallet,
     onSealRide = { onSealRide(rideId) },
+    onRequestDevnetSol = { onRequestDevnetSol(rideId) },
     onRideAgain = {
       onRideAgain(result.asset.assetKey, result.range.code, result.rookieAssist)
     },
@@ -160,6 +164,7 @@ private fun ReportContent(
   walletState: WalletState,
   onConnectWallet: () -> Unit,
   onSealRide: suspend () -> SealRideOutcome,
+  onRequestDevnetSol: suspend () -> SealReceiptOutcome,
   onRideAgain: () -> Unit,
   onDone: () -> Unit,
   modifier: Modifier = Modifier,
@@ -226,6 +231,9 @@ private fun ReportContent(
   var isSealed by remember(result.rideId) { mutableStateOf(result.sealedSignature != null) }
   var sealError by remember(result.rideId) { mutableStateOf<String?>(null) }
   var sealedRank by remember(result.rideId) { mutableStateOf<Int?>(null) }
+  var receiptOutcome by remember(result.rideId) { mutableStateOf<SealReceiptOutcome?>(null) }
+  var isAirdropping by remember(result.rideId) { mutableStateOf(false) }
+  val uriHandler = LocalUriHandler.current
 
   Box(modifier = modifier.fillMaxSize().background(bgColor)) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -517,6 +525,7 @@ private fun ReportContent(
                         is SealRideOutcome.Success -> {
                           isSealed = true
                           sealedRank = outcome.rank
+                          receiptOutcome = outcome.receipt
                         }
                         is SealRideOutcome.Failure -> sealError = outcome.message
                       }
@@ -558,6 +567,81 @@ private fun ReportContent(
                 style = MaterialTheme.typography.labelMedium,
               )
             }
+          }
+
+          if (receiptOutcome != null) {
+            when (val receipt = receiptOutcome) {
+              is SealReceiptOutcome.Submitted -> {
+                Text(
+                  text = "Devnet receipt added · ${receipt.signature.take(8)}…",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = BrightGreen,
+                  modifier = Modifier.testTag("report_receipt_submitted"),
+                )
+              }
+              SealReceiptOutcome.NeedsDevnetSol -> {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Text(
+                    text = "Your ride is sealed. Add devnet SOL to publish its optional on-chain receipt.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StarDust3,
+                  )
+                  OutlinedButton(
+                    onClick = {
+                      if (!isAirdropping) {
+                        isAirdropping = true
+                        scope.launch {
+                          try {
+                            receiptOutcome = onRequestDevnetSol()
+                          } finally {
+                            isAirdropping = false
+                          }
+                        }
+                      }
+                    },
+                    enabled = !isAirdropping,
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("report_devnet_airdrop_button"),
+                  ) {
+                    if (isAirdropping) {
+                      CircularProgressIndicator(
+                        color = Lambo,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp),
+                      )
+                    } else {
+                      Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isAirdropping) "Requesting 1 SOL…" else "Get devnet SOL")
+                  }
+                }
+              }
+              is SealReceiptOutcome.Skipped -> {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Text(
+                    text = receipt.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StarDust3,
+                    modifier = Modifier.testTag("report_receipt_skipped"),
+                  )
+                  androidx.compose.material3.TextButton(
+                    onClick = { uriHandler.openUri("https://faucet.solana.com") },
+                  ) {
+                    Text("Open Solana devnet faucet")
+                  }
+                }
+              }
+              null -> Unit
+            }
+          }
+
+          if (sealError != null) {
+            Text(
+              text = sealError.orEmpty(),
+              style = MaterialTheme.typography.bodySmall,
+              color = Tongue,
+              modifier = Modifier.testTag("report_seal_error"),
+            )
           }
 
           OutlinedButton(
