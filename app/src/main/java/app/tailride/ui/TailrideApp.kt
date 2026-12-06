@@ -33,6 +33,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -48,7 +50,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.tailride.core.TimeRange
+import app.tailride.core.WalletState
 import app.tailride.ui.components.WalletNotInstalledDialog
+import app.tailride.ui.components.WalletSheet
 import app.tailride.ui.screens.AboutScreen
 import app.tailride.ui.screens.GarageScreen
 import app.tailride.ui.screens.HomeScreen
@@ -138,6 +142,17 @@ fun TailrideApp(viewModel: MainViewModel) {
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
   val snackbarHostState = remember { SnackbarHostState() }
+  var showWalletSheet by remember { mutableStateOf(false) }
+  val hasGoldenRiderUnlocked =
+    (walletState as? WalletState.Connected)?.isSeekerHolder == true ||
+      rideHistory.count { it.sealedSignature != null } >= 5
+  val handleWalletClick = {
+    if (walletState is WalletState.Connected) {
+      showWalletSheet = true
+    } else {
+      viewModel.onWalletChipClick()
+    }
+  }
 
   LaunchedEffect(uiState.walletMessage) {
     uiState.walletMessage?.let { msg ->
@@ -250,10 +265,11 @@ fun TailrideApp(viewModel: MainViewModel) {
           HomeScreen(
             uiState = uiState,
             walletState = walletState,
+            hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onSearchQueryChanged = viewModel::onSearchQueryChanged,
             onRetrySearch = viewModel::retrySearch,
             onRetryHome = viewModel::loadHome,
-            onWalletClick = viewModel::onWalletChipClick,
+            onWalletClick = handleWalletClick,
             onDailyClick = { key, range, mystery ->
               navController.navigate(TailrideRoutes.garage(key, range.code, mystery))
             },
@@ -289,6 +305,7 @@ fun TailrideApp(viewModel: MainViewModel) {
             rookieAssist = rookieAssist,
             onRookieAssistChanged = viewModel::setRookieAssist,
             walletState = walletState,
+            hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             loadCourse = viewModel::loadCourse,
             onBack = { navController.popBackStack() },
             onWalletClick = viewModel::onWalletChipClick,
@@ -345,6 +362,9 @@ fun TailrideApp(viewModel: MainViewModel) {
           ReportScreen(
             rideId = rideId,
             loadRideResult = viewModel::loadRideResult,
+            walletState = walletState,
+            onConnectWallet = handleWalletClick,
+            onSealRide = viewModel::sealRide,
             onRideAgain = { key, rangeCode, assistEnabled ->
               navController.navigate(TailrideRoutes.ride(key, rangeCode, assistEnabled)) {
                 popUpTo(TailrideRoutes.REPORT) { inclusive = true }
@@ -381,6 +401,17 @@ fun TailrideApp(viewModel: MainViewModel) {
           )
         }
       }
+    }
+
+    if (walletState is WalletState.Connected && showWalletSheet) {
+      WalletSheet(
+        walletState = walletState,
+        onDismiss = { showWalletSheet = false },
+        onDisconnect = {
+          showWalletSheet = false
+          viewModel.disconnectWallet()
+        },
+      )
     }
 
     if (uiState.showWalletNotInstalledDialog) {

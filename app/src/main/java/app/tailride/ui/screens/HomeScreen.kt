@@ -97,6 +97,7 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
   uiState: MainUiState,
   walletState: WalletState,
+  hasGoldenRiderUnlocked: Boolean,
   onSearchQueryChanged: (String) -> Unit,
   onRetrySearch: () -> Unit,
   onRetryHome: () -> Unit,
@@ -209,6 +210,7 @@ fun HomeScreen(
           DailyRideSection(
             dailyState = uiState.dailyState,
             isSeekerHolder = isSeekerHolder,
+            hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onRetry = onRetryHome,
             onClick = onDailyClick,
           )
@@ -418,6 +420,7 @@ private fun SearchResultCard(
 private fun DailyRideSection(
   dailyState: RemoteState<DailyChallenge>,
   isSeekerHolder: Boolean,
+  hasGoldenRiderUnlocked: Boolean,
   onRetry: () -> Unit,
   onClick: (key: String, range: TimeRange, mystery: Boolean) -> Unit,
 ) {
@@ -450,6 +453,7 @@ private fun DailyRideSection(
       DailyRideCard(
         daily = daily,
         isSeekerHolder = isSeekerHolder,
+        hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
         onClick = { onClick(daily.key, daily.range, daily.mystery) },
       )
     }
@@ -460,6 +464,7 @@ private fun DailyRideSection(
 private fun DailyRideCard(
   daily: DailyChallenge,
   isSeekerHolder: Boolean,
+  hasGoldenRiderUnlocked: Boolean,
   onClick: () -> Unit,
 ) {
   val reduceMotion = LocalReduceMotion.current
@@ -496,8 +501,8 @@ private fun DailyRideCard(
   val accent = if (daily.mystery) Sky else assetAccentForKey(daily.key)
   val cardBg = accent.blendWithMoonNight(0.12f)
   val cardBorder = accent.blendWithMoonNight(0.40f)
-  val riderColor = if (isSeekerHolder) Lambo else accent
-  val sledColor = if (isSeekerHolder) Amber else StarDust3
+  val riderColor = if (hasGoldenRiderUnlocked) Lambo else accent
+  val sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3
 
   Surface(
     shape = RoundedCornerShape(24.dp),
@@ -560,6 +565,22 @@ private fun DailyRideCard(
               tint = StarDust3,
             )
           }
+        }
+      }
+
+      if (hasGoldenRiderUnlocked) {
+        Surface(
+          shape = CircleShape,
+          color = Lambo.blendWithMoonNight(0.16f),
+          border = BorderStroke(1.dp, Lambo),
+          modifier = Modifier.padding(top = 10.dp),
+        ) {
+          Text(
+            text = if (isSeekerHolder) "Seeker Genesis" else "Golden rider unlocked",
+            style = MaterialTheme.typography.labelSmall,
+            color = Lambo,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+          )
         }
       }
 

@@ -91,6 +91,7 @@ fun GarageScreen(
   rookieAssist: Boolean,
   onRookieAssistChanged: (Boolean) -> Unit,
   walletState: WalletState,
+  hasGoldenRiderUnlocked: Boolean,
   loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
   onBack: () -> Unit,
   onWalletClick: () -> Unit,
@@ -197,8 +198,8 @@ fun GarageScreen(
             ) {
               if (hideIdentity) {
                 RiderEmblem(
-                  bodyColor = if (isSeekerHolder) Lambo else accent,
-                  sledColor = if (isSeekerHolder) Amber else StarDust3,
+                  bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
+                  sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
                   modifier = Modifier.size(56.dp),
                 )
               } else {
@@ -220,6 +221,14 @@ fun GarageScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = StarDust3,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                  )
+                }
+                if (hasGoldenRiderUnlocked) {
+                  Text(
+                    text = if (isSeekerHolder) "Seeker Genesis" else "Golden rider unlocked",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Lambo,
+                    modifier = Modifier.padding(top = 5.dp),
                   )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
