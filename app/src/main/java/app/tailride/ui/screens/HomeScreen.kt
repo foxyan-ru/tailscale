@@ -89,6 +89,7 @@ import app.tailride.ui.theme.StarDust8
 import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.assetAccentForKey
 import app.tailride.ui.theme.blendWithMoonNight
+import app.tailride.ui.theme.tabular
 import com.example.BuildConfig
 import com.example.R
 import kotlin.math.roundToInt

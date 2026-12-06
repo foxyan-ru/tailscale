@@ -71,7 +71,7 @@ fun PaperBuySheet(
   val quantity = selectedUsd / entryPriceUsd
 
   ModalBottomSheet(
-    onDismissRequest = onDismiss,
+    onDismissRequest = { if (!isConfirming && !isAirdropping) onDismiss() },
     containerColor = StarDust9,
     contentColor = MoonLight,
   ) {

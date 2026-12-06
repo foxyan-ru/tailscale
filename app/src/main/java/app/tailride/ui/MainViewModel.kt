@@ -412,7 +412,7 @@ class MainViewModel(
           PaperPriceResult.Available(
             priceUsd = price,
             asOf = response.data.asOf,
-            attribution = response.data.attribution ?: "Powered by CoinGecko API",
+            attribution = response.data.attribution?.takeIf { it.isNotBlank() } ?: "Powered by CoinGecko API",
           )
         } else {
           PaperPriceResult.Unavailable("A valid live price is not available for this asset.")

@@ -319,6 +319,62 @@ describe("rides", () => {
     });
   });
 
+  it("marks wallets with five sealed rides as golden on every course leaderboard", async () => {
+    const courseHash = "d".repeat(64);
+    const keyPair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
+      "sign",
+      "verify",
+    ])) as CryptoKeyPair;
+    const publicKey = bs58.encode(
+      new Uint8Array((await crypto.subtle.exportKey("raw", keyPair.publicKey)) as ArrayBuffer),
+    );
+    const issuedAt = Math.floor(Date.now() / 1000);
+
+    for (let index = 1; index <= 5; index += 1) {
+      const nonce = index.toString(16).padStart(32, "0");
+      const message = [
+        "tailride:v1",
+        courseHash,
+        "coin:bitcoin",
+        "30d",
+        "9000",
+        "b".repeat(64),
+        nonce,
+        String(issuedAt),
+      ].join("|");
+      const signature = bs58.encode(
+        new Uint8Array(
+          await crypto.subtle.sign(
+            { name: "Ed25519" },
+            keyPair.privateKey,
+            new TextEncoder().encode(message),
+          ),
+        ),
+      );
+      const response = await handleRequest(
+        new Request("http://localhost/v1/rides", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message, signature, publicKey }),
+        }),
+        env,
+        ctx,
+      );
+      expect(response.status).toBe(201);
+    }
+
+    const leaderboard = await handleRequest(
+      new Request("http://localhost/v1/leaderboard?course=" + courseHash),
+      env,
+      ctx,
+    );
+    const board = (await leaderboard.json()) as {
+      rides: Array<{ publicKey: string; isGoldenRider: boolean }>;
+    };
+    expect(board.rides).toHaveLength(5);
+    expect(board.rides.every((ride) => ride.publicKey === publicKey && ride.isGoldenRider)).toBe(true);
+  });
+
   it("rejects an invalid Tailride v1 field sequence before signature verification", async () => {
     const malformed = "tailride:v1|bad|coin:bitcoin|30d|8375|abc|00112233445566778899aabbccddeeff|1";
     const response = await handleRequest(
