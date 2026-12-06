@@ -76,6 +76,7 @@ import app.tailride.ui.components.StatCard
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.share.ShareCardRenderer
 import app.tailride.ui.theme.BrightGreen
+import app.tailride.ui.theme.HazardRed
 import app.tailride.ui.theme.Crimson
 import app.tailride.ui.theme.DeepBlue
 import app.tailride.ui.theme.DeepPurple
@@ -221,6 +222,7 @@ private fun ReportContent(
 
   val targetBg = MoonNight
   val verdictAccent = verdictAccentFor(result.verdict)
+  val outcomeAccent = if (result.endReason == app.tailride.core.EndReason.FINISHED) BrightGreen else HazardRed
 
   var revealed by remember(result.rideId) { mutableStateOf(reduceMotion) }
   LaunchedEffect(result.rideId, reduceMotion) {
@@ -351,7 +353,7 @@ private fun ReportContent(
                 style = Stroke(width = strokeW, cap = StrokeCap.Round),
               )
               drawArc(
-                color = verdictAccent,
+                color = outcomeAccent,
                 startAngle = -90f,
                 sweepAngle = 360f * ringProgress,
                 useCenter = false,
