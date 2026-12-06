@@ -20,6 +20,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -85,7 +87,10 @@ class SolanaRpcBridge(
   ): DevnetMemoPrepResult =
     withContext(Dispatchers.IO) {
       val lamports = fetchBalanceLamports(payerAddressBase58)
-      if (lamports != null && lamports < MIN_LAMPORTS_FOR_MEMO_FEE) {
+      if (lamports == null) {
+        return@withContext DevnetMemoPrepResult.RpcFailed("Could not read the Devnet wallet balance.")
+      }
+      if (lamports < MIN_LAMPORTS_FOR_MEMO_FEE) {
         return@withContext DevnetMemoPrepResult.InsufficientDevnetSol
       }
 

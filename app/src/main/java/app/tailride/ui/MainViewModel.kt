@@ -23,7 +23,9 @@ import app.tailride.data.SettingsDataStore
 import app.tailride.data.db.TailrideDatabase
 import app.tailride.data.remote.ApiResult
 import app.tailride.data.remote.ProxyApiClient
+import app.tailride.wallet.DevnetMemoPrepResult
 import app.tailride.wallet.SealMessageBuilder
+import app.tailride.wallet.SolanaRpcBridge
 import app.tailride.wallet.WalletService
 import app.tailride.wallet.WalletServiceFactory
 import kotlinx.coroutines.Job
@@ -56,6 +58,7 @@ class AppContainer(
       apiClient = apiClient,
       courseCacheDao = database.courseCacheDao(),
     )
+  val solanaRpcBridge = SolanaRpcBridge(okHttpClient)
   val walletService: WalletService =
     WalletServiceFactory.create(
       context = appContext,
@@ -67,8 +70,18 @@ class AppContainer(
   val rideHistoryRepository = RideHistoryRepository(database.rideHistoryDao())
 }
 
+sealed interface SealReceiptOutcome {
+  data class Submitted(val signature: String) : SealReceiptOutcome
+  data object NeedsDevnetSol : SealReceiptOutcome
+  data class Skipped(val message: String) : SealReceiptOutcome
+}
+
 sealed interface SealRideOutcome {
-  data class Success(val signature: String, val rank: Int? = null) : SealRideOutcome
+  data class Success(
+    val signature: String,
+    val rank: Int? = null,
+    val receipt: SealReceiptOutcome,
+  ) : SealRideOutcome
   data class Failure(val message: String) : SealRideOutcome
 }
 
@@ -85,6 +98,7 @@ class MainViewModel(
   private val courseRepository: CourseRepository,
   private val walletService: WalletService,
   private val apiClient: ProxyApiClient,
+  private val solanaRpcBridge: SolanaRpcBridge,
   private val settingsDataStore: SettingsDataStore,
   private val rideHistoryRepository: RideHistoryRepository,
 ) : ViewModel() {
@@ -116,6 +130,7 @@ class MainViewModel(
   val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
   private val inMemoryRides = LinkedHashMap<String, RideResult>()
+  private val pendingSealMessageHashes = LinkedHashMap<String, String>()
   private var searchJob: Job? = null
 
   init {
@@ -255,7 +270,14 @@ class MainViewModel(
         } else {
           rideHistoryRepository.sealRide(rideId, signature)
           inMemoryRides[rideId] = ride.copy(sealedSignature = signature)
-          SealRideOutcome.Success(signature = signature, rank = posted.data.rank)
+          val messageHash = SealMessageBuilder.sha256Hex(message)
+          pendingSealMessageHashes[rideId] = messageHash
+          val receipt = createMemoReceipt(wallet.address, messageHash)
+          SealRideOutcome.Success(
+            signature = signature,
+            rank = posted.data.rank,
+            receipt = receipt,
+          )
         }
       }
       ApiResult.Offline ->
@@ -268,6 +290,34 @@ class MainViewModel(
         SealRideOutcome.Failure(posted.message)
     }
   }
+
+  suspend fun requestDevnetSolAndRetryReceipt(rideId: String): SealReceiptOutcome {
+    val wallet = walletService.state.value as? WalletState.Connected
+      ?: return SealReceiptOutcome.Skipped("Receipt skipped (no connected Devnet wallet)")
+    val messageHash = pendingSealMessageHashes[rideId]
+      ?: return SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
+    val airdropped = solanaRpcBridge.requestDevnetAirdrop(wallet.address)
+    if (!airdropped) {
+      return SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
+    }
+    return createMemoReceipt(wallet.address, messageHash)
+  }
+
+  private suspend fun createMemoReceipt(
+    address: String,
+    messageHash: String,
+  ): SealReceiptOutcome =
+    when (val prepared = solanaRpcBridge.prepareDevnetMemoTransaction(address, messageHash)) {
+      is DevnetMemoPrepResult.Ready ->
+        when (val sent = walletService.signAndSendTransaction(prepared.serializedTx)) {
+          is WalletResult.Success -> SealReceiptOutcome.Submitted(sent.value)
+          is WalletResult.NoWalletInstalled -> SealReceiptOutcome.Skipped("Receipt skipped. No compatible wallet was found.")
+          is WalletResult.Cancelled -> SealReceiptOutcome.Skipped("Receipt skipped. Transaction approval was declined.")
+          is WalletResult.Error -> SealReceiptOutcome.Skipped("Receipt skipped. ${sent.message}")
+        }
+      DevnetMemoPrepResult.InsufficientDevnetSol -> SealReceiptOutcome.NeedsDevnetSol
+      is DevnetMemoPrepResult.RpcFailed -> SealReceiptOutcome.Skipped("Receipt skipped. ${prepared.reason}")
+    }
 
   fun dismissWalletDialog() {
     _uiState.update { it.copy(showWalletNotInstalledDialog = false) }
@@ -323,6 +373,7 @@ class MainViewModel(
         courseRepository = container.courseRepository,
         walletService = container.walletService,
         apiClient = container.apiClient,
+        solanaRpcBridge = container.solanaRpcBridge,
         settingsDataStore = container.settingsDataStore,
         rideHistoryRepository = container.rideHistoryRepository,
       ) as T
