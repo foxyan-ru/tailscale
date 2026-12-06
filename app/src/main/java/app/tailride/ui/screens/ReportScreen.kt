@@ -392,8 +392,8 @@ private fun ReportContent(
             Text(
               text =
                 boughtLossInt?.let { loss ->
-                  "If you had bought at the start of this ride, you would have been down $loss% at the worst moment and under your buy price for $underwaterInt% of the time."
-                } ?: "The original buy-price loss is unavailable for this older ride. We did not save enough price history to calculate it.",
+                  "A buy at the start would have been down $loss% at the worst point. Price stayed below that entry for $underwaterInt% of the ride."
+                } ?: "We do not have enough saved price history to work out the worst loss from the start.",
               style = MaterialTheme.typography.bodyMedium,
               color = MoonLight,
             )

@@ -216,6 +216,11 @@ fun GarageScreen(
                 x = course.x, y = course.y, hazards = course.hazards, accent = accent,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
               )
+              RiderEmblem(
+                bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
+                sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 5.dp).size(42.dp),
+              )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
               Text("Start ${formatCompactPrice(course.stats.startPrice)}", style = MaterialTheme.typography.bodySmall.tabular, color = StarDust3)

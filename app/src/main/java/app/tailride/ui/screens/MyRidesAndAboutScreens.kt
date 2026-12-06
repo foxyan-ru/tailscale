@@ -291,7 +291,7 @@ private fun PaperPositionRow(
         Column(modifier = Modifier.weight(1f)) {
           Text(position.assetName, style = MaterialTheme.typography.titleMedium, color = MoonLight)
           Text(
-            text = "${position.assetSymbol} paper buy for ${position.usdAmount.toInt()}",
+            text = "${position.assetSymbol} paper buy for \${position.usdAmount.toInt()}",
             style = MaterialTheme.typography.bodySmall,
             color = StarDust3,
           )

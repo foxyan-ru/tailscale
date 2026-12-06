@@ -567,7 +567,7 @@ private fun DailyRideCard(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Text("Streak", style = MaterialTheme.typography.labelSmall, color = StarDust3)
-        Text("\$streakCount ${if (streakCount == 1) "day" else "days"}", style = MaterialTheme.typography.labelMedium.tabular, color = Lambo)
+        Text("$streakCount ${if (streakCount == 1) "day" else "days"}", style = MaterialTheme.typography.labelMedium.tabular, color = Lambo)
       }
     }
     Spacer(modifier = Modifier.height(12.dp))
