@@ -4,10 +4,21 @@ export interface Env {
   COINGECKO_API_KEY: string;
   DB: D1Database;
   DAILY_KV: KVNamespace;
+  /** Optional read-only mainnet RPC used only for Seeker Genesis Token ownership checks. */
+  SOLANA_MAINNET_RPC_URL?: string;
 }
 
 export type Candle = [number, number, number, number, number];
 export type VolumePoint = [number, number];
+
+export interface PriceResponse {
+  priceUsd: number;
+  asOf: string;
+}
+
+export interface SeekerResponse {
+  holdsSgt: boolean;
+}
 
 export interface CourseResponse {
   key: string;

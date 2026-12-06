@@ -96,6 +96,7 @@ export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const SOLANA_NETWORK = "solana";
 export const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+export const SOLANA_RPC_FALLBACK = "https://api.mainnet-beta.solana.com";
 export const COURSE_HASH_RE = /^[a-f0-9]{64}$/i;
 export const COIN_ID_RE = /^[a-z0-9][a-z0-9-]{0,127}$/;
 
@@ -104,6 +105,8 @@ export const COURSE_TTL_SECONDS = 900;
 export const FEATURED_TTL_SECONDS = 900;
 export const DAILY_TTL_SECONDS = 172800;
 export const MARKET_TTL_SECONDS = 300;
+export const PRICE_TTL_SECONDS = 30;
+export const SEEKER_TTL_SECONDS = 600;
 export const ONCHAIN_INFO_TTL_SECONDS = 600;
 export const ONCHAIN_POOLS_TTL_SECONDS = 300;
 export const ONCHAIN_HOLDERS_TTL_SECONDS = 900;
