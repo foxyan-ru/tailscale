@@ -35,6 +35,7 @@ import app.tailride.core.WalletState
 import app.tailride.ui.PaperBuyOutcome
 import app.tailride.ui.theme.ActionLime
 import app.tailride.ui.theme.BrightGreen
+import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.StarDust3
