@@ -511,7 +511,7 @@ private fun DailyRideCard(
     Box(modifier = Modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(28.dp))) {
       DailyRideBackdrop(accent = accent, modifier = Modifier.fillMaxSize())
       Column(
-        modifier = Modifier.fillMaxWidth(0.76f).align(Alignment.TopStart).padding(20.dp),
+        modifier = Modifier.fillMaxWidth(0.68f).align(Alignment.TopStart).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

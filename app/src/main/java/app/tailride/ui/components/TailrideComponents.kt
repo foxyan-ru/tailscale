@@ -271,7 +271,7 @@ fun SampleSnapshotBanner(
   val text =
     when {
       isSavedSnapshot && !dateLabel.isNullOrBlank() -> "Saved track from ${friendlySnapshotDate(dateLabel)}"
-      isSavedSnapshot -> "Saved snapshot from cache"
+      isSavedSnapshot -> "Saved track ready offline"
       !dateLabel.isNullOrBlank() -> "Sample track from ${friendlySnapshotDate(dateLabel)}"
       else -> stringResource(R.string.sample_snapshot_banner)
     }
@@ -368,7 +368,7 @@ fun TransportStateCard(
         Quad(
           Icons.Rounded.CloudOff,
           "You appear to be offline",
-          "Check your connection and try again, or open a previously cached track.",
+          "Check your connection and try again, or ride a track you saved earlier.",
           Sky,
         )
       is RemoteState.RateLimited ->

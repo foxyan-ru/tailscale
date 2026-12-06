@@ -328,7 +328,7 @@ private fun ReportContent(
               .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text("Track style", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+            Text("Market pattern", style = MaterialTheme.typography.labelSmall, color = StarDust3)
             Spacer(modifier = Modifier.width(8.dp))
             Text(result.verdict.title, style = MaterialTheme.typography.labelMedium, color = verdictAccent)
           }

@@ -217,7 +217,7 @@ fun PaperBuySheet(
               }
             }
           },
-          colors = ButtonDefaults.buttonColors(containerColor = GeckoGreen, contentColor = MoonNight),
+          colors = ButtonDefaults.buttonColors(containerColor = MoonLight, contentColor = MoonNight),
           modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
           if (isConfirming) {
@@ -229,7 +229,7 @@ fun PaperBuySheet(
       } else {
         Button(
           onClick = onDismiss,
-          colors = ButtonDefaults.buttonColors(containerColor = GeckoGreen, contentColor = MoonNight),
+          colors = ButtonDefaults.buttonColors(containerColor = MoonLight, contentColor = MoonNight),
           modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text("Done") }
       }
