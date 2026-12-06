@@ -127,6 +127,7 @@ data class LeaderboardEntryDto(
   val verdict: String = "",
   val sealedAt: String? = null,
   val createdAt: String? = null,
+  val isGoldenRider: Boolean = false,
 )
 
 @Serializable
@@ -150,6 +151,7 @@ data class LeaderboardResponseDto(
         points = dto.points,
         verdict = dto.verdict,
         sealedAt = dto.sealedAt ?: dto.createdAt,
+        isGoldenRider = dto.isGoldenRider,
       )
     }
   }

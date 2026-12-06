@@ -45,6 +45,14 @@ class ProxyCourseRepository(
         val now = clockMs()
         val dateLabel = formatDateLabel(daily.course.fetchedAtEpochMs(now), daily.date)
         val rawCourseJson = apiClient.encodeCourseJson(daily.course)
+        val courseHash =
+          (CourseBuilder.build(
+            assetKey = asset.assetKey,
+            range = range,
+            candles = daily.course.toCandles(),
+            liquiditySeries = daily.course.toLiquidityPairs(),
+            events = daily.course.events,
+          ) as? CourseBuildResult.Success)?.course?.courseHash.orEmpty()
         courseCacheDao.upsert(
           CourseCacheEntity(
             cacheKey = CourseCacheEntity.makeKey(asset.assetKey, range.code),
@@ -62,6 +70,7 @@ class ProxyCourseRepository(
             mystery = daily.mystery,
             range = range,
             asset = asset,
+            courseHash = courseHash,
           ),
         )
       }

@@ -211,6 +211,7 @@ data class DailyChallenge(
   val mystery: Boolean,
   val range: TimeRange,
   val asset: AssetRef,
+  val courseHash: String = "",
 )
 
 data class LeaderboardEntry(
@@ -220,6 +221,7 @@ data class LeaderboardEntry(
   val points: Int,
   val verdict: String,
   val sealedAt: String? = null,
+  val isGoldenRider: Boolean = false,
 )
 
 enum class RideVerdict(val title: String, val summary: String) {
