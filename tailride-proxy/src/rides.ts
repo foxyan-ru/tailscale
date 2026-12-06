@@ -179,8 +179,8 @@ export async function submitRide(
   let id: number;
   try {
     const inserted = await env.DB.prepare(
-      \`INSERT INTO rides (nonce, course_hash, public_key, survival_bp, points, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)\`,
+      `INSERT INTO rides (nonce, course_hash, public_key, survival_bp, points, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
       .bind(message.nonce, courseHash, publicKey, message.survivalBp, message.points, createdAt)
       .run();
@@ -197,14 +197,14 @@ export async function submitRide(
   }
 
   const rankRow = await env.DB.prepare(
-    \`SELECT COUNT(*) + 1 AS rank
+    `SELECT COUNT(*) + 1 AS rank
      FROM rides
      WHERE course_hash = ?
        AND (
          survival_bp > ?
          OR (survival_bp = ? AND points > ?)
          OR (survival_bp = ? AND points = ? AND (created_at < ? OR (created_at = ? AND id < ?)))
-       )\`,
+       )`,
   )
     .bind(
       courseHash,
@@ -251,12 +251,12 @@ export async function getLeaderboard(
 
   const normalized = courseHash.toLowerCase();
   const rows = await env.DB.prepare(
-    \`SELECT public_key, survival_bp, points, created_at,
+    `SELECT public_key, survival_bp, points, created_at,
        (SELECT COUNT(*) FROM rides AS all_rides WHERE all_rides.public_key = rides.public_key) AS sealed_count
      FROM rides
      WHERE course_hash = ?
      ORDER BY survival_bp DESC, points DESC, created_at ASC, id ASC
-     LIMIT 50\`,
+     LIMIT 50`,
   )
     .bind(normalized)
     .all<LeaderboardRow>();
