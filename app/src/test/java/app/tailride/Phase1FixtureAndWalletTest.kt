@@ -67,7 +67,7 @@ class Phase1FixtureAndWalletTest {
     assertEquals(WalletResult.NoWalletInstalled, wallet.signMessage(byteArrayOf(1, 2, 3)))
     assertEquals(
       WalletResult.NoWalletInstalled,
-      wallet.signAndSendTransaction(byteArrayOf(1, 2, 3), "mainnet-beta"),
+      wallet.signAndSendTransaction(byteArrayOf(1, 2, 3)),
     )
   }
 

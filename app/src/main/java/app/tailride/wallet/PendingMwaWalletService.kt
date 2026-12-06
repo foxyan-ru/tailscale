@@ -11,7 +11,7 @@ class PendingMwaWalletService : WalletService {
   private val _state = MutableStateFlow<WalletState>(WalletState.Disconnected)
   override val state: StateFlow<WalletState> = _state.asStateFlow()
 
-  override suspend fun connect(cluster: String): WalletResult<WalletState.Connected> {
+  override suspend fun connect(): WalletResult<WalletState.Connected> {
     _state.value = WalletState.Disconnected
     return WalletResult.NoWalletInstalled
   }
@@ -20,13 +20,9 @@ class PendingMwaWalletService : WalletService {
     _state.value = WalletState.Disconnected
   }
 
-  override suspend fun signMessage(
-    bytes: ByteArray,
-    cluster: String,
-  ): WalletResult<ByteArray> = WalletResult.NoWalletInstalled
+  override suspend fun signMessage(bytes: ByteArray): WalletResult<ByteArray> =
+    WalletResult.NoWalletInstalled
 
-  override suspend fun signAndSendTransaction(
-    bytes: ByteArray,
-    cluster: String,
-  ): WalletResult<String> = WalletResult.NoWalletInstalled
+  override suspend fun signAndSendTransaction(bytes: ByteArray): WalletResult<String> =
+    WalletResult.NoWalletInstalled
 }

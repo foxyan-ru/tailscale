@@ -6,7 +6,6 @@ import app.tailride.core.WalletResult
 import app.tailride.core.WalletState
 import com.funkatronics.encoders.Base58
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
-import com.solana.mobilewalletadapter.clientlib.Blockchain
 import com.solana.mobilewalletadapter.clientlib.ConnectionIdentity
 import com.solana.mobilewalletadapter.clientlib.MobileWalletAdapter
 import com.solana.mobilewalletadapter.clientlib.Solana
@@ -49,7 +48,6 @@ class MwaWalletService(
     )
 
   private var activePublicKeyBytes: ByteArray? = null
-  private var activeCluster: String = SeekerConstants.CLUSTER_DEVNET
 
   init {
     scope.launch {
@@ -71,9 +69,8 @@ class MwaWalletService(
       return
     }
     walletAdapter.authToken = persisted.authToken
-    walletAdapter.blockchain = blockchainForCluster(persisted.cluster)
+    walletAdapter.blockchain = Solana.Devnet
     activePublicKeyBytes = decodedKey
-    activeCluster = persisted.cluster
     _state.value =
       WalletState.Connected(
         address = persisted.publicKeyBase58,
@@ -84,21 +81,15 @@ class MwaWalletService(
     refreshSeekerStatusInBackground(persisted.publicKeyBase58)
   }
 
-  override suspend fun connect(cluster: String): WalletResult<WalletState.Connected> =
+  override suspend fun connect(): WalletResult<WalletState.Connected> =
     mutex.withLock {
+      val previousState = _state.value as? WalletState.Connected
       _state.value = WalletState.Connecting
-      val previousState =
-        activePublicKeyBytes?.let { pub ->
-          WalletState.Connected(
-            address = Base58.encodeToString(pub),
-            isSeekerHolder = (_state.value as? WalletState.Connected)?.isSeekerHolder ?: false,
-            cluster = activeCluster,
-          )
-        }
+      walletAdapter.blockchain = Solana.Devnet
 
       // Fresh explicit connect forces SIWS + fresh authorization for the target cluster.
       walletAdapter.authToken = null
-      walletAdapter.blockchain = blockchainForCluster(cluster)
+      walletAdapter.blockchain = Solana.Devnet
 
       val siwsNonce = SealMessageBuilder.generateNonceHex()
       val signInPayload =
@@ -108,7 +99,7 @@ class MwaWalletService(
           SeekerConstants.SIWS_STATEMENT,
           null,
           null,
-          cluster,
+          SeekerConstants.SOLANA_CLUSTER,
           siwsNonce,
           null,
           null,
@@ -158,6 +149,8 @@ class MwaWalletService(
                   expectedDomain = SeekerConstants.SIWS_DOMAIN,
                   expectedNonce = siwsNonce,
                   expectedAddress = addressBase58,
+                  expectedStatement = SeekerConstants.SIWS_STATEMENT,
+                  expectedChain = SeekerConstants.SOLANA_CLUSTER,
                 )
 
               if (!verified) {
@@ -171,23 +164,15 @@ class MwaWalletService(
               val newToken = authResult.authToken
               walletAdapter.authToken = newToken
               activePublicKeyBytes = pubBytes
-              activeCluster = cluster
               val label = account?.accountLabel
-
-              val isSeeker =
-                try {
-                  seekerChecker.checkOwnsSeekerGenesisToken(addressBase58)
-                } catch (_: Throwable) {
-                  false
-                }
+              val seekerKnown = previousState?.isSeekerHolder == true
 
               sessionStore.save(
                 PersistedWalletSession(
                   authToken = newToken,
                   publicKeyBase58 = addressBase58,
-                  cluster = cluster,
                   accountLabel = label,
-                  isSeekerHolder = isSeeker,
+                  isSeekerHolder = seekerKnown,
                   updatedAtMs = System.currentTimeMillis(),
                 ),
               )
@@ -196,10 +181,10 @@ class MwaWalletService(
                 WalletState.Connected(
                   address = addressBase58,
                   label = label,
-                  isSeekerHolder = isSeeker,
-                  cluster = cluster,
+                  isSeekerHolder = seekerKnown,
                 )
               _state.value = connected
+              refreshSeekerStatusInBackground(addressBase58)
               WalletResult.Success(connected)
             }
             is TransactionResult.NoWalletFound -> {
@@ -229,16 +214,12 @@ class MwaWalletService(
       }
       walletAdapter.authToken = null
       activePublicKeyBytes = null
-      activeCluster = SeekerConstants.CLUSTER_DEVNET
       sessionStore.clear()
       _state.value = WalletState.Disconnected
     }
   }
 
-  override suspend fun signMessage(
-    bytes: ByteArray,
-    cluster: String,
-  ): WalletResult<ByteArray> =
+  override suspend fun signMessage(bytes: ByteArray): WalletResult<ByteArray> =
     mutex.withLock {
       val currentConnected = _state.value as? WalletState.Connected
       val keyBytes = activePublicKeyBytes
@@ -246,15 +227,13 @@ class MwaWalletService(
         return@withLock WalletResult.Error("Connect your wallet first.")
       }
 
-      if (activeCluster != cluster) {
-        walletAdapter.authToken = null
-      }
-      walletAdapter.blockchain = blockchainForCluster(cluster)
+      walletAdapter.blockchain = Solana.Devnet
 
-      var outcome = executeSignMessage(bytes, keyBytes, cluster)
+      var outcome = executeSignMessage(bytes, keyBytes)
       if (outcome is SignRetryResult.AuthExpired) {
         walletAdapter.authToken = null
-        outcome = executeSignMessage(bytes, keyBytes, cluster)
+        walletAdapter.blockchain = Solana.Devnet
+        outcome = executeSignMessage(bytes, keyBytes)
       }
 
       return@withLock when (outcome) {
@@ -267,25 +246,20 @@ class MwaWalletService(
       }
     }
 
-  override suspend fun signAndSendTransaction(
-    bytes: ByteArray,
-    cluster: String,
-  ): WalletResult<String> =
+  override suspend fun signAndSendTransaction(bytes: ByteArray): WalletResult<String> =
     mutex.withLock {
       val currentConnected = _state.value as? WalletState.Connected
       if (currentConnected == null || activePublicKeyBytes == null) {
         return@withLock WalletResult.Error("Connect your wallet first.")
       }
 
-      if (activeCluster != cluster) {
-        walletAdapter.authToken = null
-      }
-      walletAdapter.blockchain = blockchainForCluster(cluster)
+      walletAdapter.blockchain = Solana.Devnet
 
-      var outcome = executeSignAndSendTransaction(bytes, cluster)
+      var outcome = executeSignAndSendTransaction(bytes)
       if (outcome is SignRetryResult.AuthExpired) {
         walletAdapter.authToken = null
-        outcome = executeSignAndSendTransaction(bytes, cluster)
+        walletAdapter.blockchain = Solana.Devnet
+        outcome = executeSignAndSendTransaction(bytes)
       }
 
       return@withLock when (outcome) {
@@ -301,7 +275,6 @@ class MwaWalletService(
   private suspend fun executeSignMessage(
     bytes: ByteArray,
     expectedKeyBytes: ByteArray,
-    cluster: String,
   ): SignRetryResult<ByteArray> {
     val timed =
       runTransactTimed {
@@ -326,13 +299,16 @@ class MwaWalletService(
             val signedItem = signResult.messages.firstOrNull()
             val signature = signedItem?.signatures?.firstOrNull()
             val signerKey = authResult.accounts.firstOrNull()?.publicKey ?: expectedKeyBytes
+            if (!signerKey.contentEquals(expectedKeyBytes)) {
+              return SignRetryResult.Failure("The wallet selected a different account. Reconnect and try again.")
+            }
             if (signature == null || signature.size != 64) {
               return SignRetryResult.Failure("Wallet returned an invalid detached signature.")
             }
             if (!SiwsVerifier.verifyEd25519(signerKey, bytes, signature)) {
               return SignRetryResult.Failure("Signed payload failed local Ed25519 verification.")
             }
-            persistUpdatedAuth(authResult, signerKey, cluster)
+            persistUpdatedAuth(authResult, signerKey)
             SignRetryResult.Success(signature)
           }
           is TransactionResult.NoWalletFound -> SignRetryResult.NoWallet
@@ -344,7 +320,6 @@ class MwaWalletService(
 
   private suspend fun executeSignAndSendTransaction(
     serializedTx: ByteArray,
-    cluster: String,
   ): SignRetryResult<String> {
     val timed =
       runTransactTimed {
@@ -370,7 +345,7 @@ class MwaWalletService(
             }
             val signerKey = authResult.accounts.firstOrNull()?.publicKey ?: activePublicKeyBytes
             if (signerKey != null) {
-              persistUpdatedAuth(authResult, signerKey, cluster)
+              persistUpdatedAuth(authResult, signerKey)
             }
             SignRetryResult.Success(Base58.encodeToString(sigBytes))
           }
@@ -384,7 +359,6 @@ class MwaWalletService(
   private suspend fun persistUpdatedAuth(
     authResult: MobileWalletAdapterClient.AuthorizationResult,
     keyBytes: ByteArray,
-    cluster: String,
   ) {
     val addressBase58 = Base58.encodeToString(keyBytes)
     val prevConnected = _state.value as? WalletState.Connected
@@ -392,12 +366,11 @@ class MwaWalletService(
     val isSeeker = prevConnected?.isSeekerHolder ?: false
     walletAdapter.authToken = authResult.authToken
     activePublicKeyBytes = keyBytes
-    activeCluster = cluster
+    walletAdapter.blockchain = Solana.Devnet
     sessionStore.save(
       PersistedWalletSession(
         authToken = authResult.authToken,
         publicKeyBase58 = addressBase58,
-        cluster = cluster,
         accountLabel = label,
         isSeekerHolder = isSeeker,
         updatedAtMs = System.currentTimeMillis(),
@@ -408,7 +381,6 @@ class MwaWalletService(
         address = addressBase58,
         label = label,
         isSeekerHolder = isSeeker,
-        cluster = cluster,
       )
   }
 
@@ -424,12 +396,6 @@ class MwaWalletService(
       }
     }
   }
-
-  private fun blockchainForCluster(cluster: String): Blockchain =
-    when (cluster) {
-      SeekerConstants.CLUSTER_MAINNET -> Solana.Mainnet
-      else -> Solana.Devnet
-    }
 
   private suspend fun <T> runTransactTimed(
     block: suspend () -> TransactionResult<T>,

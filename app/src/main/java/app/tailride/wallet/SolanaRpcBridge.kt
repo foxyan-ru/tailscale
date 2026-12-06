@@ -1,5 +1,6 @@
 package app.tailride.wallet
 
+import com.example.BuildConfig
 import com.funkatronics.encoders.Base58
 import com.solana.networking.HttpNetworkDriver
 import com.solana.networking.HttpRequest
@@ -67,7 +68,7 @@ sealed interface DevnetMemoPrepResult {
  */
 class SolanaRpcBridge(
   private val okHttpClient: OkHttpClient,
-  private val devnetRpcUrl: String = SeekerConstants.RPC_DEVNET_URL,
+  private val devnetRpcUrl: String = BuildConfig.SOLANA_RPC_URL,
 ) {
 
   private val json = Json { ignoreUnknownKeys = true }

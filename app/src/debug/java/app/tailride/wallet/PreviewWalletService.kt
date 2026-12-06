@@ -14,7 +14,7 @@ class PreviewWalletService : WalletService {
   private val _state = MutableStateFlow<WalletState>(WalletState.Disconnected)
   override val state: StateFlow<WalletState> = _state.asStateFlow()
 
-  override suspend fun connect(cluster: String): WalletResult<WalletState.Connected> {
+  override suspend fun connect(): WalletResult<WalletState.Connected> {
     _state.value = WalletState.Connecting
     delay(450L)
     val connected =
@@ -22,7 +22,6 @@ class PreviewWalletService : WalletService {
         address = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
         label = "Seeker Preview",
         isSeekerHolder = true,
-        cluster = cluster,
       )
     _state.value = connected
     return WalletResult.Success(connected)
@@ -32,10 +31,7 @@ class PreviewWalletService : WalletService {
     _state.value = WalletState.Disconnected
   }
 
-  override suspend fun signMessage(
-    bytes: ByteArray,
-    cluster: String,
-  ): WalletResult<ByteArray> {
+  override suspend fun signMessage(bytes: ByteArray): WalletResult<ByteArray> {
     val current = _state.value
     if (current !is WalletState.Connected) {
       return WalletResult.Error("Connect your wallet first.")
@@ -49,10 +45,7 @@ class PreviewWalletService : WalletService {
     return WalletResult.Success(sig)
   }
 
-  override suspend fun signAndSendTransaction(
-    bytes: ByteArray,
-    cluster: String,
-  ): WalletResult<String> {
+  override suspend fun signAndSendTransaction(bytes: ByteArray): WalletResult<String> {
     val current = _state.value
     if (current !is WalletState.Connected) {
       return WalletResult.Error("Connect your wallet first.")
