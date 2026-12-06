@@ -182,7 +182,7 @@ object CourseBuilder {
       binReserves?.let { reserves ->
         val peakReserve = reserves.maxOrNull() ?: 0.0
         val tailReserve = reserves.last()
-        tailReserve <= 0.0 ||
+        tailReserve <= Tuning.END_OF_LINE_LIQUIDITY_FLOOR_USD ||
           (peakReserve > 0.0 && tailReserve <= peakReserve * Tuning.END_OF_LINE_LIQUIDITY_PEAK_RATIO)
       } ?: false
     val liquidityStoppedEarly =

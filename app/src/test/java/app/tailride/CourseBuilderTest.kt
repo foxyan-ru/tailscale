@@ -185,7 +185,7 @@ class CourseBuilderTest {
 
 
   @Test
-  fun \`cliff uses a 75 degree down-ramp and a flat landing pad\`() {
+  fun cliffUsesA75DegreeDownRampAndFlatLandingPad() {
     val candles =
       (0 until 40).map { i ->
         val price =
@@ -213,7 +213,7 @@ class CourseBuilderTest {
   }
 
   @Test
-  fun \`liquidity series ending early creates end of line but price collapse alone does not\`() {
+  fun earlyLiquidityEndCreatesEndOfLineButPriceCollapseAloneDoesNot() {
     val candles =
       (0 until 40).map { i ->
         val price =
@@ -245,7 +245,7 @@ class CourseBuilderTest {
   }
 
   @Test
-  fun \`liquidity chasm has bounded width and level terrain through its far edge\`() {
+  fun liquidityChasmHasBoundedWidthAndLevelFarEdge() {
     val candles = (0 until 40).map { i -> candleAt(i, 100.0) }
     val liquidity =
       listOf(
