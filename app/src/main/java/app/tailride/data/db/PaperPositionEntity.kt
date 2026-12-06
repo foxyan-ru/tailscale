@@ -7,7 +7,7 @@ import app.tailride.core.PaperPosition
 
 @Entity(
   tableName = "paper_positions",
-  indices = [Index("assetKey"), Index(value = ["signature"], unique = true)],
+  indices = [Index(value = ["assetKey"]), Index(value = ["signature"], unique = true)],
 )
 data class PaperPositionEntity(
   @PrimaryKey val positionId: String,
