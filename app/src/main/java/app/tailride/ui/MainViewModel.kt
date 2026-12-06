@@ -273,8 +273,10 @@ class MainViewModel(
         if (!posted.data.ok) {
           SealRideOutcome.Failure("The proxy did not confirm the sealed ride. Retry the submission.")
         } else {
-          rideHistoryRepository.sealRide(rideId, signature)
-          inMemoryRides[rideId] = ride.copy(sealedSignature = signature)
+          val sealedRide = ride.copy(sealedSignature = signature)
+          // Upsert the full result so a fast Seal tap cannot race the initial ride insert.
+          rideHistoryRepository.saveRide(sealedRide)
+          inMemoryRides[rideId] = sealedRide
           val messageHash = SealMessageBuilder.sha256Hex(message)
           pendingSealMessageHashes[rideId] = messageHash
           val receipt =

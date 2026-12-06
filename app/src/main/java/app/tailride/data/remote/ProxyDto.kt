@@ -119,28 +119,37 @@ data class DailyResponseDto(
 @Serializable
 data class LeaderboardEntryDto(
   val rank: Int? = null,
-  val address: String,
-  val survivalPct: Int,
-  val points: Int,
+  val address: String? = null,
+  val publicKey: String? = null,
+  val survivalPct: Int? = null,
+  val survivalBp: Int? = null,
+  val points: Int = 0,
   val verdict: String = "",
   val sealedAt: String? = null,
+  val createdAt: String? = null,
 )
 
 @Serializable
 data class LeaderboardResponseDto(
   val results: List<LeaderboardEntryDto> = emptyList(),
   val entries: List<LeaderboardEntryDto> = emptyList(),
+  val rides: List<LeaderboardEntryDto> = emptyList(),
 ) {
   fun toDomainList(): List<LeaderboardEntry> {
-    val list = if (results.isNotEmpty()) results else entries
+    val list =
+      when {
+        results.isNotEmpty() -> results
+        entries.isNotEmpty() -> entries
+        else -> rides
+      }
     return list.take(50).mapIndexed { idx, dto ->
       LeaderboardEntry(
         rank = dto.rank ?: (idx + 1),
-        address = dto.address,
-        survivalPct = dto.survivalPct,
+        address = dto.address ?: dto.publicKey.orEmpty(),
+        survivalPct = dto.survivalPct ?: ((dto.survivalBp ?: 0) / 100),
         points = dto.points,
         verdict = dto.verdict,
-        sealedAt = dto.sealedAt,
+        sealedAt = dto.sealedAt ?: dto.createdAt,
       )
     }
   }

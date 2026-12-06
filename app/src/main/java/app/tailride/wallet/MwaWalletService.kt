@@ -444,7 +444,13 @@ class MwaWalletService(
     val exc = failure.e
     val msg = (failure.message.orEmpty() + " " + exc.message.orEmpty()).lowercase()
     val rpcCode = (exc as? JsonRpc20Client.JsonRpc20RemoteException)?.code
-    if (rpcCode == -32002 || "authorization" in msg && "invalid" in msg || "auth_token" in msg) {
+    if (
+      rpcCode == -32002 ||
+        rpcCode == -1 ||
+        ("authorization" in msg && ("invalid" in msg || "failed" in msg)) ||
+        "auth_token" in msg ||
+        "unauthorized" in msg
+    ) {
       return SignRetryResult.AuthExpired
     }
     return when (val mapped = mapFailure(failure)) {
