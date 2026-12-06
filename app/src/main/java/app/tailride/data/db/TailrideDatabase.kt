@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
   entities = [RideHistoryEntity::class, CourseCacheEntity::class],
-  version = 2,
+  version = 3,
   exportSchema = false,
 )
 abstract class TailrideDatabase : RoomDatabase() {
@@ -37,6 +37,15 @@ abstract class TailrideDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_2_3 =
+      object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "ALTER TABLE `ride_history` ADD COLUMN `worstFromStartPct` REAL NOT NULL DEFAULT 0.0",
+          )
+        }
+      }
+
     @Volatile private var instance: TailrideDatabase? = null
 
     fun getInstance(context: Context): TailrideDatabase =
@@ -48,7 +57,7 @@ abstract class TailrideDatabase : RoomDatabase() {
                 TailrideDatabase::class.java,
                 "tailride.db",
               )
-              .addMigrations(MIGRATION_1_2)
+              .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
               .build()
               .also { instance = it }
         }

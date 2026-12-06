@@ -328,8 +328,8 @@ fun TailrideApp(viewModel: MainViewModel) {
             walletState = walletState,
             loadCourse = viewModel::loadCourse,
             onBack = { navController.popBackStack() },
+            onRidePersisted = viewModel::recordCompletedRide,
             onRideCompleted = { result ->
-              viewModel.recordCompletedRide(result)
               navController.navigate(TailrideRoutes.report(result.rideId)) {
                 popUpTo(TailrideRoutes.RIDE) { inclusive = true }
               }

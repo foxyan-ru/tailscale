@@ -385,6 +385,7 @@ fun RideScreen(
   loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
   onBack: () -> Unit,
   onRideCompleted: (RideResult) -> Unit,
+  onRidePersisted: (RideResult) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val range = remember(rangeCode) { TimeRange.fromCode(rangeCode) }
@@ -431,6 +432,7 @@ fun RideScreen(
           isSeekerHolder = (walletState as? WalletState.Connected)?.isSeekerHolder == true,
           onBack = onBack,
           onRideCompleted = onRideCompleted,
+          onRidePersisted = onRidePersisted,
           modifier = Modifier.weight(1f).fillMaxWidth(),
         )
       }
@@ -453,6 +455,7 @@ private fun RidePlayfield(
   isSeekerHolder: Boolean,
   onBack: () -> Unit,
   onRideCompleted: (RideResult) -> Unit,
+  onRidePersisted: (RideResult) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val course = loaded.course
@@ -647,7 +650,7 @@ private fun RidePlayfield(
           val riddenStats = Stats.computeRiddenPriceStats(course, endBin)
           val verdict = Stats.computeVerdict(course, riddenStats, reason)
           val hazardRecap = Stats.computeHazardRecap(course, endBin, reason)
-          finishedResult =
+          val completedRide =
             RideResult(
               rideId = "${course.courseId}_${System.currentTimeMillis()}",
               asset = loaded.asset,
@@ -681,7 +684,10 @@ private fun RidePlayfield(
               onchainDataPresent = loaded.onchainDataPresent,
               terrainX = course.x,
               terrainY = course.y,
+              worstFromStartPct = riddenStats.worstFromStartPct,
             )
+          onRidePersisted(completedRide)
+          finishedResult = completedRide
         }
       }
     }

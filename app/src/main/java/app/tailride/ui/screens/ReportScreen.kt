@@ -312,6 +312,7 @@ private fun ReportContent(
 
         // Plain-English sentence template
         val worstInt = result.maxDropPct.roundToInt()
+        val boughtLossInt = result.worstFromStartPct.roundToInt()
         val underwaterInt = result.daysUnderwaterPct.roundToInt()
         Surface(
           shape = RoundedCornerShape(16.dp),
@@ -325,7 +326,7 @@ private fun ReportContent(
           ) {
             Text(
               text =
-                "If you had bought at the start of this ride, you would have been down $worstInt% at the worst moment and under your buy price for $underwaterInt% of the time.",
+                "If you had bought at the start of this ride, you would have been down $boughtLossInt% at the worst moment and under your buy price for $underwaterInt% of the time.",
               style = MaterialTheme.typography.bodyMedium,
               color = MoonLight,
             )
@@ -512,7 +513,7 @@ private fun ReportContent(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = "Buy (Phase 7)",
+              text = "Paper buy (Phase 7)",
               style = MaterialTheme.typography.labelMedium,
             )
           }

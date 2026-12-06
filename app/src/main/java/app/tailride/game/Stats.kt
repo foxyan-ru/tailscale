@@ -28,6 +28,7 @@ object Stats {
 
     var peak = startPrice
     var maxDrawdownPct = 0.0
+    var worstFromStartPct = 0.0
     var underwaterCount = 0
 
     for (i in 0..lastIdx) {
@@ -36,6 +37,10 @@ object Stats {
       if (peak > 0.0) {
         val dd = ((peak - p) / peak) * 100.0
         if (dd > maxDrawdownPct) maxDrawdownPct = dd
+      }
+      if (startPrice > 0.0) {
+        val lossFromStart = ((startPrice - p) / startPrice * 100.0).coerceAtLeast(0.0)
+        if (lossFromStart > worstFromStartPct) worstFromStartPct = lossFromStart
       }
       if (p < startPrice) underwaterCount++
     }
@@ -63,6 +68,7 @@ object Stats {
       worstBinMovePct = worstMove,
       bestBinMovePct = bestMove,
       liquidityChangePct = course.stats.liquidityChangePct,
+      worstFromStartPct = worstFromStartPct,
     )
   }
 

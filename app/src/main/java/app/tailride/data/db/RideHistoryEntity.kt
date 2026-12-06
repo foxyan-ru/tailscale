@@ -1,5 +1,6 @@
 package app.tailride.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import app.tailride.core.AssetKind
@@ -27,6 +28,7 @@ data class RideHistoryEntity(
   val assetSymbol: String,
   val verdictName: String,
   val maxDropPct: Double,
+  @ColumnInfo(defaultValue = "0.0") val worstFromStartPct: Double,
   val riddenReturnPct: Double,
   val daysUnderwaterPct: Double,
   val bestMovePct: Double,
@@ -60,6 +62,7 @@ data class RideHistoryEntity(
       survivalPct = survivalPct,
       verdict = verdict,
       maxDropPct = maxDropPct,
+      worstFromStartPct = worstFromStartPct,
       riddenReturnPct = riddenReturnPct,
       daysUnderwaterPct = daysUnderwaterPct,
       bestMovePct = bestMovePct,
@@ -104,6 +107,7 @@ data class RideHistoryEntity(
         assetSymbol = result.asset.symbol,
         verdictName = result.verdict.name,
         maxDropPct = result.maxDropPct,
+        worstFromStartPct = result.worstFromStartPct,
         riddenReturnPct = result.riddenReturnPct,
         daysUnderwaterPct = result.daysUnderwaterPct,
         bestMovePct = result.bestMovePct,

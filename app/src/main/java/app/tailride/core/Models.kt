@@ -125,6 +125,7 @@ data class PriceStats(
   val worstBinMovePct: Double,
   val bestBinMovePct: Double,
   val liquidityChangePct: Double? = null,
+  val worstFromStartPct: Double = 0.0,
 )
 
 data class Course(
@@ -266,6 +267,7 @@ data class RideResult(
   val onchainDataPresent: Boolean = false,
   val terrainX: FloatArray = FloatArray(0),
   val terrainY: FloatArray = FloatArray(0),
+  val worstFromStartPct: Double = 0.0,
 )
 
 sealed interface WalletState {
