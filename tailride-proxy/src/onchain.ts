@@ -6,6 +6,7 @@ import {
   ONCHAIN_INFO_TTL_SECONDS,
   ONCHAIN_POOLS_TTL_SECONDS,
   ONCHAIN_TRENDING_TTL_SECONDS,
+  PRICE_TTL_SECONDS,
   SEARCH_TTL_SECONDS,
   SOLANA_NETWORK,
   SOL_MINT,
@@ -13,12 +14,13 @@ import {
   type Range,
 } from "./constants";
 import { ApiError, UpstreamError } from "./errors";
-import { cgFetch } from "./coingecko";
+import { cgCached, cgFetch } from "./coingecko";
 import type {
   Env,
   OnchainHolder,
   OnchainPool,
   OnchainTokenInfo,
+  PriceResponse,
   VolumePoint,
 } from "./types";
 
@@ -143,6 +145,62 @@ export async function trendingCandidates(
   } catch {
     return [];
   }
+}
+
+interface OnchainSimplePriceResponse {
+  data?: {
+    attributes?: {
+      token_prices?: Record<string, string>;
+      last_trade_timestamp?: Record<string, string>;
+    };
+  };
+}
+
+function isoFromMilliseconds(value: number): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+}
+
+function asOfFromValue(value: unknown): string {
+  const text = String(value ?? "").trim();
+  const seconds = Number(text);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return isoFromMilliseconds(seconds * 1_000);
+  }
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? isoFromMilliseconds(parsed) : new Date().toISOString();
+}
+
+export async function getOnchainPrice(
+  env: Env,
+  ctx: ExecutionContext,
+  mint: string,
+): Promise<PriceResponse | null> {
+  const response = await cgCached<OnchainSimplePriceResponse>(
+    env,
+    ctx,
+    \`/onchain/simple/networks/\${SOLANA_NETWORK}/token_price/\${mint}\`,
+    { mcap_fdv_fallback: "true", include_inactive_source: "true" },
+    PRICE_TTL_SECONDS,
+  );
+
+  const attributes = response.data?.attributes;
+  const prices = attributes?.token_prices ?? {};
+  const rawPrice =
+    prices[mint] ??
+    Object.entries(prices).find(([address]) => address.toLowerCase() === mint.toLowerCase())?.[1];
+  const price = Number(rawPrice);
+  if (!Number.isFinite(price) || price <= 0) return null;
+
+  const timestamps = attributes?.last_trade_timestamp ?? {};
+  const rawTimestamp =
+    timestamps[mint] ??
+    Object.entries(timestamps).find(([address]) => address.toLowerCase() === mint.toLowerCase())?.[1];
+
+  return {
+    priceUsd: price,
+    asOf: asOfFromValue(rawTimestamp),
+  };
 }
 
 export async function getTokenPools(
