@@ -93,6 +93,9 @@ import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.tabular
 import app.tailride.wallet.SeekerConstants
 import com.example.R
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun TailrideButton(
@@ -269,7 +272,7 @@ fun SampleSnapshotBanner(
     when {
       isSavedSnapshot && !dateLabel.isNullOrBlank() -> "Saved snapshot from $dateLabel"
       isSavedSnapshot -> "Saved snapshot from cache"
-      !dateLabel.isNullOrBlank() -> "Sample snapshot · $dateLabel (dev fixture)"
+      !dateLabel.isNullOrBlank() -> "Sample track from ${friendlySnapshotDate(dateLabel)}"
       else -> stringResource(R.string.sample_snapshot_banner)
     }
 
@@ -372,7 +375,7 @@ fun TransportStateCard(
         Quad(
           Icons.Rounded.HourglassTop,
           "Too many requests right now",
-          "The price proxy asked us to slow down for a moment.",
+          "The data service is taking a breather. Try again in a moment.",
           Lambo,
         )
       is RemoteState.ServerError ->
@@ -414,7 +417,7 @@ fun CourseErrorCard(
         Quad(
           Icons.Rounded.CloudOff,
           "Offline and no saved snapshot",
-          "Reconnect to fetch this track's candles. Future tracks you open are cached for offline play.",
+          "Reconnect to bring this track back, or choose one you've saved for offline play.",
           Sky,
         )
       is CourseLoadResult.RateLimited ->
@@ -428,7 +431,7 @@ fun CourseErrorCard(
         Quad(
           Icons.Rounded.SearchOff,
           "Not enough price history",
-          "This asset needs at least 30 valid candles in the selected range.",
+          "There isn't enough price history to build a ride yet.",
           StarDust3,
         )
       is CourseLoadResult.ServerError ->
@@ -449,6 +452,20 @@ fun CourseErrorCard(
     onRetry = onRetry,
     modifier = modifier.testTag("course_error_card"),
   )
+}
+
+private fun friendlySnapshotDate(raw: String): String {
+  val candidate = raw.take(10)
+  if (candidate.length != 10 || candidate[4] != '-' || candidate[7] != '-') return raw
+  val parsed = runCatching {
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+      isLenient = false
+      timeZone = TimeZone.getTimeZone("UTC")
+    }.parse(candidate)
+  }.getOrNull() ?: return raw
+  return SimpleDateFormat("MMM d, yyyy", Locale.US).apply {
+    timeZone = TimeZone.getTimeZone("UTC")
+  }.format(parsed)
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
@@ -496,8 +513,8 @@ private fun TransportErrorBannerContent(
       OutlinedButton(
         onClick = onRetry,
         shape = CircleShape,
-        border = BorderStroke(1.dp, GeckoGreen),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = GeckoGreen),
+        border = BorderStroke(1.dp, Sky),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Sky),
         modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("retry_button"),
       ) {
         Icon(
@@ -685,7 +702,7 @@ fun WalletSheet(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text("Network", color = StarDust3, style = MaterialTheme.typography.bodyMedium)
-        Text("Devnet · ${SeekerConstants.SOLANA_CLUSTER}", color = MoonLight, style = MaterialTheme.typography.labelMedium)
+        Text("Devnet network", color = MoonLight, style = MaterialTheme.typography.labelMedium)
       }
       if (walletState.isSeekerHolder) {
         Surface(

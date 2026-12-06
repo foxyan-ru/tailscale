@@ -77,7 +77,6 @@ import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TransportStateCard
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.Amber
-import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
@@ -186,7 +185,7 @@ fun HomeScreen(
                 contentAlignment = Alignment.Center,
               ) {
                 CircularProgressIndicator(
-                  color = GeckoGreen,
+                  color = Sky,
                   modifier = Modifier.testTag("search_loading_indicator"),
                 )
               }
@@ -244,7 +243,7 @@ fun HomeScreen(
                 contentAlignment = Alignment.Center,
               ) {
                 CircularProgressIndicator(
-                  color = GeckoGreen,
+                  color = Sky,
                   modifier = Modifier.testTag("featured_loading_indicator"),
                 )
               }
@@ -326,7 +325,7 @@ private fun SearchBarField(
           onValueChange = onQueryChanged,
           singleLine = true,
           textStyle = MaterialTheme.typography.bodyMedium.copy(color = MoonLight),
-          cursorBrush = SolidColor(GeckoGreen),
+          cursorBrush = SolidColor(Sky),
           modifier = Modifier.fillMaxWidth().testTag("home_search_input"),
         )
       }
@@ -446,7 +445,7 @@ private fun DailyRideSection(
         modifier = Modifier.fillMaxWidth().height(160.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {
-          CircularProgressIndicator(color = GeckoGreen)
+          CircularProgressIndicator(color = MoonLight)
         }
       }
     }
@@ -663,13 +662,13 @@ private fun FeaturedRideCard(
         Text(
           text = "Ride this track",
           style = MaterialTheme.typography.labelMedium,
-          color = GeckoGreen,
+          color = Sky,
         )
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
           contentDescription = null,
-          tint = GeckoGreen,
+          tint = MoonLight,
           modifier = Modifier.size(14.dp),
         )
       }

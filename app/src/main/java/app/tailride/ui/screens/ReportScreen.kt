@@ -80,7 +80,6 @@ import app.tailride.ui.theme.Crimson
 import app.tailride.ui.theme.DeepBlue
 import app.tailride.ui.theme.DeepPurple
 import app.tailride.ui.theme.ForestGreen
-import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.MoonLight
@@ -141,7 +140,7 @@ fun ReportScreen(
 
   if (isLoading) {
     Box(modifier = modifier.fillMaxSize().background(MoonNight), contentAlignment = Alignment.Center) {
-      CircularProgressIndicator(color = GeckoGreen)
+      CircularProgressIndicator(color = Sky)
     }
     return
   }
@@ -549,7 +548,7 @@ private fun ReportContent(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Sealed", color = BrightGreen, style = MaterialTheme.typography.labelLarge)
                 sealedRank?.let { rank ->
-                  Text(" · #$rank", color = BrightGreen, style = MaterialTheme.typography.labelSmall)
+                  Text("Rank #$rank", color = BrightGreen, style = MaterialTheme.typography.labelSmall)
                 }
               }
             }
@@ -652,7 +651,7 @@ private fun ReportContent(
           when (val receipt = receiptOutcome) {
             is SealReceiptOutcome.Submitted -> {
               Text(
-                text = "Devnet receipt added · ${receipt.signature.take(8)}…",
+                text = "Devnet receipt added. Signature ${receipt.signature.take(8)}…",
                 style = MaterialTheme.typography.bodySmall,
                 color = BrightGreen,
                 modifier = Modifier.testTag("report_receipt_submitted"),

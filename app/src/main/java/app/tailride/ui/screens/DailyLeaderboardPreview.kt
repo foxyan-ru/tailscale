@@ -45,7 +45,6 @@ fun DailyLeaderboardPreview(
       Surface(
         shape = RoundedCornerShape(18.dp),
         color = StarDust9,
-        border = BorderStroke(1.dp, StarDust7),
         modifier = modifier.fillMaxWidth(),
       ) {
         Column(
@@ -57,13 +56,13 @@ fun DailyLeaderboardPreview(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text("Daily leaderboard · top 3", style = MaterialTheme.typography.titleSmall, color = MoonLight)
+            Text("Top riders today", style = MaterialTheme.typography.titleSmall, color = MoonLight)
             TextButton(
               onClick = {
                 val message = buildString {
-                  appendLine("Today's Tailride leaderboard")
+                  appendLine("Today's top riders")
                   topThree.forEach { row ->
-                    appendLine("#${row.rank} ${shortWalletAddress(row.address)} · ${row.survivalPct}% · ${row.points} pts${if (row.isGoldenRider) " · Golden rider" else ""}")
+                    appendLine("#${row.rank} ${shortWalletAddress(row.address)} - ${row.survivalPct}% complete, ${row.points} points${if (row.isGoldenRider) " - Golden rider" else ""}")
                   }
                 }
                 val send = Intent(Intent.ACTION_SEND).apply {
@@ -87,8 +86,13 @@ fun DailyLeaderboardPreview(
               )
               Column(horizontalAlignment = Alignment.End) {
                 Text(
-                  text = "${entry.survivalPct}% · ${entry.points} pts",
+                  text = "${entry.survivalPct}% complete",
                   style = MaterialTheme.typography.bodySmall.tabular,
+                  color = MoonLight,
+                )
+                Text(
+                  text = "${entry.points} points",
+                  style = MaterialTheme.typography.labelSmall,
                   color = StarDust3,
                 )
                 if (entry.isGoldenRider) {

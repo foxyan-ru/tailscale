@@ -59,7 +59,6 @@ import app.tailride.ui.screens.HomeScreen
 import app.tailride.ui.screens.MyRidesScreen
 import app.tailride.ui.screens.ReportScreen
 import app.tailride.ui.screens.RideScreen
-import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
@@ -213,9 +212,9 @@ fun TailrideApp(viewModel: MainViewModel) {
                   },
                   colors =
                     NavigationBarItemDefaults.colors(
-                      selectedIconColor = GeckoGreen,
+                      selectedIconColor = MoonLight,
                       selectedTextColor = MoonLight,
-                      indicatorColor = GeckoGreen.blendWithMoonNight(0.12f),
+                      indicatorColor = StarDust8,
                       unselectedIconColor = StarDust3,
                       unselectedTextColor = StarDust3,
                     ),

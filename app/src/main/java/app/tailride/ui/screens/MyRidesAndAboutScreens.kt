@@ -54,7 +54,6 @@ import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseTerrainPreview
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.BrightGreen
-import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.Pink
@@ -117,7 +116,7 @@ fun MyRidesScreen(
     TabRow(
       selectedTabIndex = selectedTab,
       containerColor = MoonNight,
-      contentColor = GeckoGreen,
+      contentColor = MoonLight,
     ) {
       Tab(
         selected = selectedTab == 0,
@@ -298,13 +297,13 @@ private fun PaperPositionRow(
         }
         Surface(
           shape = CircleShape,
-          color = BrightGreen.blendWithMoonNight(0.14f),
-          border = BorderStroke(1.dp, BrightGreen),
+          color = Sky.blendWithMoonNight(0.14f),
+          border = BorderStroke(1.dp, Sky),
         ) {
           Text(
             "Devnet",
             style = MaterialTheme.typography.labelSmall,
-            color = BrightGreen,
+            color = Sky,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
           )
         }
@@ -486,7 +485,7 @@ fun AboutScreen(
             colors =
               SwitchDefaults.colors(
                 checkedThumbColor = MoonNight,
-                checkedTrackColor = GeckoGreen,
+                checkedTrackColor = Sky,
                 uncheckedThumbColor = StarDust3,
                 uncheckedTrackColor = StarDust8,
                 uncheckedBorderColor = StarDust7,
