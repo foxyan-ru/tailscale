@@ -76,6 +76,7 @@ import app.tailride.data.CourseLoadResult
 import app.tailride.data.RemoteState
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import app.tailride.ui.theme.ActionLime
 import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
@@ -119,11 +120,11 @@ fun TailrideButton(
     onClick = onClick,
     enabled = enabled,
     interactionSource = interactionSource,
-    shape = RoundedCornerShape(16.dp),
-    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+    shape = RoundedCornerShape(18.dp),
+    elevation = ButtonDefaults.buttonElevation(6.dp, 1.dp, 6.dp, 7.dp, 0.dp),
     colors =
       ButtonDefaults.buttonColors(
-        containerColor = MoonLight,
+        containerColor = ActionLime,
         contentColor = MoonNight,
         disabledContainerColor = StarDust8,
         disabledContentColor = StarDust3,
@@ -132,7 +133,7 @@ fun TailrideButton(
     modifier =
       modifier
         .fillMaxWidth()
-        .height(56.dp)
+        .height(60.dp)
         .scale(scale)
         .testTag(testTag),
   ) {
@@ -540,7 +541,7 @@ fun AttributionFooter(
   Row(
     modifier = modifier.fillMaxWidth().background(MoonNight).padding(horizontal = 16.dp).testTag("attribution_footer"),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(20.dp),
+    horizontalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     Row(
       modifier = Modifier.defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(10.dp))
@@ -549,7 +550,7 @@ fun AttributionFooter(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-      Image(painter = painterResource(R.drawable.cg_logo), contentDescription = attributionText, modifier = Modifier.size(16.dp))
+      Image(painter = painterResource(R.drawable.cg_logo), contentDescription = attributionText, modifier = Modifier.size(14.dp))
       Text("CoinGecko", style = MaterialTheme.typography.labelSmall, color = StarDust3)
     }
     if (showGeckoTerminal) {
@@ -560,7 +561,7 @@ fun AttributionFooter(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
       ) {
-        Image(painter = painterResource(R.drawable.gt_logo), contentDescription = onchainAttributionText, modifier = Modifier.size(16.dp))
+        Image(painter = painterResource(R.drawable.gt_logo), contentDescription = onchainAttributionText, modifier = Modifier.size(14.dp))
         Text("GeckoTerminal", style = MaterialTheme.typography.labelSmall, color = StarDust3)
       }
     }
@@ -739,13 +740,13 @@ fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
     ) {
       Text("Connect the demo wallet", style = MaterialTheme.typography.headlineSmall, color = MoonLight)
       Text(
-        "Use the Fake devnet Wallet for this demo. It needs Devnet SOL before it can approve a sealed ride or a paper buy. Open the wallet and request an airdrop, then try again. These are test tokens, not real money.",
+        "This demo uses the Fake Wallet on Solana Devnet. It needs test SOL before it can seal a ride or make a paper buy. Open the wallet, request an airdrop, then come back here. No real money is involved.",
         style = MaterialTheme.typography.bodyMedium,
         color = StarDust3,
       )
       Button(
         onClick = onRetry,
-        colors = ButtonDefaults.buttonColors(containerColor = MoonLight, contentColor = MoonNight),
+        colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
         modifier = Modifier.fillMaxWidth().height(52.dp),
       ) { Text("Try connecting again", style = MaterialTheme.typography.titleMedium) }
       TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
