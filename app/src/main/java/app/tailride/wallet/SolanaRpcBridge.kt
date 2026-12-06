@@ -13,6 +13,7 @@ import com.solana.transaction.TransactionInstruction
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -130,6 +131,69 @@ class SolanaRpcBridge(
       DevnetMemoPrepResult.Ready(transaction.serialize())
     }
 
+  suspend fun requestDevnetAirdrop(addressBase58: String): Boolean =
+    withContext(Dispatchers.IO) {
+      if (addressBase58.isBlank()) return@withContext false
+      val payload =
+        buildJsonObject {
+          put("jsonrpc", "2.0")
+          put("id", 3)
+          put("method", "requestAirdrop")
+          put(
+            "params",
+            buildJsonArray {
+              add(JsonPrimitive(addressBase58))
+              add(JsonPrimitive(DEVNET_AIRDROP_LAMPORTS))
+              add(buildJsonObject { put("commitment", "confirmed") })
+            },
+          )
+        }
+      val signature =
+        executeRpc(payload)
+          ?.get("result")
+          ?.jsonPrimitive
+          ?.contentOrNull
+          ?.takeIf { it.isNotBlank() }
+          ?: return@withContext false
+
+      val statusRequest =
+        buildJsonObject {
+          put("jsonrpc", "2.0")
+          put("id", 4)
+          put("method", "getSignatureStatuses")
+          put(
+            "params",
+            buildJsonArray {
+              add(buildJsonArray { add(JsonPrimitive(signature)) })
+              add(buildJsonObject { put("searchTransactionHistory", true) })
+            },
+          )
+        }
+
+      repeat(AIRDROP_CONFIRM_ATTEMPTS) {
+        delay(AIRDROP_CONFIRM_INTERVAL_MS)
+        val status =
+          executeRpc(statusRequest)
+            ?.get("result")
+            ?.jsonObject
+            ?.get("value")
+            ?.jsonArray
+            ?.firstOrNull()
+        if (status == null || status is kotlinx.serialization.json.JsonNull) {
+          return@repeat
+        }
+        val row = status.jsonObject
+        if (row["err"] != null && row["err"] !is kotlinx.serialization.json.JsonNull) {
+          return@withContext false
+        }
+        val confirmation = row["confirmationStatus"]?.jsonPrimitive?.contentOrNull
+        if (confirmation == "confirmed" || confirmation == "finalized") {
+          return@withContext true
+        }
+      }
+      false
+    }
+
   private fun fetchBalanceLamports(addressBase58: String): Long? {
     val payload =
       buildJsonObject {
@@ -163,5 +227,8 @@ class SolanaRpcBridge(
 
   companion object {
     private const val MIN_LAMPORTS_FOR_MEMO_FEE = 5_000L
+    private const val DEVNET_AIRDROP_LAMPORTS = 1_000_000_000L
+    private const val AIRDROP_CONFIRM_ATTEMPTS = 30
+    private const val AIRDROP_CONFIRM_INTERVAL_MS = 1_000L
   }
 }
