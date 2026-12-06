@@ -60,11 +60,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.tailride.core.RideResult
+import app.tailride.core.LeaderboardEntry
 import app.tailride.core.WalletState
+import app.tailride.data.RemoteState
 import app.tailride.ui.SealRideOutcome
 import app.tailride.ui.SealReceiptOutcome
+import app.tailride.ui.PaperBuyOutcome
+import app.tailride.ui.PaperPriceResult
 import app.tailride.core.RideVerdict
 import app.tailride.ui.components.AttributionFooter
+import app.tailride.ui.components.LeaderboardPanel
+import app.tailride.ui.components.PaperBuySheet
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.StatCard
 import app.tailride.ui.components.TailrideButton
@@ -106,6 +112,11 @@ fun ReportScreen(
   onConnectWallet: () -> Unit,
   onSealRide: suspend (String) -> SealRideOutcome,
   onRequestDevnetSol: suspend (String) -> SealReceiptOutcome,
+  onLoadLeaderboard: suspend (String) -> RemoteState<List<LeaderboardEntry>>,
+  onLoadPaperBuyPrice: suspend (String) -> PaperPriceResult,
+  onPaperBuy: suspend (String, Double, Double) -> PaperBuyOutcome,
+  onGetDevnetSolForPaperBuy: suspend () -> Boolean,
+  hasGoldenRiderUnlocked: Boolean,
   onRideAgain: (assetKey: String, rangeCode: String, rookieAssist: Boolean) -> Unit,
   onDone: () -> Unit,
   modifier: Modifier = Modifier,
@@ -150,6 +161,11 @@ fun ReportScreen(
     onConnectWallet = onConnectWallet,
     onSealRide = { onSealRide(rideId) },
     onRequestDevnetSol = { onRequestDevnetSol(rideId) },
+    onLoadLeaderboard = onLoadLeaderboard,
+    onLoadPaperBuyPrice = onLoadPaperBuyPrice,
+    onPaperBuy = { amount, price -> onPaperBuy(rideId, amount, price) },
+    onGetDevnetSolForPaperBuy = onGetDevnetSolForPaperBuy,
+    hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
     onRideAgain = {
       onRideAgain(result.asset.assetKey, result.range.code, result.rookieAssist)
     },
@@ -165,6 +181,11 @@ private fun ReportContent(
   onConnectWallet: () -> Unit,
   onSealRide: suspend () -> SealRideOutcome,
   onRequestDevnetSol: suspend () -> SealReceiptOutcome,
+  onLoadLeaderboard: suspend (String) -> RemoteState<List<LeaderboardEntry>>,
+  onLoadPaperBuyPrice: suspend (String) -> PaperPriceResult,
+  onPaperBuy: suspend (Double, Double) -> PaperBuyOutcome,
+  onGetDevnetSolForPaperBuy: suspend () -> Boolean,
+  hasGoldenRiderUnlocked: Boolean,
   onRideAgain: () -> Unit,
   onDone: () -> Unit,
   modifier: Modifier = Modifier,
@@ -172,6 +193,22 @@ private fun ReportContent(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val reduceMotion = LocalReduceMotion.current
+  var leaderboardState by remember(result.courseHash) {
+    mutableStateOf<RemoteState<List<LeaderboardEntry>>>(RemoteState.Loading)
+  }
+  var paperPriceState by remember(result.asset.assetKey) {
+    mutableStateOf<PaperPriceResult?>(null)
+  }
+  var showPaperBuySheet by remember(result.rideId) { mutableStateOf(false) }
+
+  LaunchedEffect(result.courseHash) {
+    leaderboardState =
+      if (result.courseHash.isBlank()) RemoteState.Empty
+      else onLoadLeaderboard(result.courseHash)
+  }
+  LaunchedEffect(result.asset.assetKey) {
+    paperPriceState = onLoadPaperBuyPrice(result.asset.assetKey)
+  }
 
   val (targetBg, verdictAccent) =
     when (result.verdict) {
@@ -570,13 +607,17 @@ private fun ReportContent(
           }
 
           OutlinedButton(
-            onClick = {},
-            enabled = false,
+            onClick = { if (paperPriceState is PaperPriceResult.Available) showPaperBuySheet = true },
+            enabled = paperPriceState is PaperPriceResult.Available,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, StarDust7),
+            border = BorderStroke(
+              1.dp,
+              if (paperPriceState is PaperPriceResult.Available) GeckoGreen else StarDust7,
+            ),
             colors =
               ButtonDefaults.outlinedButtonColors(
-                disabledContainerColor = StarDust9.copy(alpha = 0.6f),
+                containerColor = StarDust9,
+                contentColor = MoonLight,
                 disabledContentColor = StarDust3,
               ),
             modifier =
@@ -592,7 +633,11 @@ private fun ReportContent(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = "Paper buy (Phase 7)",
+              text = when (val price = paperPriceState) {
+                null -> "Checking price…"
+                is PaperPriceResult.Available -> "Paper buy"
+                is PaperPriceResult.Unavailable -> "Unavailable"
+              },
               style = MaterialTheme.typography.labelMedium,
             )
           }
@@ -673,6 +718,21 @@ private fun ReportContent(
           )
         }
 
+        (paperPriceState as? PaperPriceResult.Unavailable)?.let { unavailable ->
+          Text(
+            text = "Paper buy disabled: ${unavailable.message}",
+            style = MaterialTheme.typography.bodySmall,
+            color = StarDust3,
+            modifier = Modifier.testTag("report_buy_unavailable"),
+          )
+        }
+
+        LeaderboardPanel(
+          state = leaderboardState,
+          userAddress = (walletState as? WalletState.Connected)?.address,
+          hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
+        )
+
         Text(
           text = stringResource(R.string.disclaimer_nfa),
           style = MaterialTheme.typography.bodySmall,
@@ -686,6 +746,21 @@ private fun ReportContent(
     // One confetti burst on 100% survival (<= 60 pieces, 1.4s, disabled when Reduce Motion is ON)
     if (result.survivalPct == 100 && !reduceMotion && confettiProgress in 0.01f..0.99f) {
       ConfettiBurstOverlay(progress = confettiProgress, modifier = Modifier.fillMaxSize())
+    }
+
+    val availablePaperPrice = paperPriceState as? PaperPriceResult.Available
+    if (showPaperBuySheet && availablePaperPrice != null) {
+      PaperBuySheet(
+        assetName = result.asset.name,
+        assetSymbol = result.asset.symbol,
+        entryPriceUsd = availablePaperPrice.priceUsd,
+        attribution = availablePaperPrice.attribution,
+        walletState = walletState,
+        onDismiss = { showPaperBuySheet = false },
+        onConnectWallet = onConnectWallet,
+        onConfirm = onPaperBuy,
+        onGetDevnetSol = onGetDevnetSolForPaperBuy,
+      )
     }
   }
 }
