@@ -14,7 +14,12 @@ class TestD1 {
         public_key TEXT NOT NULL,
         survival_bp INTEGER NOT NULL,
         points INTEGER NOT NULL,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        asset_key TEXT,
+        range_code TEXT,
+        input_hash TEXT,
+        signed_message TEXT,
+        signature TEXT
       );
       CREATE INDEX idx_rides_rank ON rides (course_hash, survival_bp DESC, points DESC, created_at ASC, id ASC);
     `);

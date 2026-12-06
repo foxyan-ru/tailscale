@@ -134,10 +134,23 @@ export async function submitRide(
   let id: number;
   try {
     const inserted = await env.DB.prepare(
-      `INSERT INTO rides (nonce, course_hash, public_key, survival_bp, points, created_at)
-       VALUES (?, ?, ?, ?, 0, ?)`,
+      `INSERT INTO rides (
+         nonce, course_hash, public_key, survival_bp, points, created_at,
+         asset_key, range_code, input_hash, signed_message, signature
+       ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
     )
-      .bind(message.nonce, courseHash, publicKey, message.survivalBp, createdAt)
+      .bind(
+        message.nonce,
+        courseHash,
+        publicKey,
+        message.survivalBp,
+        createdAt,
+        message.assetKey,
+        message.range,
+        message.inputHash,
+        request.message,
+        request.signature,
+      )
       .run();
     id = Number(inserted.meta.last_row_id);
   } catch (error) {
