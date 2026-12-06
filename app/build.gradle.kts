@@ -24,7 +24,7 @@ android {
     val proxyBaseUrl =
       providers
         .gradleProperty("TAILRIDE_PROXY_BASE_URL")
-        .orElse("https://api.tailride.example.com")
+        .orElse("https://tailride-proxy.simonlevi453.workers.dev")
         .get()
     buildConfigField("String", "PROXY_BASE_URL", "\"$proxyBaseUrl\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -109,7 +109,8 @@ fun HomeScreen(
   val isSearching = uiState.searchQuery.isNotBlank()
   val hasOnchainOnScreen =
     ((uiState.searchState as? RemoteState.Success)?.data?.any { it.isOnchain } == true) ||
-      ((uiState.featuredState as? RemoteState.Success)?.data?.any { it.isOnchain } == true)
+      ((uiState.featuredState as? RemoteState.Success)?.data?.any { it.isOnchain } == true) ||
+      ((uiState.dailyState as? RemoteState.Success)?.data?.asset?.isOnchain == true)
 
   Column(
     modifier = modifier.fillMaxSize().background(MoonNight),

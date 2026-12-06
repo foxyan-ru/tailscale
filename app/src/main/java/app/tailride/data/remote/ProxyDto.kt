@@ -38,7 +38,11 @@ data class ProxyAssetDto(
 @Serializable
 data class SearchResponseDto(
   val results: List<ProxyAssetDto> = emptyList(),
-)
+  // Compatibility with the pre-contract Worker /v1/featured response.
+  val items: List<ProxyAssetDto> = emptyList(),
+) {
+  fun toAssets(): List<AssetRef> = results.ifEmpty { items }.map { it.toAssetRef() }
+}
 
 @Serializable
 data class ProxySecurityDto(
@@ -161,3 +165,13 @@ data class SealRideResponseDto(
   val verified: Boolean = false,
   val rideId: String? = null,
 )
+
+
+@Serializable
+data class PriceResponseDto(val priceUsd: Double, val asOf: String, val attribution: String? = null)
+
+@Serializable
+data class SeekerResponseDto(val holdsSgt: Boolean)
+
+@Serializable
+data class QuoteResponseDto(val outAmount: JsonElement? = null, val priceImpactPct: Double? = null)

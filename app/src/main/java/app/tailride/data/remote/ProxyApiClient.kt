@@ -21,6 +21,8 @@ sealed interface ApiResult<out T> {
 
   data object RateLimited : ApiResult<Nothing>
 
+  data object NotFound : ApiResult<Nothing>
+
   data class ServerError(val code: Int? = null, val message: String) : ApiResult<Nothing>
 }
 
@@ -59,7 +61,7 @@ class ProxyApiClient(
       baseHttpUrl()
         ?: return ApiResult.ServerError(message = "Proxy URL is not configured.")
     val url = root.newBuilder().addPathSegments("v1/daily").build()
-    return executeGet(url) { raw -> json.decodeFromString<DailyResponseDto>(raw) }
+    return executeGet(url) { raw -> decodeDailyResponse(raw) }
   }
 
   suspend fun getCourse(key: String, rangeCode: String): ApiResult<CourseResponseDto> {
@@ -73,7 +75,7 @@ class ProxyApiClient(
         .addQueryParameter("key", key)
         .addQueryParameter("range", rangeCode)
         .build()
-    return executeGet(url) { raw -> json.decodeFromString<CourseResponseDto>(raw) }
+    return executeGet(url) { raw -> decodeCourseResponse(raw) }
   }
 
   suspend fun getLeaderboard(courseHash: String): ApiResult<LeaderboardResponseDto> {
@@ -104,9 +106,31 @@ class ProxyApiClient(
     return executeRequest(req) { raw -> json.decodeFromString<SealRideResponseDto>(raw) }
   }
 
+  suspend fun getPrice(key: String): ApiResult<PriceResponseDto> {
+    val root = baseHttpUrl() ?: return ApiResult.ServerError(message = "Proxy URL is not configured.")
+    val url = root.newBuilder().addPathSegments("v1/price").addQueryParameter("key", key).build()
+    return executeGet(url) { raw -> json.decodeFromString<PriceResponseDto>(raw) }
+  }
+
+  suspend fun getSeeker(address: String): ApiResult<SeekerResponseDto> {
+    val root = baseHttpUrl() ?: return ApiResult.ServerError(message = "Proxy URL is not configured.")
+    val url = root.newBuilder().addPathSegments("v1/seeker").addQueryParameter("address", address).build()
+    return executeGet(url) { raw -> json.decodeFromString<SeekerResponseDto>(raw) }
+  }
+
+  suspend fun getQuote(key: String, usd: Double): ApiResult<QuoteResponseDto> {
+    val root = baseHttpUrl() ?: return ApiResult.ServerError(message = "Proxy URL is not configured.")
+    val url = root.newBuilder()
+      .addPathSegments("v1/quote")
+      .addQueryParameter("key", key)
+      .addQueryParameter("usd", usd.toString())
+      .build()
+    return executeGet(url) { raw -> json.decodeFromString<QuoteResponseDto>(raw) }
+  }
+
   fun parseCourseJson(raw: String): CourseResponseDto? =
     try {
-      json.decodeFromString<CourseResponseDto>(raw)
+      decodeCourseResponse(raw)
     } catch (_: SerializationException) {
       null
     } catch (_: IllegalArgumentException) {
@@ -115,6 +139,28 @@ class ProxyApiClient(
 
   fun encodeCourseJson(dto: CourseResponseDto): String =
     json.encodeToString(CourseResponseDto.serializer(), dto)
+
+  private fun decodeCourseResponse(raw: String): CourseResponseDto {
+    val element = json.parseToJsonElement(raw)
+    val root = element as? kotlinx.serialization.json.JsonObject
+      ?: throw SerializationException("Course response must be a JSON object.")
+    return if ("asset" in root) {
+      json.decodeFromString<CourseResponseDto>(raw)
+    } else {
+      LegacyProxyPayloadAdapter.decodeCourse(json, element)
+    }
+  }
+
+  private fun decodeDailyResponse(raw: String): DailyResponseDto {
+    val element = json.parseToJsonElement(raw)
+    val root = element as? kotlinx.serialization.json.JsonObject
+      ?: throw SerializationException("Daily response must be a JSON object.")
+    return if ("course" in root) {
+      json.decodeFromString<DailyResponseDto>(raw)
+    } else {
+      LegacyProxyPayloadAdapter.decodeDaily(json, element)
+    }
+  }
 
   private suspend fun <T> executeGet(
     url: HttpUrl,
@@ -139,6 +185,9 @@ class ProxyApiClient(
           val code = response.code
           if (code == 429) {
             return@withContext ApiResult.RateLimited
+          }
+          if (code == 404) {
+            return@withContext ApiResult.NotFound
           }
           if (!response.isSuccessful) {
             return@withContext ApiResult.ServerError(

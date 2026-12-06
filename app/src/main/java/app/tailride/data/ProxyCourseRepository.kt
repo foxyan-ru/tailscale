@@ -27,11 +27,12 @@ class ProxyCourseRepository(
   override suspend fun getFeaturedAssets(): RemoteState<List<AssetRef>> =
     when (val res = apiClient.getFeatured()) {
       is ApiResult.Success -> {
-        val assets = res.data.results.map { it.toAssetRef() }
+        val assets = res.data.toAssets()
         if (assets.isEmpty()) RemoteState.Empty else RemoteState.Success(assets)
       }
       is ApiResult.Offline -> RemoteState.Offline
       is ApiResult.RateLimited -> RemoteState.RateLimited
+      is ApiResult.NotFound -> RemoteState.Empty
       is ApiResult.ServerError -> RemoteState.ServerError
     }
 
@@ -66,6 +67,7 @@ class ProxyCourseRepository(
       }
       is ApiResult.Offline -> RemoteState.Offline
       is ApiResult.RateLimited -> RemoteState.RateLimited
+      is ApiResult.NotFound -> RemoteState.Empty
       is ApiResult.ServerError -> RemoteState.ServerError
     }
 
@@ -79,6 +81,7 @@ class ProxyCourseRepository(
       }
       is ApiResult.Offline -> RemoteState.Offline
       is ApiResult.RateLimited -> RemoteState.RateLimited
+      is ApiResult.NotFound -> RemoteState.Empty
       is ApiResult.ServerError -> RemoteState.ServerError
     }
   }
@@ -135,6 +138,7 @@ class ProxyCourseRepository(
         CourseLoadResult.Offline
       }
       is ApiResult.RateLimited -> CourseLoadResult.RateLimited
+      is ApiResult.NotFound -> CourseLoadResult.Empty
       is ApiResult.ServerError -> CourseLoadResult.ServerError(res.message)
     }
   }
@@ -147,6 +151,7 @@ class ProxyCourseRepository(
       }
       is ApiResult.Offline -> RemoteState.Offline
       is ApiResult.RateLimited -> RemoteState.RateLimited
+      is ApiResult.NotFound -> RemoteState.Empty
       is ApiResult.ServerError -> RemoteState.ServerError
     }
 
