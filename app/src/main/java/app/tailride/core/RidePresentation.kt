@@ -4,7 +4,7 @@ fun RideResult.outcomeHeadline(): String =
   when (endReason) {
     EndReason.FINISHED -> "Finished the ride"
     EndReason.CRASH -> "Crashed at ${survivalPct}%"
-    EndReason.CHASM -> "Dropped at ${survivalPct}%"
+    EndReason.CHASM -> "Crashed at ${survivalPct}%"
     EndReason.STALL -> "Lost momentum at ${survivalPct}%"
   }
 
