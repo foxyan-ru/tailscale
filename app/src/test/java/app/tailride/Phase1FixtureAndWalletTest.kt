@@ -1,6 +1,7 @@
 package app.tailride
 
 import app.tailride.core.TimeRange
+import app.tailride.core.WalletResult
 import app.tailride.ui.theme.assetAccentForKey
 import app.tailride.wallet.PendingMwaWalletService
 import java.io.File
