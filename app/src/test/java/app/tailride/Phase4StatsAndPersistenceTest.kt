@@ -222,6 +222,7 @@ class Phase4StatsAndPersistenceTest {
     assertEquals(original.verdict, restored.verdict)
     assertEquals(original.survivalPct, restored.survivalPct)
     assertEquals(original.points, restored.points)
+    assertTrue(restored.fullRangeStats)
     assertEquals(original.endReason, restored.endReason)
     assertEquals(original.hazardsCleared, restored.hazardsCleared)
     assertEquals(original.hazardsTotal, restored.hazardsTotal)

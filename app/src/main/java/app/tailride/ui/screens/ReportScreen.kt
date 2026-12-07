@@ -338,7 +338,15 @@ private fun ReportContent(
               .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text("Market pattern · over ${result.range.fullRangeLabel()}", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+            Text(
+              if (result.fullRangeStats) {
+                "Market pattern · over ${result.range.fullRangeLabel()}"
+              } else {
+                "Market pattern · saved ride"
+              },
+              style = MaterialTheme.typography.labelSmall,
+              color = StarDust3,
+            )
             Spacer(modifier = Modifier.width(8.dp))
             Text(result.verdict.title, style = MaterialTheme.typography.labelMedium, color = verdictAccent)
           }
@@ -390,7 +398,9 @@ private fun ReportContent(
         val boughtLossInt = result.worstFromStartPct?.roundToInt()
         val underwaterInt = result.daysUnderwaterPct.roundToInt()
         Text(
-          text = "Stats over ${result.range.fullRangeLabel()}",
+          text =
+            if (result.fullRangeStats) "Stats over ${result.range.fullRangeLabel()}"
+            else "Saved stats from this ride",
           style = MaterialTheme.typography.labelLarge,
           color = StarDust3,
         )

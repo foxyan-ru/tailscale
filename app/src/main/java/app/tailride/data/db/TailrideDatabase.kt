@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
   entities = [RideHistoryEntity::class, CourseCacheEntity::class, PaperPositionEntity::class],
-  version = 5,
+  version = 6,
   exportSchema = false,
 )
 abstract class TailrideDatabase : RoomDatabase() {
@@ -114,6 +114,17 @@ abstract class TailrideDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_5_6 =
+      object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          // Existing records contain the old ridden-only stats and cannot be recomputed
+          // without their original price-bin snapshots.
+          db.execSQL(
+            "ALTER TABLE `ride_history` ADD COLUMN `fullRangeStats` INTEGER NOT NULL DEFAULT 0",
+          )
+        }
+      }
+
     @Volatile private var instance: TailrideDatabase? = null
 
     fun getInstance(context: Context): TailrideDatabase =
@@ -125,7 +136,7 @@ abstract class TailrideDatabase : RoomDatabase() {
                 TailrideDatabase::class.java,
                 "tailride.db",
               )
-              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
               .build()
               .also { instance = it }
         }

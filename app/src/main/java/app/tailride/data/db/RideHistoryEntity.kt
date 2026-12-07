@@ -46,6 +46,7 @@ data class RideHistoryEntity(
   val isSampleSnapshot: Boolean,
   val snapshotDateLabel: String?,
   val onchainDataPresent: Boolean,
+  @ColumnInfo(defaultValue = "0") val fullRangeStats: Boolean = false,
 ) {
   fun toRideResult(): RideResult {
     val kind =
@@ -85,6 +86,7 @@ data class RideHistoryEntity(
       isSampleSnapshot = isSampleSnapshot,
       snapshotDateLabel = snapshotDateLabel,
       onchainDataPresent = onchainDataPresent,
+      fullRangeStats = fullRangeStats,
     )
   }
 
@@ -125,6 +127,7 @@ data class RideHistoryEntity(
         isSampleSnapshot = result.isSampleSnapshot,
         snapshotDateLabel = result.snapshotDateLabel,
         onchainDataPresent = result.onchainDataPresent,
+        fullRangeStats = result.fullRangeStats,
       )
   }
 }

@@ -270,6 +270,8 @@ data class RideResult(
   val terrainX: FloatArray = FloatArray(0),
   val terrainY: FloatArray = FloatArray(0),
   val worstFromStartPct: Double? = null,
+  // False only for history rows saved before market statistics were switched to the full range.
+  val fullRangeStats: Boolean = true,
 )
 
 sealed interface WalletState {
