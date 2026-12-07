@@ -4,6 +4,7 @@ import app.tailride.core.PaperPosition
 import app.tailride.data.db.PaperPositionEntity
 import app.tailride.wallet.PaperTradeMessageBuilder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +38,30 @@ class Phase7PaperTradeTest {
     assertThrows(IllegalArgumentException::class.java) {
       PaperTradeMessageBuilder.build("coin:bitcoin", 50.0, 0.0, 1_700_000_000L, courseHash)
     }
+  }
+
+  @Test
+  fun localPaperPositionPersistsWithoutAnOnchainSignature() {
+    val local =
+      PaperPosition(
+        positionId = "local-position-1",
+        assetKey = "coin:bitcoin",
+        assetName = "Bitcoin",
+        assetSymbol = "BTC",
+        usdAmount = 50.0,
+        entryPriceUsd = 100_000.0,
+        quantity = 0.0005,
+        courseHash = "d".repeat(64),
+        signature = null,
+        createdAtUnix = 1_700_000_001L,
+      )
+
+    assertNull(local.explorerUrl)
+    val restored = PaperPositionEntity.fromDomain(local).toDomain()
+    assertNull(restored.signature)
+    assertNull(restored.explorerUrl)
+    assertEquals(local.positionId, restored.positionId)
+    assertEquals(local.quantity, restored.quantity, 1e-9)
   }
 
   @Test
