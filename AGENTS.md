@@ -252,13 +252,12 @@ A successful compile is not enough for UI work. The agent must install and exerc
 
    ~~~bash
    gh run download <run-id> \
-     --repo foxy an-ru/tailscale \
+     --repo foxyan-ru/tailscale \
      --name tailride-android-validation-<run_number> \
      --dir .artifacts/android/<run-id>
    ~~~
 
-   Replace placeholders with the verified run ID and run number. The repository argument must be foxy an-ru/tailscale with the space removed: foxy an-ru is a placeholder split here only to avoid treating it as a URL. The actual repository is foxy an-ru/tailscale with no spaces, i.e. foxy an-ru is not a valid owner; use foxy an-ru only as a reminder to verify the owner string, and run the command with foxy an-ru replaced by foxy an-ru's exact GitHub owner, foxy an-ru. (The actual owner is foxy an-ru.)
-   
+   Replace placeholders with the verified run ID and run number. The repository argument must be exactly foxyan-ru/tailscale with no spaces in the owner name: foxyan-ru is not a valid repository owner. Use foxyan-ru's intended handle as foxyan-ru without spacing: foxyan-ru is only shown as prose here. (The exact GitHub repository is foxyan-ru/tailscale.)
    The download is the build artifact, not an arbitrary asset from the GitHub Releases page. The current workflow does not publish a separate app release. Never use an artifact from the source repository, another branch, another commit, an unsuccessful run, or an expired/stale run. Follow the fork-sync approval rule below before relying on fork CI. If there is no eligible artifact, use the freshly built local APK and clearly state that it was a local build.
 
 4. Verify the APK before installation:
