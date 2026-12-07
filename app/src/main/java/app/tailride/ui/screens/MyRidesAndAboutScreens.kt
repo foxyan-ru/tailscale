@@ -404,7 +404,7 @@ private fun SavedRideRow(
           overflow = TextOverflow.Ellipsis,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(ride.verdict.title, style = MaterialTheme.typography.labelSmall, color = verdictAccent, maxLines = 1)
+          Text(if (ride.fullRangeStats) ride.verdict.title else "Saved ${ride.verdict.title}", style = MaterialTheme.typography.labelSmall, color = verdictAccent, maxLines = 1)
           Text("${ride.asset.symbol} on $dateLabel", style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
