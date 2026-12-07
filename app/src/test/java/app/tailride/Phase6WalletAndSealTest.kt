@@ -91,6 +91,12 @@ Issued At: 2026-12-06T12:00:00Z"""
     )
   }
 
+  @Test
+  fun `MWA identity uses an absolute dapp uri and a relative icon path`() {
+    assertTrue(java.net.URI(SeekerConstants.IDENTITY_URI).isAbsolute)
+    assertFalse(java.net.URI(SeekerConstants.IDENTITY_ICON_PATH).isAbsolute)
+  }
+
   private fun hexToBytes(value: String): ByteArray =
     value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }

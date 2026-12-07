@@ -23,7 +23,7 @@ object SeekerConstants {
 
   // MWA dApp ConnectionIdentity metadata.
   const val IDENTITY_URI = "https://tailride.app"
-  const val IDENTITY_ICON_PATH = "https://tailride.app/favicon.ico"
+  const val IDENTITY_ICON_PATH = "favicon.ico"
   const val IDENTITY_NAME = "Tailride"
   const val SIWS_DOMAIN = "tailride.app"
   const val SIWS_STATEMENT = "Sign in to Tailride"
