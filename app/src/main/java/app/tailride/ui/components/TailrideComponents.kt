@@ -646,10 +646,18 @@ fun ConnectWalletChip(
 @Composable
 fun WalletSheet(
   walletState: WalletState.Connected,
+  balanceLamports: Long?,
+  isBalanceLoading: Boolean,
+  isAirdropping: Boolean,
+  airdropMessage: String?,
+  airdropFailed: Boolean,
+  onRefreshBalance: () -> Unit,
+  onGetDevnetSol: () -> Unit,
   onDismiss: () -> Unit,
   onDisconnect: () -> Unit,
 ) {
   val clipboard = LocalClipboardManager.current
+  val uriHandler = LocalUriHandler.current
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     containerColor = StarDust9,
@@ -659,16 +667,8 @@ fun WalletSheet(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Text(
-        text = "Wallet connected",
-        style = MaterialTheme.typography.headlineSmall,
-        color = MoonLight,
-      )
-      Text(
-        text = "Solana address",
-        style = MaterialTheme.typography.labelMedium,
-        color = StarDust3,
-      )
+      Text("Wallet connected", style = MaterialTheme.typography.headlineSmall, color = MoonLight)
+      Text("Solana address", style = MaterialTheme.typography.labelMedium, color = StarDust3)
       Surface(
         shape = RoundedCornerShape(14.dp),
         color = MoonNight,
@@ -684,19 +684,61 @@ fun WalletSheet(
           OutlinedButton(
             onClick = { clipboard.setText(AnnotatedString(walletState.address)) },
             modifier = Modifier.defaultMinSize(minHeight = 44.dp),
-          ) {
-            Text("Copy address")
-          }
+          ) { Text("Copy address") }
         }
       }
+
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text("Network", color = StarDust3, style = MaterialTheme.typography.bodyMedium)
-        Text("Devnet network", color = MoonLight, style = MaterialTheme.typography.labelMedium)
+        Surface(
+          shape = CircleShape,
+          color = Sky.blendWithMoonNight(0.14f),
+          border = BorderStroke(1.dp, Sky),
+        ) {
+          Text(
+            "Devnet",
+            color = Sky,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+          )
+        }
       }
+
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MoonNight,
+        border = BorderStroke(1.dp, StarDust7),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("SOL balance", color = StarDust3, style = MaterialTheme.typography.labelMedium)
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            val balanceLabel =
+              when {
+                isBalanceLoading -> "Checking balance…"
+                balanceLamports == null -> "Unavailable"
+                else -> String.format(Locale.US, "%.4f SOL", balanceLamports / 1_000_000_000.0)
+              }
+            Text(
+              balanceLabel,
+              color = MoonLight,
+              style = MaterialTheme.typography.titleMedium.tabular,
+            )
+            TextButton(onClick = onRefreshBalance, enabled = !isBalanceLoading) {
+              Text("Refresh")
+            }
+          }
+        }
+      }
+
       if (walletState.isSeekerHolder) {
         Surface(
           shape = CircleShape,
@@ -711,13 +753,46 @@ fun WalletSheet(
           )
         }
       }
+
+      Button(
+        onClick = onGetDevnetSol,
+        enabled = !isAirdropping,
+        colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+      ) {
+        if (isAirdropping) {
+          CircularProgressIndicator(
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(18.dp),
+            color = MoonNight,
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(if (isAirdropping) "Requesting 1 SOL…" else "Get devnet SOL")
+      }
+
+      airdropMessage?.let { message ->
+        Text(
+          text = message,
+          color = if (airdropFailed) Tongue else GeckoGreen,
+          style = MaterialTheme.typography.bodySmall,
+        )
+      }
+      if (airdropFailed) {
+        OutlinedButton(
+          onClick = {
+            clipboard.setText(AnnotatedString(walletState.address))
+            uriHandler.openUri("https://faucet.solana.com")
+          },
+          modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text("Copy address & open faucet") }
+      }
+
       Button(
         onClick = onDisconnect,
         colors = ButtonDefaults.buttonColors(containerColor = Tongue, contentColor = MoonLight),
         modifier = Modifier.fillMaxWidth().height(50.dp),
-      ) {
-        Text("Disconnect wallet")
-      }
+      ) { Text("Disconnect wallet") }
     }
   }
 }
@@ -725,14 +800,38 @@ fun WalletSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
+  val uriHandler = LocalUriHandler.current
   ModalBottomSheet(onDismissRequest = onDismiss, containerColor = StarDust9, contentColor = MoonLight) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Text("Connect the demo wallet", style = MaterialTheme.typography.headlineSmall, color = MoonLight)
       Text(
-        "This demo uses the Fake Wallet on Solana Devnet. It needs test SOL before it can seal a ride or make a paper buy. Open the wallet, request an airdrop, then come back here. No real money is involved.",
+        "You need a Solana wallet app to sign rides",
+        style = MaterialTheme.typography.headlineSmall,
+        color = MoonLight,
+      )
+      Text(
+        "1. Install a Solana wallet app that supports Mobile Wallet Adapter (MWA).",
+        style = MaterialTheme.typography.bodyMedium,
+        color = StarDust3,
+      )
+      Text(
+        "For testing, install the Mock MWA Wallet.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MoonLight,
+      )
+      TextButton(
+        onClick = { uriHandler.openUri("https://github.com/solana-mobile/mock-mwa-wallet") },
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
+      ) { Text("Open Mock MWA Wallet on GitHub") }
+      Text(
+        "2. Set a screen lock PIN on the emulator in Android Settings.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = StarDust3,
+      )
+      Text(
+        "3. Come back to Tailride and tap Connect.",
         style = MaterialTheme.typography.bodyMedium,
         color = StarDust3,
       )
@@ -740,10 +839,11 @@ fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
         onClick = onRetry,
         colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
         modifier = Modifier.fillMaxWidth().height(52.dp),
-      ) { Text("Try connecting again", style = MaterialTheme.typography.titleMedium) }
-      TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
-        Text("Not now", color = StarDust3)
-      }
+      ) { Text("Connect", style = MaterialTheme.typography.titleMedium) }
+      TextButton(
+        onClick = onDismiss,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+      ) { Text("Not now", color = StarDust3) }
     }
   }
 }
