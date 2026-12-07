@@ -65,6 +65,8 @@ import app.tailride.core.EndReason
 import app.tailride.core.HazardType
 import app.tailride.core.LoadedCourse
 import app.tailride.core.RideResult
+import app.tailride.core.outcomeHeadline
+import app.tailride.core.pointCountLabel
 import app.tailride.core.TailrideConstants
 import app.tailride.core.TimeRange
 import app.tailride.core.WalletState
@@ -385,6 +387,7 @@ fun RideScreen(
   loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
   onBack: () -> Unit,
   onRideCompleted: (RideResult) -> Unit,
+  onRideAgain: () -> Unit,
   onRidePersisted: (RideResult) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
@@ -431,6 +434,7 @@ fun RideScreen(
           rookieAssist = rookieAssist,
           hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
           onBack = onBack,
+          onRideAgain = onRideAgain,
           onRideCompleted = onRideCompleted,
           onRidePersisted = onRidePersisted,
           modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -454,6 +458,7 @@ private fun RidePlayfield(
   rookieAssist: Boolean,
   hasGoldenRiderUnlocked: Boolean,
   onBack: () -> Unit,
+  onRideAgain: () -> Unit,
   onRideCompleted: (RideResult) -> Unit,
   onRidePersisted: (RideResult) -> Unit,
   modifier: Modifier = Modifier,
@@ -647,8 +652,10 @@ private fun RidePlayfield(
             } else {
               session.terrain.binForX(visualState.snapshot.px)
             }
-          val riddenStats = Stats.computeRiddenPriceStats(course, endBin)
-          val verdict = Stats.computeVerdict(course, riddenStats, reason)
+          // Pattern and market statistics describe the entire selected chart range.
+          val fullRangeStats = course.stats
+          val verdict = Stats.computeVerdict(course, fullRangeStats, reason)
+          // Hazard progress remains tied to the portion of the course the rider reached.
           val hazardRecap = Stats.computeHazardRecap(course, endBin, reason)
           val completedRide =
             RideResult(
@@ -658,10 +665,10 @@ private fun RidePlayfield(
               rookieAssist = rookieAssist,
               survivalPct = session.survivalPct,
               verdict = verdict,
-              maxDropPct = riddenStats.maxDrawdownPct,
-              riddenReturnPct = riddenStats.returnPct,
-              daysUnderwaterPct = riddenStats.daysUnderwaterPct,
-              bestMovePct = riddenStats.bestBinMovePct,
+              maxDropPct = fullRangeStats.maxDrawdownPct,
+              riddenReturnPct = fullRangeStats.returnPct,
+              daysUnderwaterPct = fullRangeStats.daysUnderwaterPct,
+              bestMovePct = fullRangeStats.bestBinMovePct,
               hazardsCleared = hazardRecap.cleared,
               hazardsTotal = hazardRecap.total,
               hasLiquidityDrops = hazardRecap.hasLiquidityDrops,
@@ -684,7 +691,7 @@ private fun RidePlayfield(
               onchainDataPresent = loaded.onchainDataPresent,
               terrainX = course.x,
               terrainY = course.y,
-              worstFromStartPct = riddenStats.worstFromStartPct,
+              worstFromStartPct = fullRangeStats.worstFromStartPct,
             )
           onRidePersisted(completedRide)
           finishedResult = completedRide
@@ -1073,7 +1080,7 @@ private fun RidePlayfield(
                   Spacer(modifier = Modifier.width(6.dp))
                 }
                 Text(
-                  text = "$hudPoints pts",
+                  text = pointCountLabel(hudPoints),
                   style = MaterialTheme.typography.labelMedium.tabular,
                   color = MoonLight,
                 )
@@ -1184,7 +1191,19 @@ private fun RidePlayfield(
           modifier = Modifier.padding(20.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          if (reduceMotion && result.endReason == EndReason.FINISHED) {
+          if (result.survivalPct < 3) {
+            Text(
+              text = "That one ended at the start. Try again.",
+              style = MaterialTheme.typography.headlineSmall,
+              color = MoonLight,
+            )
+            TailrideButton(
+              text = "Ride again",
+              onClick = onRideAgain,
+              testTag = "ride_again_after_early_end_button",
+            )
+          } else {
+            if (reduceMotion && result.endReason == EndReason.FINISHED) {
             Surface(
               shape = CircleShape,
               color = GeckoGreen.blendWithMoonNight(0.24f),
@@ -1198,27 +1217,33 @@ private fun RidePlayfield(
               )
             }
           }
-          Text(
-            text = result.verdict.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = if (result.endReason == EndReason.FINISHED) BrightGreen else Tongue,
-          )
-          Text(
-            text = result.endMessage ?: result.verdict.summary,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MoonLight,
-          )
-          Text(
-            text = "Survived ${result.survivalPct}% · ${result.points} pts · ${result.perfectLandings} perfect landings",
-            style = MaterialTheme.typography.labelMedium.tabular,
-            color = StarDust3,
-          )
-          Spacer(modifier = Modifier.height(4.dp))
-          TailrideButton(
-            text = "See ride report",
-            onClick = { onRideCompleted(result) },
-            testTag = "ride_view_report_button",
-          )
+            Text(
+              text = result.outcomeHeadline(),
+              style = MaterialTheme.typography.headlineMedium,
+              color = if (result.endReason == EndReason.FINISHED) BrightGreen else Tongue,
+            )
+            Text(
+              text = result.verdict.title,
+              style = MaterialTheme.typography.labelLarge,
+              color = StarDust3,
+            )
+            Text(
+              text = result.endMessage ?: result.verdict.summary,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MoonLight,
+            )
+            Text(
+              text = "You rode ${result.survivalPct}% of it. · ${pointCountLabel(result.points)} · ${result.perfectLandings} perfect landings",
+              style = MaterialTheme.typography.labelMedium.tabular,
+              color = StarDust3,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            TailrideButton(
+              text = "See ride report",
+              onClick = { onRideCompleted(result) },
+              testTag = "ride_view_report_button",
+            )
+          }
         }
       }
     }

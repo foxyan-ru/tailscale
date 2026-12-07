@@ -78,7 +78,7 @@ object Stats {
     endReason: EndReason,
   ): RideVerdict {
     val endsInCollapse = course.hazards.any { it.type == HazardType.END_OF_LINE }
-    if (endReason == EndReason.CHASM && endsInCollapse) {
+    if (endsInCollapse) {
       return RideVerdict.RUG_SHAPED
     }
 

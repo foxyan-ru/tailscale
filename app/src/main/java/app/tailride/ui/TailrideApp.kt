@@ -350,6 +350,12 @@ fun TailrideApp(viewModel: MainViewModel) {
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             loadCourse = viewModel::loadCourse,
             onBack = { navController.popBackStack() },
+            onRideAgain = {
+              navController.navigate(TailrideRoutes.ride(assetKey, range, assistEnabled, mystery)) {
+                popUpTo(TailrideRoutes.RIDE) { inclusive = true }
+                launchSingleTop = true
+              }
+            },
             onRidePersisted = viewModel::recordCompletedRide,
             onRideCompleted = { result ->
               navController.navigate(TailrideRoutes.report(result.rideId)) {

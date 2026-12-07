@@ -53,7 +53,12 @@ object Tuning {
   const val MUD_FRICTION = 0.25f
   const val BOOST_IMPULSE = 220f
   const val MIN_SPEED = 60f
-  const val STALL_SECONDS = 2.0f
+  const val STALL_SECONDS = 4.0f
+  const val ROOKIE_STALL_SECONDS = 8.0f
+  const val STALL_PROTECTION_PROGRESS = 0.15f
+  const val FLAT_SLOPE_THRESHOLD_DEG = 2.0f
+  const val AUTO_PUSH_ACCELERATION = 90f
+  const val AUTO_PUSH_SPEED_MARGIN = 12f
   const val CRASH_ANGLE_DEG = 50f
   const val PERFECT_LANDING_DEG = 12f
   const val LANDING_ENERGY_LOSS = 0.05f

@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailride.core.PaperPosition
 import app.tailride.core.RideResult
+import app.tailride.core.outcomeHeadline
+import app.tailride.core.pointCountLabel
 import app.tailride.core.RideVerdict
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseTerrainPreview
@@ -384,12 +386,7 @@ private fun SavedRideRow(
       )
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
-          text = when (ride.endReason) {
-            app.tailride.core.EndReason.FINISHED -> "You made it to the finish"
-            app.tailride.core.EndReason.CRASH -> "Crashed at ${ride.survivalPct}%"
-            app.tailride.core.EndReason.CHASM -> "Dropped at ${ride.survivalPct}%"
-            app.tailride.core.EndReason.STALL -> "Stopped at ${ride.survivalPct}%"
-          },
+          text = ride.outcomeHeadline(),
           style = MaterialTheme.typography.titleMedium,
           color = if (isCrash) HazardRed else BrightGreen,
           maxLines = 1,
@@ -407,9 +404,9 @@ private fun SavedRideRow(
           Text("${ride.asset.symbol} on $dateLabel", style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(text = "${ride.survivalPct}% survived", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) HazardRed else BrightGreen)
+          Text(text = "You rode ${ride.survivalPct}% of it", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) HazardRed else BrightGreen)
           if (ride.sealedSignature != null) Text("Sealed", style = MaterialTheme.typography.labelSmall, color = BrightGreen)
-          Text("${ride.points} points", style = MaterialTheme.typography.labelSmall.tabular, color = StarDust3)
+          Text(pointCountLabel(ride.points), style = MaterialTheme.typography.labelSmall.tabular, color = StarDust3)
         }
       }
     }
