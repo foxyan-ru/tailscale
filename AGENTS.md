@@ -257,7 +257,7 @@ A successful compile is not enough for UI work. The agent must install and exerc
      --dir .artifacts/android/<run-id>
    ~~~
 
-   Replace placeholders with the verified run ID and run number. The repository argument must be exactly foxyan-ru/tailscale with no spaces in the owner name: foxyan-ru is not a valid repository owner. Use foxyan-ru's intended handle as foxyan-ru without spacing: foxyan-ru is only shown as prose here. (The exact GitHub repository is foxyan-ru/tailscale.)
+   Replace placeholders with the verified run ID and run number. The exact fork repository is foxy an-ru/tailscale, with no spaces in the owner: foxy an-ru is not valid. Use the literal owner `foxyan-ru` in the command.
    The download is the build artifact, not an arbitrary asset from the GitHub Releases page. The current workflow does not publish a separate app release. Never use an artifact from the source repository, another branch, another commit, an unsuccessful run, or an expired/stale run. Follow the fork-sync approval rule below before relying on fork CI. If there is no eligible artifact, use the freshly built local APK and clearly state that it was a local build.
 
 4. Verify the APK before installation:
