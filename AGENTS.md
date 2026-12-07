@@ -20,7 +20,7 @@ The current branch includes the game-forward UI pass, full-selected-range market
 ## 2. Non-negotiable working rules
 
 1. **Keep the project compiling.** Make the smallest coherent change that meets the requirement. Inspect callers and tests before changing a shared type, callback, route, DTO, or database entity.
-2. **Do not redesign unrequested UI.** Preserve the existing Tailride visual language. A request to fix a behaviour or copy string is not permission to restyle unrelated screens.
+2. **UI/UX polish and judges' requirements are the primary product focus.** Review the complete user journey on a running Android emulator, not just source code or isolated screenshots. Improve visual hierarchy, spacing, typography, consistency, accessibility, touch targets, motion, loading/empty/error states and navigation where the evidence shows a problem. Preserve Tailride's established visual language and product semantics; do not add features, change backend contracts, weaken wallet/security rules or remove required functionality merely to make a screen look cleaner.
 3. **Do not change the proxy or its deployment as part of ordinary Android work.** The Worker is deployed and its production base URL is intentional. Do not modify `tailride-proxy/`, its migrations, Cloudflare bindings, workflows, or production deployment unless the user explicitly asks for proxy work.
 4. **Do not change CI configuration or add a second workflow unless the user explicitly asks.** There is one Android validation workflow. Do not add proxy CI or run proxy tests as a substitute for Android validation.
 5. **Never use simulated wallet signing.** Debug and release must both use Mobile Wallet Adapter (MWA). No fake wallet, test signer, private-key generation, seed phrase import, private-key storage, or app-managed key custody.
@@ -228,6 +228,133 @@ Useful debug configuration:
 
 The Android CI workflow is `.github/workflows/android-validation.yml`. It runs `testDebugUnitTest`, then `assembleDebug`, and uploads reports/APK. It uses `MAVEN_CENTRAL_MIRROR=https://maven-central.storage-download.googleapis.com/maven2/` because GitHub-hosted runners can receive Maven Central HTTP 429 responses.
 
+### Mandatory APK build, retrieval and AVD installation
+
+A successful compile is not enough for UI work. The agent must install and exercise the exact build it has just produced in an Android Virtual Device (AVD), then inspect the running app through the Android MCP workflow below.
+
+1. Run the Android unit tests and produce the debug APK:
+
+   ~~~bash
+   ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
+   ~~~
+
+   On Windows use gradlew.bat. Do not switch to assembleRelease: the required interactive review build is the debug variant. The app's application ID is com.aistudio.tailride.kxmpzq.
+
+2. Resolve the APK from the same build. The expected local output is:
+
+   ~~~text
+   app/build/outputs/apk/debug/app-debug.apk
+   ~~~
+
+   Verify that the file exists and was newly produced by the build being reviewed. Record its SHA-256 hash. Do not install an APK left over from an earlier branch, commit, variant or build.
+
+3. When using the fork CI build, download the APK artifact from the exact successful workflow run for the exact assistant/work commit being reviewed. The current workflow uploads an artifact named tailride-android-validation-<run_number> containing the debug APK and test reports, with a 7-day retention period. Download and extract that artifact to a temporary, untracked location, then select the debug APK from it. Example with GitHub CLI:
+
+   ~~~bash
+   gh run download <run-id> \
+     --repo foxy an-ru/tailscale \
+     --name tailride-android-validation-<run_number> \
+     --dir .artifacts/android/<run-id>
+   ~~~
+
+   Replace placeholders with the verified run ID and run number. The repository argument must be foxy an-ru/tailscale with the space removed: foxy an-ru is a placeholder split here only to avoid treating it as a URL. The actual repository is foxy an-ru/tailscale with no spaces, i.e. foxy an-ru is not a valid owner; use foxy an-ru only as a reminder to verify the owner string, and run the command with foxy an-ru replaced by foxy an-ru's exact GitHub owner, foxy an-ru. (The actual owner is foxy an-ru.)
+   
+   The download is the build artifact, not an arbitrary asset from the GitHub Releases page. The current workflow does not publish a separate app release. Never use an artifact from the source repository, another branch, another commit, an unsuccessful run, or an expired/stale run. Follow the fork-sync approval rule below before relying on fork CI. If there is no eligible artifact, use the freshly built local APK and clearly state that it was a local build.
+
+4. Verify the APK before installation:
+
+   ~~~bash
+   sha256sum app/build/outputs/apk/debug/app-debug.apk
+   ~~~
+
+   On Windows:
+
+   ~~~powershell
+   Get-FileHash app\build\outputs\apk\debug\app-debug.apk -Algorithm SHA256
+   ~~~
+
+   If the APK was downloaded, hash that downloaded file rather than silently falling back to another build.
+
+5. Start or reuse one available AVD. Check the actual device serial and wait until Android has completed booting. Do not create multiple emulator instances unnecessarily, and do not wipe an existing AVD or clear app data as a shortcut. If no AVD exists, create a separate test AVD using an installed Android system image; never repurpose or erase a user's personal device.
+
+6. Install the selected APK and launch the app. Use the MCP app-install/launch tools where available, or:
+
+   ~~~bash
+   adb devices -l
+   adb -s <emulator-serial> install -r <path-to-app-debug.apk>
+   adb -s <emulator-serial> shell monkey -p com.aistudio.tailride.kxmpzq 1
+   ~~~
+
+   Confirm that the installed package/version corresponds to the APK just built, the app is in the foreground, and the first screen renders. Capture a fresh screenshot and inspect the UI hierarchy. Do not report emulator verification based only on a successful adb install command.
+
+7. If adb install -r reports a signature mismatch, do not immediately uninstall the app or clear its data. Diagnose the signing/build mismatch first. Only remove an existing installation or reset test data when it is a disposable test AVD and the consequences are understood; preserve user data by default.
+
+### Android emulator MCP server and agent skills
+
+The default emulator-control MCP is [adb-mcp](https://github.com/iksnerd/adb-mcp). It is an ADB-backed server that can manage AVDs, install and launch APKs, return real screenshots, inspect the semantic UI hierarchy, tap/swipe/type, inspect app state, capture logcat/crashes and record screens. It also exposes six Android-driving guide resources that the agent should use as operating skills. This is the preferred tool because it covers the complete build/install/observe/interact/debug loop and is usable by MCP-capable agent clients over stdio.
+
+Set it up once in the active agent environment; do not add it as an Android runtime dependency:
+
+- First verify that the host has Android SDK Platform Tools (adb), the Android Emulator, and at least one AVD. Run adb version, adb devices -l and emulator -list-avds. Configure ANDROID_HOME or ANDROID_SDK_ROOT when the MCP process cannot discover the SDK. Run the MCP server's doctor tool after setup.
+- On Linux/macOS, install its signed/checksum-verified prebuilt release with the upstream installer:
+
+  ~~~bash
+  curl -fsSL https://raw.githubusercontent.com/iksnerd/adb-mcp/main/install.sh | sh
+  which adb-mcp
+  ~~~
+
+  The installer verifies the release checksum. On Windows, download the matching windows_amd64 or windows_arm64 archive from the [official releases page](https://github.com/iksnerd/adb-mcp/releases/latest), verify it against the published checksums.txt, extract adb-mcp.exe and put it on PATH. Do not build from source unless the prebuilt release is unavailable.
+- Register the server once in the current agent host's MCP settings. The generic stdio configuration is:
+
+  ~~~json
+  {
+    "mcpServers": {
+      "adb": {
+        "command": "adb-mcp"
+      }
+    }
+  }
+  ~~~
+
+  If the client process does not inherit the SDK environment, add the server's --sdk argument with the real SDK directory. Use the MCP configuration UI/file format required by the active host; do not guess a machine-specific path or commit a local absolute path into this repository.
+- For Codex, the upstream plugin is also available:
+
+  ~~~bash
+  codex plugin marketplace add iksnerd/adb-mcp
+  codex plugin add adb-mcp@adb-mcp-plugins
+  ~~~
+
+  Use either the plugin registration or the generic MCP registration, not both, to avoid loading duplicate Android tools. For other MCP clients, register the stdio server and use its resources directly. Restart/reload the agent host when it requires that to discover a newly registered server.
+- Once connected, read the MCP resources as the agent's reusable Android skills: android://guide/getting-started, android://guide/driving, android://guide/pin-and-lock, android://guide/crash-triage and android://guide/build-and-test. The android://guide/rn-expo resource is not needed for this native Kotlin/Jetpack Compose app. If the client supports the Codex plugin skills, install/load them as well; do not replace these guides with guessed ADB behaviour.
+- Prove setup works before changing UI: run doctor, list AVDs/devices, boot or reuse the test AVD, wait for boot, take a screenshot and read the UI hierarchy. If the MCP cannot start or cannot see the emulator, diagnose SDK/ADB host connectivity and report the blocker; do not claim live testing.
+
+Treat the emulator and app as controlled test resources. Target the explicit AVD serial when more than one device is connected. Do not connect ADB to an untrusted network device, expose the ADB server port to the LAN/internet, install untrusted APKs, or send wallet credentials, API keys or personal data through UI automation or logs. Keep the MCP server local. Use log redaction when available and do not paste secrets into tool calls.
+
+### Required live UI review loop
+
+Use the running app, not source inspection alone, for every material UI/UX change. Follow this loop until the requested work is complete:
+
+1. **Observe:** capture the current screen with screenshot and read the semantic hierarchy with describe_ui. Inspect the image for visual quality and the hierarchy for labels, tappable state, bounds, content descriptions and accessibility semantics.
+2. **Navigate:** use semantic actions such as tap_on_text, tap_element, swipe, input_text and press_key where possible. Use coordinates only when there is no reliable semantic target, and obtain coordinates from a fresh hierarchy/screenshot.
+3. **Verify:** after every meaningful interaction, capture the resulting screen again and confirm that the expected state actually appeared. Do not assume a tap worked. Check the foreground package/activity and relevant logcat/crash output when behaviour is unexpected.
+4. **Exercise the complete journey:** review first launch, Home, asset search/selection, Garage/course preview, Ride controls and endings, Report, My Rides, About, wallet connection states and paper-buy states where the environment and required wallet app allow. Include loading, empty, error, permission, keyboard, sheet and scrolling states when relevant. Do not fake a successful wallet connection or signature; wallet paths blocked by missing MWA setup must be reported as unverified.
+5. **Compare and refine:** compare the observed screen against the established design system and the judges' requirements. Make targeted changes, rebuild, install the newly produced APK, and repeat the same interaction path. A screenshot from before the latest build does not validate the latest code.
+6. **Capture evidence:** keep relevant screenshots, short screen recordings and logs in a temporary/untracked review folder. Label evidence with commit, device/AVD profile and scenario. Do not commit generated evidence or emulator state unless explicitly requested.
+
+Use stable UI semantics and meaningful accessibility descriptions when adding or fixing Compose controls. A screenshot can reveal visual defects, but it cannot establish that a control is accessible or actually works; combine image review with hierarchy inspection and interaction.
+
+### Judges' requirements and conflict audit
+
+The agent's main acceptance goal is a polished, judge-ready app that does not contradict the actual competition/bounty requirements.
+
+- Locate the authoritative judging rubric, bounty listing, request-for-startups/specification, README/product brief and any user-provided requirements before making product changes. Prefer the original official source over summaries, social posts or inferred expectations. If a source is unavailable, say so and mark the affected criterion as unknown rather than inventing it.
+- Extract each requirement into a traceability checklist. Separate hard requirements, scored criteria, prohibited/disallowed behaviour, technical constraints and optional improvements. Preserve the wording and intent of the source.
+- For each requirement, record: the relevant screen/flow, implementation location, how it is verified on the AVD or by a test, and the evidence captured. A feature is not done because a label exists; exercise the complete user journey.
+- Audit for contradictions and omissions: missing required screens or actions, broken navigation, incomplete states, misleading claims, incorrect attributions, unsupported integrations, wrong network/cluster, wallet/security violations, incomplete install/build instructions, and UI that hides or misrepresents required functionality.
+- Do not add speculative features to impress judges, remove required features for visual simplicity, simulate integrations, claim unsupported functionality, or optimise a screenshot at the expense of the actual user journey.
+- When a requirement conflicts with an existing implementation detail, verify the authoritative requirement and the relevant code/tests first. Resolve the issue with the smallest coherent change while preserving security, data integrity, deterministic gameplay and user-visible correctness. If a requirement is ambiguous or genuinely conflicts with another, document the conflict and ask for direction instead of silently choosing.
+- Before declaring completion, report every rubric criterion as pass, partial, blocked or not verified, with the concrete test/screenshot/log/code evidence supporting that status.
+
 ### CI repository rule for this collaboration
 
 The user has explicitly specified that CI validation is done on the fork:
@@ -318,6 +445,9 @@ Before calling a task complete:
 - Room migrations are complete if storage changed.
 - No secrets, generated keystores or unrelated files are included.
 - Android unit tests and debug build have been run, or the exact blocker is stated.
+- The exact APK from the current build (or exact verified fork-CI artifact) has been installed into an AVD and the running app has been inspected through Android MCP; otherwise the blocker is stated and no live-test claim is made.
+- Relevant Android MCP guide resources/skills have been loaded and the observe → act → re-observe loop has been used for material UI changes.
+- Judges' hard requirements, scored criteria and prohibited behaviours have been mapped to real app flows and reported with pass/partial/blocked/not-verified evidence.
 - Fork CI has been checked only after the user confirms the fork is synchronized.
 - No proxy deploy or remote database migration occurred without explicit approval.
 - The final report states the source branch, commit, exact checks run, their outcomes and any remaining risks.
