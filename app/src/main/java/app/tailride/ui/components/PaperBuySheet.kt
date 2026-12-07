@@ -58,21 +58,18 @@ fun PaperBuySheet(
   onDismiss: () -> Unit,
   onConnectWallet: () -> Unit,
   onConfirm: suspend (Double, Double) -> PaperBuyOutcome,
-  onGetDevnetSol: suspend () -> Boolean,
 ) {
   var selectedUsd by remember { mutableStateOf(50.0) }
   var isConfirming by remember { mutableStateOf(false) }
-  var isAirdropping by remember { mutableStateOf(false) }
-  var needsDevnetSol by remember { mutableStateOf(false) }
   var message by remember { mutableStateOf<String?>(null) }
-  var transactionSignature by remember { mutableStateOf<String?>(null) }
+  var savedPosition by remember { mutableStateOf<app.tailride.core.PaperPosition?>(null) }
   val scope = rememberCoroutineScope()
   val uriHandler = LocalUriHandler.current
   val connected = walletState is WalletState.Connected
   val quantity = selectedUsd / entryPriceUsd
 
   ModalBottomSheet(
-    onDismissRequest = { if (!isConfirming && !isAirdropping) onDismiss() },
+    onDismissRequest = { if (!isConfirming) onDismiss() },
     containerColor = StarDust9,
     contentColor = MoonLight,
   ) {
@@ -118,7 +115,7 @@ fun PaperBuySheet(
       )
       Text(attribution, style = MaterialTheme.typography.labelSmall, color = StarDust3)
 
-      if (!connected && transactionSignature == null) {
+      if (!connected && savedPosition == null) {
         OutlinedButton(
           onClick = onConnectWallet,
           modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -127,47 +124,9 @@ fun PaperBuySheet(
         }
       }
 
-      if (needsDevnetSol && transactionSignature == null) {
-        Text(
-          "This Devnet wallet needs SOL for the network fee. Request test SOL, then press Confirm paper buy yourself.",
-          style = MaterialTheme.typography.bodySmall,
-          color = StarDust3,
-        )
-        OutlinedButton(
-          enabled = !isAirdropping,
-          onClick = {
-            if (!isAirdropping) {
-              isAirdropping = true
-              message = null
-              scope.launch {
-                try {
-                  val funded = onGetDevnetSol()
-                  message = if (funded) {
-                    needsDevnetSol = false
-                    "Devnet SOL is confirmed. Review the details and tap Confirm paper buy."
-                  } else {
-                    "The Devnet airdrop did not complete. Try again or use the Solana faucet."
-                  }
-                } catch (cancelled: CancellationException) {
-                  throw cancelled
-                } catch (error: Throwable) {
-                  message = error.message ?: "Could not request Devnet SOL."
-                } finally {
-                  isAirdropping = false
-                }
-              }
-            }
-          },
-          modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-          if (isAirdropping) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-          else Text("Get devnet SOL")
-        }
-      }
+      message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (savedPosition != null) GeckoGreen else Tongue) }
 
-      message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (needsDevnetSol) Tongue else GeckoGreen) }
-
-      transactionSignature?.let { signature ->
+      savedPosition?.let { position ->
         Surface(
           shape = RoundedCornerShape(14.dp),
           color = BrightGreen.copy(alpha = 0.10f),
@@ -176,17 +135,21 @@ fun PaperBuySheet(
         ) {
           Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Paper position saved", color = BrightGreen, style = MaterialTheme.typography.titleSmall)
-            Text(signature, color = MoonLight, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-            TextButton(onClick = { uriHandler.openUri("https://explorer.solana.com/tx/$signature?cluster=devnet") }) {
-              Text("View on Solana Explorer")
+            position.signature?.let { signature ->
+              Text(signature, color = MoonLight, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+              position.explorerUrl?.let { url ->
+                TextButton(onClick = { uriHandler.openUri(url) }) {
+                  Text("View on Solana Explorer")
+                }
+              }
             }
           }
         }
       }
 
-      if (transactionSignature == null) {
+      if (savedPosition == null) {
         Button(
-          enabled = connected && !isConfirming && !isAirdropping,
+          enabled = connected && !isConfirming,
           onClick = {
             if (!isConfirming) {
               isConfirming = true
@@ -195,16 +158,10 @@ fun PaperBuySheet(
                 try {
                   when (val outcome = onConfirm(selectedUsd, entryPriceUsd)) {
                     is PaperBuyOutcome.Success -> {
-                      transactionSignature = outcome.position.signature
-                      needsDevnetSol = false
-                      message = null
-                    }
-                    PaperBuyOutcome.NeedsDevnetSol -> {
-                      needsDevnetSol = true
-                      message = "Not enough Devnet SOL to pay the transaction fee."
+                      savedPosition = outcome.position
+                      message = outcome.notice
                     }
                     is PaperBuyOutcome.Failure -> {
-                      needsDevnetSol = false
                       message = outcome.message
                     }
                   }
@@ -235,9 +192,6 @@ fun PaperBuySheet(
         ) { Text("Done") }
       }
 
-      TextButton(onClick = { uriHandler.openUri("https://faucet.solana.com") }) {
-        Text("Solana Devnet faucet")
-      }
     }
   }
 }
