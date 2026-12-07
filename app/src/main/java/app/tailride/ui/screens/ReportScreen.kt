@@ -55,20 +55,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.tailride.core.RideResult
+import app.tailride.core.fullRangeLabel
+import app.tailride.core.outcomeHeadline
 import app.tailride.core.LeaderboardEntry
 import app.tailride.core.WalletState
 import app.tailride.data.RemoteState
 import app.tailride.ui.SealRideOutcome
-import app.tailride.ui.SealReceiptOutcome
 import app.tailride.ui.PaperBuyOutcome
 import app.tailride.ui.PaperPriceResult
-import app.tailride.core.RideVerdict
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.LeaderboardPanel
 import app.tailride.ui.components.PaperBuySheet
@@ -106,14 +105,6 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private fun rideOutcomeHeadline(result: RideResult): String =
-  when (result.endReason) {
-    app.tailride.core.EndReason.FINISHED -> "You reached the finish"
-    app.tailride.core.EndReason.CRASH -> "You crashed at ${result.survivalPct}%"
-    app.tailride.core.EndReason.CHASM -> "The track dropped at ${result.survivalPct}%"
-    app.tailride.core.EndReason.STALL -> "You stalled at ${result.survivalPct}%"
-  }
-
 @Composable
 fun ReportScreen(
   rideId: String,
@@ -121,11 +112,9 @@ fun ReportScreen(
   walletState: WalletState,
   onConnectWallet: () -> Unit,
   onSealRide: suspend (String) -> SealRideOutcome,
-  onRequestDevnetSol: suspend (String) -> SealReceiptOutcome,
   onLoadLeaderboard: suspend (String) -> RemoteState<List<LeaderboardEntry>>,
   onLoadPaperBuyPrice: suspend (String) -> PaperPriceResult,
   onPaperBuy: suspend (String, Double, Double) -> PaperBuyOutcome,
-  onGetDevnetSolForPaperBuy: suspend () -> Boolean,
   hasGoldenRiderUnlocked: Boolean,
   onRideAgain: (assetKey: String, rangeCode: String, rookieAssist: Boolean) -> Unit,
   onDone: () -> Unit,
@@ -170,11 +159,9 @@ fun ReportScreen(
     walletState = walletState,
     onConnectWallet = onConnectWallet,
     onSealRide = { onSealRide(rideId) },
-    onRequestDevnetSol = { onRequestDevnetSol(rideId) },
     onLoadLeaderboard = onLoadLeaderboard,
     onLoadPaperBuyPrice = onLoadPaperBuyPrice,
     onPaperBuy = { amount, price -> onPaperBuy(rideId, amount, price) },
-    onGetDevnetSolForPaperBuy = onGetDevnetSolForPaperBuy,
     hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
     onRideAgain = {
       onRideAgain(result.asset.assetKey, result.range.code, result.rookieAssist)
@@ -190,11 +177,9 @@ private fun ReportContent(
   walletState: WalletState,
   onConnectWallet: () -> Unit,
   onSealRide: suspend () -> SealRideOutcome,
-  onRequestDevnetSol: suspend () -> SealReceiptOutcome,
   onLoadLeaderboard: suspend (String) -> RemoteState<List<LeaderboardEntry>>,
   onLoadPaperBuyPrice: suspend (String) -> PaperPriceResult,
   onPaperBuy: suspend (Double, Double) -> PaperBuyOutcome,
-  onGetDevnetSolForPaperBuy: suspend () -> Boolean,
   hasGoldenRiderUnlocked: Boolean,
   onRideAgain: () -> Unit,
   onDone: () -> Unit,
@@ -211,14 +196,39 @@ private fun ReportContent(
     mutableStateOf<PaperPriceResult?>(null)
   }
   var showPaperBuySheet by remember(result.rideId) { mutableStateOf(false) }
+  var reopenPaperBuyAfterConnect by remember(result.rideId) { mutableStateOf(false) }
+  val endedAtStart = result.survivalPct < 3
 
-  LaunchedEffect(result.courseHash, isSealed) {
+  LaunchedEffect(result.courseHash, isSealed, endedAtStart) {
     leaderboardState =
-      if (result.courseHash.isBlank()) RemoteState.Empty
+      if (endedAtStart || result.courseHash.isBlank()) RemoteState.Empty
       else onLoadLeaderboard(result.courseHash)
   }
-  LaunchedEffect(result.asset.assetKey) {
-    paperPriceState = onLoadPaperBuyPrice(result.asset.assetKey)
+  LaunchedEffect(result.asset.assetKey, endedAtStart) {
+    if (!endedAtStart) paperPriceState = onLoadPaperBuyPrice(result.asset.assetKey)
+  }
+  LaunchedEffect(walletState, reopenPaperBuyAfterConnect) {
+    if (reopenPaperBuyAfterConnect && walletState is WalletState.Connected) {
+      reopenPaperBuyAfterConnect = false
+      showPaperBuySheet = true
+    }
+  }
+
+  if (endedAtStart) {
+    Column(
+      modifier = modifier.fillMaxSize().background(MoonNight).padding(24.dp),
+      verticalArrangement = Arrangement.Center,
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+        text = "That one ended at the start. Try again.",
+        style = MaterialTheme.typography.headlineSmall,
+        color = MoonLight,
+      )
+      Spacer(modifier = Modifier.height(16.dp))
+      TailrideButton(text = "Ride again", onClick = onRideAgain, testTag = "report_early_ride_again")
+    }
+    return
   }
 
   val targetBg = MoonNight
@@ -273,9 +283,6 @@ private fun ReportContent(
   var isSealing by remember(result.rideId) { mutableStateOf(false) }
   var sealError by remember(result.rideId) { mutableStateOf<String?>(null) }
   var sealedRank by remember(result.rideId) { mutableStateOf<Int?>(null) }
-  var receiptOutcome by remember(result.rideId) { mutableStateOf<SealReceiptOutcome?>(null) }
-  var isAirdropping by remember(result.rideId) { mutableStateOf(false) }
-  val uriHandler = LocalUriHandler.current
 
   Box(modifier = modifier.fillMaxSize().background(bgColor)) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -321,7 +328,7 @@ private fun ReportContent(
           Text(result.asset.name, style = MaterialTheme.typography.labelLarge, color = StarDust3)
           Text("${result.asset.symbol} price history", style = MaterialTheme.typography.bodySmall, color = StarDust3)
           Text(
-            text = rideOutcomeHeadline(result),
+            text = result.outcomeHeadline(),
             style = MaterialTheme.typography.displayMedium,
             color = MoonLight,
             modifier = Modifier.testTag("report_verdict_title"),
@@ -331,7 +338,7 @@ private fun ReportContent(
               .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text("Market pattern", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+            Text("Market pattern · over ${result.range.fullRangeLabel()}", style = MaterialTheme.typography.labelSmall, color = StarDust3)
             Spacer(modifier = Modifier.width(8.dp))
             Text(result.verdict.title, style = MaterialTheme.typography.labelMedium, color = verdictAccent)
           }
@@ -369,7 +376,7 @@ private fun ReportContent(
                 modifier = Modifier.testTag("report_survival_pct"),
               )
               Text(
-                text = "track covered",
+                text = "You rode ${result.survivalPct}% of it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = StarDust3,
               )
@@ -379,8 +386,14 @@ private fun ReportContent(
 
         // Plain-English sentence template
         val worstInt = result.maxDropPct.roundToInt()
+        val worstDropLabel = if (worstInt == 0) "0%" else "-${kotlin.math.abs(worstInt)}%"
         val boughtLossInt = result.worstFromStartPct?.roundToInt()
         val underwaterInt = result.daysUnderwaterPct.roundToInt()
+        Text(
+          text = "Stats over ${result.range.fullRangeLabel()}",
+          style = MaterialTheme.typography.labelLarge,
+          color = StarDust3,
+        )
         Surface(
           shape = RoundedCornerShape(16.dp),
           color = MoonNight.copy(alpha = 0.65f),
@@ -393,7 +406,7 @@ private fun ReportContent(
             Text(
               text =
                 boughtLossInt?.let { loss ->
-                  "A buy at the start would have been down $loss% at the worst point. Price stayed below that entry for $underwaterInt% of the ride."
+                  "A buy at the start would have been down $loss% at the worst point. Price stayed below that entry for $underwaterInt% of the selected range."
                 } ?: "We do not have enough saved price history to work out the worst loss from the start.",
               style = MaterialTheme.typography.bodyMedium,
               color = MoonLight,
@@ -417,14 +430,18 @@ private fun ReportContent(
         // Four StatCards with 60ms stagger
         val cards =
           listOf(
-            Triple("Worst drop", "-$worstInt%", Tongue),
+            Triple("Worst drop", worstDropLabel, if (worstInt == 0) MoonLight else Tongue),
             Triple("Time underwater", "$underwaterInt%", MoonLight),
             Triple(
               "Return from start",
-              "${if (result.riddenReturnPct >= 0) "+" else ""}${result.riddenReturnPct.roundToInt()}%",
-              if (result.riddenReturnPct >= 0) BrightGreen else Tongue,
+              signedPercentLabel(result.riddenReturnPct),
+              if (result.riddenReturnPct.roundToInt() > 0) BrightGreen else if (result.riddenReturnPct.roundToInt() < 0) Tongue else MoonLight,
             ),
-            Triple("Best day", "+${result.bestMovePct.roundToInt()}%", BrightGreen),
+            Triple(
+              "Best day",
+              signedPercentLabel(result.bestMovePct),
+              if (result.bestMovePct.roundToInt() > 0) BrightGreen else MoonLight,
+            ),
           )
 
         for (rowIdx in 0..1) {
@@ -568,7 +585,6 @@ private fun ReportContent(
                         is SealRideOutcome.Success -> {
                           isSealed = true
                           sealedRank = outcome.rank
-                          receiptOutcome = outcome.receipt
                         }
                         is SealRideOutcome.Failure -> sealError = outcome.message
                       }
@@ -649,72 +665,6 @@ private fun ReportContent(
           }
         }
 
-        if (receiptOutcome != null) {
-          when (val receipt = receiptOutcome) {
-            is SealReceiptOutcome.Submitted -> {
-              Text(
-                text = "Devnet receipt added. Signature ${receipt.signature.take(8)}…",
-                style = MaterialTheme.typography.bodySmall,
-                color = BrightGreen,
-                modifier = Modifier.testTag("report_receipt_submitted"),
-              )
-            }
-            SealReceiptOutcome.NeedsDevnetSol -> {
-              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                  text = "Your ride is sealed. Add devnet SOL to publish its optional on-chain receipt.",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = StarDust3,
-                )
-                OutlinedButton(
-                  onClick = {
-                    if (!isAirdropping) {
-                      isAirdropping = true
-                      scope.launch {
-                        try {
-                          receiptOutcome = onRequestDevnetSol()
-                        } finally {
-                          isAirdropping = false
-                        }
-                      }
-                    }
-                  },
-                  enabled = !isAirdropping,
-                  modifier = Modifier.fillMaxWidth().height(48.dp).testTag("report_devnet_airdrop_button"),
-                ) {
-                  if (isAirdropping) {
-                    CircularProgressIndicator(
-                      color = Lambo,
-                      strokeWidth = 2.dp,
-                      modifier = Modifier.size(16.dp),
-                    )
-                  } else {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                  }
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(if (isAirdropping) "Requesting 1 SOL…" else "Get devnet SOL")
-                }
-              }
-            }
-            is SealReceiptOutcome.Skipped -> {
-              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                  text = receipt.message,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = StarDust3,
-                  modifier = Modifier.testTag("report_receipt_skipped"),
-                )
-                androidx.compose.material3.TextButton(
-                  onClick = { uriHandler.openUri("https://faucet.solana.com") },
-                ) {
-                  Text("Open Solana devnet faucet")
-                }
-              }
-            }
-            null -> Unit
-          }
-        }
-
         if (sealError != null) {
           Text(
             text = sealError.orEmpty(),
@@ -763,11 +713,23 @@ private fun ReportContent(
         attribution = availablePaperPrice.attribution,
         walletState = walletState,
         onDismiss = { showPaperBuySheet = false },
-        onConnectWallet = onConnectWallet,
+        onConnectWallet = {
+          reopenPaperBuyAfterConnect = true
+          showPaperBuySheet = false
+          onConnectWallet()
+        },
         onConfirm = onPaperBuy,
-        onGetDevnetSol = onGetDevnetSolForPaperBuy,
       )
     }
+  }
+}
+
+private fun signedPercentLabel(value: Double): String {
+  val rounded = value.roundToInt()
+  return when {
+    rounded > 0 -> "+$rounded%"
+    rounded < 0 -> "$rounded%"
+    else -> "0%"
   }
 }
 
