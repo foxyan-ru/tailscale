@@ -187,68 +187,33 @@ Rules:
 - CI installs Android platform 36 and build-tools 36.0.0.
 - Dependencies are managed in `gradle/libs.versions.toml`; do not casually change versions or introduce an unmanaged dependency.
 
-### Commands
+### Build and test ownership
 
-From repository root:
+**Do not run Gradle APK packaging tasks on the agent's workstation.** The authoritative debug APK must come only from the Android CI workflow on the user's CI fork.
+
+The agent may run focused local unit tests when useful:
 
 ```bash
 ./gradlew --no-daemon --stacktrace testDebugUnitTest
-./gradlew --no-daemon --stacktrace assembleDebug
 ```
 
-On Windows use `gradlew.bat` with the same task names.
+On Windows use `gradlew.bat`. This is test-only; it does not produce an APK for installation or review.
 
-To run both in one invocation:
+The Android CI workflow is `.github/workflows/android-validation.yml`. It runs `testDebugUnitTest`, then `assembleDebug`, and uploads reports/APK. It uses `MAVEN_CENTRAL_MIRROR=https://maven-central.storage-download.googleapis.com/maven2/` because GitHub-hosted runners can receive Maven Central HTTP 429 responses. The workflow prepares its own ephemeral debug keystore.
 
-```bash
-./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
-```
+The debug build type uses the `debugConfig` signing configuration. Do not alter the signing configuration blocks in `app/build.gradle.kts`; they are required by the Android Studio/AI Studio build environment. The app's configured default proxy base URL is `https://tailride-proxy.simonlevi453.workers.dev`.
 
-If the debug keystore is missing, create a local, ignored CI/development key; never commit it:
+### Mandatory CI APK retrieval and AVD installation
 
-```bash
-keytool -genkeypair -v \
-  -keystore debug.keystore \
-  -storepass android \
-  -alias androiddebugkey \
-  -keypass android \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000 \
-  -dname "CN=Android Debug,O=Android,C=US" \
-  -noprompt
-```
+A successful CI run is not enough for UI work. The agent must download the debug APK produced by the user's CI fork, install that exact artifact into an Android Virtual Device (AVD), and inspect the running app through the Android MCP workflow below.
 
-The debug build type uses `debugConfig` and expects `debug.keystore` at the repository root. The file is gitignored. Do not alter the signing configuration blocks in `app/build.gradle.kts`; they are required by the Android Studio/AI Studio build environment.
+**The CI artifact is the only permitted APK source. Never generate an APK on the agent's workstation, install a stale APK from a previous run, or substitute another build.**
 
-Useful debug configuration:
-- `-PTAILRIDE_USE_FIXTURES=true` enables debug fixture mode.
-- `-PTAILRIDE_PROXY_BASE_URL=https://...` overrides the proxy base URL for a controlled local build.
-- Default proxy base URL is `https://tailride-proxy.simonlevi453.workers.dev`.
+1. **Wait for fork synchronization approval.** Source work remains in `spivak321c/tailscale:assistant/work`; the authoritative CI fork is `foxyan-ru/tailscale:assistant/work`. Do not sync, push to, or trigger CI on the fork until the user confirms that it is synchronized and ready. After confirmation, verify that the fork's `assistant/work` HEAD contains the exact source commit under review. If the fork is behind, follow the approved non-force sync process. If histories diverge, stop and report it.
 
-The Android CI workflow is `.github/workflows/android-validation.yml`. It runs `testDebugUnitTest`, then `assembleDebug`, and uploads reports/APK. It uses `MAVEN_CENTRAL_MIRROR=https://maven-central.storage-download.googleapis.com/maven2/` because GitHub-hosted runners can receive Maven Central HTTP 429 responses.
+2. **Identify the correct CI run.** In `foxyan-ru/tailscale`, find a completed successful run for branch `assistant/work` whose `head_sha` is exactly the fork commit being reviewed. Confirm the `android-build-and-test` job succeeded, including both the `Run Unit Tests` and `Build Debug APK` steps. A queued, cancelled, failed, skipped, wrong-commit or source-repository run is not acceptable. Do not use an artifact from another branch or commit.
 
-### Mandatory APK build, retrieval and AVD installation
-
-A successful compile is not enough for UI work. The agent must install and exercise the exact build it has just produced in an Android Virtual Device (AVD), then inspect the running app through the Android MCP workflow below.
-
-1. Run the Android unit tests and produce the debug APK:
-
-   ~~~bash
-   ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
-   ~~~
-
-   On Windows use gradlew.bat. Do not switch to assembleRelease: the required interactive review build is the debug variant. The app's application ID is com.aistudio.tailride.kxmpzq.
-
-2. Resolve the APK from the same build. The expected local output is:
-
-   ~~~text
-   app/build/outputs/apk/debug/app-debug.apk
-   ~~~
-
-   Verify that the file exists and was newly produced by the build being reviewed. Record its SHA-256 hash. Do not install an APK left over from an earlier branch, commit, variant or build.
-
-3. When using the fork CI build, download the APK artifact from the exact successful workflow run for the exact assistant/work commit being reviewed. The current workflow uploads an artifact named tailride-android-validation-<run_number> containing the debug APK and test reports, with a 7-day retention period. Download and extract that artifact to a temporary, untracked location, then select the debug APK from it. Example with GitHub CLI:
+3. **Download the debug APK artifact.** The workflow uploads an artifact named `tailride-android-validation-<run_number>` containing the debug APK and test reports, with a 7-day retention period. Download it from the matching successful fork run into an untracked review directory:
 
    ~~~bash
    gh run download <run-id> \
@@ -257,36 +222,30 @@ A successful compile is not enough for UI work. The agent must install and exerc
      --dir .artifacts/android/<run-id>
    ~~~
 
-   Replace placeholders with the verified run ID and run number. The fork repository is `foxyan-ru/tailscale`; keep the owner spelling exactly as shown.
-   The download is the build artifact, not an arbitrary asset from the GitHub Releases page. The current workflow does not publish a separate app release. Never use an artifact from the source repository, another branch, another commit, an unsuccessful run, or an expired/stale run. Follow the fork-sync approval rule below before relying on fork CI. If there is no eligible artifact, use the freshly built local APK and clearly state that it was a local build.
+   Replace placeholders with the verified run ID and run number. The repository is exactly `foxyan-ru/tailscale`. Select the APK inside the downloaded artifact; do not substitute another file. The workflow artifact is a debug APK, not a GitHub Release asset or a release-variant APK.
 
-4. Verify the APK before installation:
+4. **Verify the downloaded artifact.** Confirm the APK exists inside the downloaded artifact directory and hash that exact file:
 
    ~~~bash
-   sha256sum app/build/outputs/apk/debug/app-debug.apk
+   find .artifacts/android/<run-id> -type f -name '*.apk' -print
+   sha256sum <path-to-downloaded-debug-apk>
    ~~~
 
-   On Windows:
+   On Windows, use `Get-ChildItem -Recurse -Filter *.apk` to locate it and `Get-FileHash <path-to-downloaded-debug-apk> -Algorithm SHA256` to record its hash. Verify the artifact's run and commit metadata before installation. If the correct artifact is unavailable or expired, stop and report the CI/artifact blocker; do not create or install a substitute APK.
 
-   ~~~powershell
-   Get-FileHash app\build\outputs\apk\debug\app-debug.apk -Algorithm SHA256
-   ~~~
+5. **Start or reuse one available AVD.** Check the actual device serial and wait until Android has completed booting. Do not create multiple emulator instances unnecessarily, and do not wipe an existing AVD or clear app data as a shortcut. If no AVD exists, create a separate test AVD using an installed Android system image; never repurpose or erase a user's personal device.
 
-   If the APK was downloaded, hash that downloaded file rather than silently falling back to another build.
-
-5. Start or reuse one available AVD. Check the actual device serial and wait until Android has completed booting. Do not create multiple emulator instances unnecessarily, and do not wipe an existing AVD or clear app data as a shortcut. If no AVD exists, create a separate test AVD using an installed Android system image; never repurpose or erase a user's personal device.
-
-6. Install the selected APK and launch the app. Use the MCP app-install/launch tools where available, or:
+6. **Install the downloaded CI APK and launch the app.** Use the MCP app-install/launch tools where available, or:
 
    ~~~bash
    adb devices -l
-   adb -s <emulator-serial> install -r <path-to-app-debug.apk>
+   adb -s <emulator-serial> install -r <path-to-downloaded-debug-apk>
    adb -s <emulator-serial> shell monkey -p com.aistudio.tailride.kxmpzq 1
    ~~~
 
-   Confirm that the installed package/version corresponds to the APK just built, the app is in the foreground, and the first screen renders. Capture a fresh screenshot and inspect the UI hierarchy. Do not report emulator verification based only on a successful adb install command.
+   The app's application ID is `com.aistudio.tailride.kxmpzq`. Confirm that the installed package/version corresponds to the downloaded artifact, the app is in the foreground, and the first screen renders. Capture a fresh screenshot and inspect the UI hierarchy. Do not report emulator verification based only on a successful `adb install` command.
 
-7. If adb install -r reports a signature mismatch, do not immediately uninstall the app or clear its data. Diagnose the signing/build mismatch first. Only remove an existing installation or reset test data when it is a disposable test AVD and the consequences are understood; preserve user data by default.
+7. If `adb install -r` reports a signature mismatch, do not immediately uninstall the app or clear its data. Diagnose the signing/artifact mismatch first. Only remove an existing installation or reset test data when it is a disposable test AVD and the consequences are understood; preserve user data by default.
 
 ### Android emulator MCP server and agent skills
 
@@ -444,7 +403,7 @@ Before calling a task complete:
 - Room migrations are complete if storage changed.
 - No secrets, generated keystores or unrelated files are included.
 - Android unit tests and debug build have been run, or the exact blocker is stated.
-- The exact APK from the current build (or exact verified fork-CI artifact) has been installed into an AVD and the running app has been inspected through Android MCP; otherwise the blocker is stated and no live-test claim is made.
+- The exact debug APK downloaded from the successful fork-CI artifact for the reviewed commit has been installed into an AVD and the running app has been inspected through Android MCP; if the artifact is unavailable, report the blocker and do not substitute another APK.
 - Relevant Android MCP guide resources/skills have been loaded and the observe → act → re-observe loop has been used for material UI changes.
 - Judges' hard requirements, scored criteria and prohibited behaviours have been mapped to real app flows and reported with pass/partial/blocked/not-verified evidence.
 - Fork CI has been checked only after the user confirms the fork is synchronized.
