@@ -9,7 +9,7 @@ data class PaperPosition(
   val entryPriceUsd: Double,
   val quantity: Double,
   val courseHash: String,
-  val signature: String,
+  val signature: String?,
   val createdAtUnix: Long,
   val currentPriceUsd: Double? = null,
 ) {
@@ -19,6 +19,6 @@ data class PaperPosition(
   val unrealizedPnlPct: Double?
     get() = currentPriceUsd?.let { ((it / entryPriceUsd) - 1.0) * 100.0 }
 
-  val explorerUrl: String
-    get() = "https://explorer.solana.com/tx/$signature?cluster=devnet"
+  val explorerUrl: String?
+    get() = signature?.let { "https://explorer.solana.com/tx/$it?cluster=devnet" }
 }

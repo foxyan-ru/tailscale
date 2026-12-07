@@ -53,7 +53,6 @@ android {
     release {
       isCrunchPngs = false
       isMinifyEnabled = false
-      buildConfigField("boolean", "PREVIEW_WALLET", "false")
       buildConfigField("boolean", "USE_FIXTURES", "false")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
@@ -67,13 +66,6 @@ android {
           .orElse("false")
           .get()
           .toBoolean()
-      val previewWallet =
-        providers
-          .gradleProperty("TAILRIDE_PREVIEW_WALLET")
-          .orElse("false")
-          .get()
-          .toBoolean()
-      buildConfigField("boolean", "PREVIEW_WALLET", previewWallet.toString())
       buildConfigField("boolean", "USE_FIXTURES", useFixtures.toString())
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

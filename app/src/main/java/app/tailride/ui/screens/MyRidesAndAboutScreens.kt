@@ -248,7 +248,7 @@ fun MyRidesScreen(
           items(paperPositions, key = { it.positionId }) { position ->
             PaperPositionRow(
               position = position,
-              onOpenExplorer = { uriHandler.openUri(position.explorerUrl) },
+              onOpenExplorer = { position.explorerUrl?.let(uriHandler::openUri) },
             )
           }
         }
@@ -339,8 +339,12 @@ private fun PaperPositionRow(
           )
         }
       }
-      TextButton(onClick = onOpenExplorer) {
-        Text("View Devnet transaction")
+      if (position.explorerUrl != null) {
+        TextButton(onClick = onOpenExplorer) {
+          Text("View Devnet transaction")
+        }
+      } else {
+        Text("Saved locally", style = MaterialTheme.typography.labelSmall, color = StarDust3)
       }
     }
   }

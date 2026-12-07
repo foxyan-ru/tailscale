@@ -26,6 +26,7 @@ import app.tailride.data.DailyStreak
 import app.tailride.data.db.TailrideDatabase
 import app.tailride.data.remote.ApiResult
 import app.tailride.data.remote.ProxyApiClient
+import app.tailride.wallet.DevnetAirdropResult
 import app.tailride.wallet.DevnetMemoPrepResult
 import app.tailride.wallet.SealMessageBuilder
 import app.tailride.wallet.SolanaRpcBridge
@@ -44,10 +45,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.TimeoutCancellationException
 import java.nio.charset.StandardCharsets
 import com.funkatronics.encoders.Base58
+import java.util.UUID
 
 class AppContainer(
   context: Context,
@@ -78,17 +78,10 @@ class AppContainer(
   val paperPositionRepository = PaperPositionRepository(database.paperPositionDao())
 }
 
-sealed interface SealReceiptOutcome {
-  data class Submitted(val signature: String) : SealReceiptOutcome
-  data object NeedsDevnetSol : SealReceiptOutcome
-  data class Skipped(val message: String) : SealReceiptOutcome
-}
-
 sealed interface SealRideOutcome {
   data class Success(
     val signature: String,
     val rank: Int? = null,
-    val receipt: SealReceiptOutcome,
   ) : SealRideOutcome
   data class Failure(val message: String) : SealRideOutcome
 }
@@ -104,7 +97,6 @@ sealed interface PaperPriceResult {
 
 sealed interface PaperBuyOutcome {
   data class Success(val position: PaperPosition) : PaperBuyOutcome
-  data object NeedsDevnetSol : PaperBuyOutcome
   data class Failure(val message: String) : PaperBuyOutcome
 }
 
@@ -173,7 +165,6 @@ class MainViewModel(
   val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
   private val inMemoryRides = LinkedHashMap<String, RideResult>()
-  private val pendingSealMessageHashes = LinkedHashMap<String, String>()
   private var searchJob: Job? = null
 
   init {
@@ -271,10 +262,7 @@ class MainViewModel(
     val ride = loadRideResult(rideId)
       ?: return SealRideOutcome.Failure("This ride could not be loaded. Reopen the report and retry.")
     ride.sealedSignature?.let {
-      return SealRideOutcome.Success(
-        signature = it,
-        receipt = SealReceiptOutcome.Skipped("Receipt was not requested for this previously sealed ride."),
-      )
+      return SealRideOutcome.Success(signature = it)
     }
 
     val nonce = SealMessageBuilder.generateNonceHex()
@@ -327,20 +315,10 @@ class MainViewModel(
           // Upsert the full result so a fast Seal tap cannot race the initial ride insert.
           rideHistoryRepository.saveRide(sealedRide)
           inMemoryRides[rideId] = sealedRide
-          val messageHash = SealMessageBuilder.sha256Hex(message)
-          pendingSealMessageHashes[rideId] = messageHash
-          val receipt =
-            try {
-              createMemoReceipt(wallet.address, messageHash)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-              throw cancelled
-            } catch (_: Throwable) {
-              SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
-            }
+          // Ride sealing is a detached message signature; it never submits a SOL transaction.
           SealRideOutcome.Success(
             signature = signature,
             rank = posted.data.rank,
-            receipt = receipt,
           )
         }
       }
@@ -354,50 +332,6 @@ class MainViewModel(
         SealRideOutcome.Failure(posted.message)
     }
   }
-
-  suspend fun requestDevnetSolAndRetryReceipt(rideId: String): SealReceiptOutcome {
-    val wallet = walletService.state.value as? WalletState.Connected
-      ?: return SealReceiptOutcome.Skipped("Receipt skipped (no connected Devnet wallet)")
-    val messageHash = pendingSealMessageHashes[rideId]
-      ?: return SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
-    val airdropped =
-      try {
-        solanaRpcBridge.requestDevnetAirdrop(wallet.address)
-      } catch (cancelled: kotlinx.coroutines.CancellationException) {
-        throw cancelled
-      } catch (_: Throwable) {
-        false
-      }
-    if (!airdropped) {
-      return SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
-    }
-    return try {
-      when (val retried = createMemoReceipt(wallet.address, messageHash)) {
-        SealReceiptOutcome.NeedsDevnetSol -> SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
-        else -> retried
-      }
-    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-      throw cancelled
-    } catch (_: Throwable) {
-      SealReceiptOutcome.Skipped("Receipt skipped (no devnet SOL)")
-    }
-  }
-
-  private suspend fun createMemoReceipt(
-    address: String,
-    messageHash: String,
-  ): SealReceiptOutcome =
-    when (val prepared = solanaRpcBridge.prepareDevnetMemoTransaction(address, messageHash)) {
-      is DevnetMemoPrepResult.Ready ->
-        when (val sent = walletService.signAndSendTransaction(prepared.serializedTx)) {
-          is WalletResult.Success -> SealReceiptOutcome.Submitted(sent.value)
-          is WalletResult.NoWalletInstalled -> SealReceiptOutcome.Skipped("Receipt skipped. No compatible wallet was found.")
-          is WalletResult.Cancelled -> SealReceiptOutcome.Skipped("Receipt skipped. Transaction approval was declined.")
-          is WalletResult.Error -> SealReceiptOutcome.Skipped("Receipt skipped. ${sent.message}")
-        }
-      DevnetMemoPrepResult.InsufficientDevnetSol -> SealReceiptOutcome.NeedsDevnetSol
-      is DevnetMemoPrepResult.RpcFailed -> SealReceiptOutcome.Skipped("Receipt skipped. ${prepared.reason}")
-    }
 
   suspend fun loadLeaderboard(courseHash: String): RemoteState<List<app.tailride.core.LeaderboardEntry>> {
     if (courseHash.isBlank()) return RemoteState.Empty
@@ -453,13 +387,22 @@ class MainViewModel(
     }
   }
 
+  suspend fun getDevnetBalanceLamports(address: String): Long? =
+    solanaRpcBridge.getBalanceLamports(address)
+
+  suspend fun requestDevnetAirdrop(): DevnetAirdropResult {
+    val wallet = walletService.state.value as? WalletState.Connected
+      ?: return DevnetAirdropResult.Failed("Connect a Solana wallet before requesting Devnet SOL.")
+    return solanaRpcBridge.requestDevnetAirdrop(wallet.address)
+  }
+
   suspend fun buyPaperPosition(
     rideId: String,
     usdAmount: Double,
     entryPriceUsd: Double,
   ): PaperBuyOutcome {
     val wallet = walletService.state.value as? WalletState.Connected
-      ?: return PaperBuyOutcome.Failure("Connect your Devnet wallet before confirming the paper buy.")
+      ?: return PaperBuyOutcome.Failure("Connect your Solana wallet before confirming the paper buy.")
     val ride = loadRideResult(rideId)
       ?: return PaperBuyOutcome.Failure("This report could not be loaded. Reopen it and retry.")
     if (!entryPriceUsd.isFinite() || entryPriceUsd <= 0.0) {
@@ -478,49 +421,55 @@ class MainViewModel(
       return PaperBuyOutcome.Failure(error.message ?: "This report cannot be used for a paper trade.")
     }
 
-    when (val prepared = solanaRpcBridge.prepareDevnetPaperMemoTransaction(wallet.address, memo)) {
-      DevnetMemoPrepResult.InsufficientDevnetSol -> return PaperBuyOutcome.NeedsDevnetSol
-      is DevnetMemoPrepResult.RpcFailed -> return PaperBuyOutcome.Failure(prepared.reason)
-      is DevnetMemoPrepResult.Ready -> {
-        when (val sent = walletService.signAndSendTransaction(prepared.serializedTx)) {
-          is WalletResult.Success -> {
-            val position = PaperPosition(
-              positionId = sent.value,
-              assetKey = ride.asset.assetKey,
-              assetName = ride.asset.name,
-              assetSymbol = ride.asset.symbol,
-              usdAmount = usdAmount,
-              entryPriceUsd = entryPriceUsd,
-              quantity = usdAmount / entryPriceUsd,
-              courseHash = ride.courseHash,
-              signature = sent.value,
-              createdAtUnix = issuedAt,
-              currentPriceUsd = entryPriceUsd,
-            )
-            paperPositionRepository.save(position.copy(currentPriceUsd = null))
-            currentPaperPrices.update { it + (ride.asset.assetKey to entryPriceUsd) }
-            return PaperBuyOutcome.Success(position)
+    var signature: String? = null
+    var localNotice: String? = null
+    try {
+      when (val prepared = solanaRpcBridge.prepareDevnetPaperMemoTransaction(wallet.address, memo)) {
+        DevnetMemoPrepResult.InsufficientDevnetSol -> {
+          localNotice = "Saved. Not recorded on devnet (no devnet SOL)."
+        }
+        is DevnetMemoPrepResult.RpcFailed -> {
+          localNotice = "Saved locally. Devnet memo could not be prepared: ${prepared.reason}"
+        }
+        is DevnetMemoPrepResult.Ready -> {
+          when (val sent = walletService.signAndSendTransaction(prepared.serializedTx)) {
+            is WalletResult.Success -> signature = sent.value
+            WalletResult.NoWalletInstalled ->
+              localNotice = "Saved locally. The wallet app was unavailable for the optional Devnet memo."
+            WalletResult.Cancelled ->
+              localNotice = "Saved locally. Devnet memo signing was cancelled."
+            is WalletResult.Error ->
+              localNotice = "Saved locally. The Devnet memo was not recorded: ${sent.message}"
           }
-          WalletResult.NoWalletInstalled ->
-            return PaperBuyOutcome.Failure("No compatible Solana wallet was found. Install a wallet and retry.")
-          WalletResult.Cancelled ->
-            return PaperBuyOutcome.Failure("You cancelled the wallet approval. No paper position was saved.")
-          is WalletResult.Error ->
-            return PaperBuyOutcome.Failure(sent.message)
         }
       }
-    }
-  }
-
-  suspend fun requestDevnetSolForPaperBuy(): Boolean {
-    val wallet = walletService.state.value as? WalletState.Connected ?: return false
-    return try {
-      withTimeout(45_000L) { solanaRpcBridge.requestDevnetAirdrop(wallet.address) }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
-      if (cancelled is TimeoutCancellationException) false else throw cancelled
-    } catch (_: Throwable) {
-      false
+      throw cancelled
+    } catch (error: Throwable) {
+      localNotice =
+        "Saved locally. The optional Devnet memo could not be recorded: ${error.message ?: "unknown error"}"
     }
+
+    val position =
+      PaperPosition(
+        positionId = signature ?: "local-${UUID.randomUUID()}",
+        assetKey = ride.asset.assetKey,
+        assetName = ride.asset.name,
+        assetSymbol = ride.asset.symbol,
+        usdAmount = usdAmount,
+        entryPriceUsd = entryPriceUsd,
+        quantity = usdAmount / entryPriceUsd,
+        courseHash = ride.courseHash,
+        signature = signature,
+        createdAtUnix = issuedAt,
+        currentPriceUsd = entryPriceUsd,
+      )
+    paperPositionRepository.save(position.copy(currentPriceUsd = null))
+    currentPaperPrices.update { it + (ride.asset.assetKey to entryPriceUsd) }
+    return PaperBuyOutcome.Success(
+      position = position,
+      notice = localNotice,
+    )
   }
 
   fun dismissWalletDialog() {

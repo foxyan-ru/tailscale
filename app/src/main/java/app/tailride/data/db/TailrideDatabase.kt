@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
   entities = [RideHistoryEntity::class, CourseCacheEntity::class, PaperPositionEntity::class],
-  version = 4,
+  version = 5,
   exportSchema = false,
 )
 abstract class TailrideDatabase : RoomDatabase() {
@@ -73,6 +73,47 @@ abstract class TailrideDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_4_5 =
+      object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE `paper_positions` RENAME TO `paper_positions_old`")
+          db.execSQL(
+            """
+            CREATE TABLE `paper_positions` (
+              `positionId` TEXT NOT NULL,
+              `assetKey` TEXT NOT NULL,
+              `assetName` TEXT NOT NULL,
+              `assetSymbol` TEXT NOT NULL,
+              `usdAmount` REAL NOT NULL,
+              `entryPriceUsd` REAL NOT NULL,
+              `quantity` REAL NOT NULL,
+              `courseHash` TEXT NOT NULL,
+              `signature` TEXT,
+              `createdAtUnix` INTEGER NOT NULL,
+              PRIMARY KEY(`positionId`)
+            )
+            """.trimIndent(),
+          )
+          db.execSQL(
+            """
+            INSERT INTO `paper_positions` (
+              `positionId`, `assetKey`, `assetName`, `assetSymbol`,
+              `usdAmount`, `entryPriceUsd`, `quantity`, `courseHash`,
+              `signature`, `createdAtUnix`
+            )
+            SELECT
+              `positionId`, `assetKey`, `assetName`, `assetSymbol`,
+              `usdAmount`, `entryPriceUsd`, `quantity`, `courseHash`,
+              `signature`, `createdAtUnix`
+            FROM `paper_positions_old`
+            """.trimIndent(),
+          )
+          db.execSQL("DROP TABLE `paper_positions_old`")
+          db.execSQL("CREATE INDEX IF NOT EXISTS `index_paper_positions_assetKey` ON `paper_positions` (`assetKey`)")
+          db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_paper_positions_signature` ON `paper_positions` (`signature`)")
+        }
+      }
+
     @Volatile private var instance: TailrideDatabase? = null
 
     fun getInstance(context: Context): TailrideDatabase =
@@ -84,7 +125,7 @@ abstract class TailrideDatabase : RoomDatabase() {
                 TailrideDatabase::class.java,
                 "tailride.db",
               )
-              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
               .build()
               .also { instance = it }
         }

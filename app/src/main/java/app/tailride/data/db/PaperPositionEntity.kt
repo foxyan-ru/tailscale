@@ -18,7 +18,7 @@ data class PaperPositionEntity(
   val entryPriceUsd: Double,
   val quantity: Double,
   val courseHash: String,
-  val signature: String,
+  val signature: String?,
   val createdAtUnix: Long,
 ) {
   fun toDomain(): PaperPosition =

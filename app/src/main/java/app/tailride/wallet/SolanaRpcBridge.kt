@@ -67,6 +67,11 @@ sealed interface DevnetMemoPrepResult {
   data class RpcFailed(val reason: String) : DevnetMemoPrepResult
 }
 
+sealed interface DevnetAirdropResult {
+  data object Confirmed : DevnetAirdropResult
+  data class Failed(val message: String) : DevnetAirdropResult
+}
+
 /**
  * Builds unsigned Solana devnet Memo transactions using com.solanamobile:rpc-core and web3-solana.
  */
@@ -153,67 +158,119 @@ class SolanaRpcBridge(
       DevnetMemoPrepResult.Ready(transaction.serialize())
     }
 
-  suspend fun requestDevnetAirdrop(addressBase58: String): Boolean =
+  suspend fun getBalanceLamports(addressBase58: String): Long? =
+    withContext(Dispatchers.IO) { fetchBalanceLamports(addressBase58) }
+
+  suspend fun requestDevnetAirdrop(addressBase58: String): DevnetAirdropResult =
     withContext(Dispatchers.IO) {
-      if (addressBase58.isBlank()) return@withContext false
-      val payload =
-        buildJsonObject {
-          put("jsonrpc", "2.0")
-          put("id", 3)
-          put("method", "requestAirdrop")
-          put(
-            "params",
-            buildJsonArray {
-              add(JsonPrimitive(addressBase58))
-              add(JsonPrimitive(DEVNET_AIRDROP_LAMPORTS))
-              add(buildJsonObject { put("commitment", "confirmed") })
-            },
-          )
-        }
-      val signature =
-        executeRpc(payload)
-          ?.get("result")
-          ?.jsonPrimitive
-          ?.contentOrNull
-          ?.takeIf { it.isNotBlank() }
-          ?: return@withContext false
-
-      val statusRequest =
-        buildJsonObject {
-          put("jsonrpc", "2.0")
-          put("id", 4)
-          put("method", "getSignatureStatuses")
-          put(
-            "params",
-            buildJsonArray {
-              add(buildJsonArray { add(JsonPrimitive(signature)) })
-              add(buildJsonObject { put("searchTransactionHistory", true) })
-            },
-          )
-        }
-
-      repeat(AIRDROP_CONFIRM_ATTEMPTS) {
-        delay(AIRDROP_CONFIRM_INTERVAL_MS)
-        val status =
-          executeRpc(statusRequest)
-            ?.get("result")
-            ?.jsonObject
-            ?.get("value")
-            ?.jsonArray
-            ?.firstOrNull()
-        if (status == null || status is kotlinx.serialization.json.JsonNull) {
-          return@repeat
-        }
-        val row = status.jsonObject
-        if (row["err"] != null && row["err"] !is kotlinx.serialization.json.JsonNull) {
-          return@withContext false
-        }
-        val confirmation = row["confirmationStatus"]?.jsonPrimitive?.contentOrNull
-        if (confirmation == "confirmed" || confirmation == "finalized") {
-          return@withContext true
-        }
+      if (addressBase58.isBlank()) {
+        return@withContext DevnetAirdropResult.Failed("The connected wallet address is missing.")
       }
-      false
+      try {
+        val payload =
+          buildJsonObject {
+            put("jsonrpc", "2.0")
+            put("id", 3)
+            put("method", "requestAirdrop")
+            put(
+              "params",
+              buildJsonArray {
+                add(JsonPrimitive(addressBase58))
+                add(JsonPrimitive(DEVNET_AIRDROP_LAMPORTS))
+                add(buildJsonObject { put("commitment", "confirmed") })
+              },
+            )
+          }
+        val responseData =
+          okHttpClient.newCall(
+            Request.Builder()
+              .url(devnetRpcUrl)
+              .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+              .header("Accept", "application/json")
+              .build(),
+          ).execute().use { response ->
+            response.code to response.body?.string().orEmpty()
+          }
+        val (statusCode, body) = responseData
+        if (statusCode !in 200..299) {
+          val reason =
+            when (statusCode) {
+              410 -> "The Devnet RPC faucet is closed. Use the Solana faucet below."
+              429 -> "Devnet airdrops are rate limited. Use the Solana faucet below."
+              else -> "The Devnet RPC returned HTTP $statusCode. Use the Solana faucet below."
+            }
+          return@withContext DevnetAirdropResult.Failed(reason)
+        }
+
+        val document =
+          try {
+            json.parseToJsonElement(body).jsonObject
+          } catch (_: IllegalArgumentException) {
+            return@withContext DevnetAirdropResult.Failed(
+              "The Devnet RPC returned an unreadable airdrop response. Use the Solana faucet below.",
+            )
+          }
+        val rpcError =
+          document["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
+        if (!rpcError.isNullOrBlank()) {
+          return@withContext DevnetAirdropResult.Failed(
+            "Devnet airdrop failed: $rpcError. Use the Solana faucet below.",
+          )
+        }
+        val signature =
+          document["result"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: return@withContext DevnetAirdropResult.Failed(
+              "Devnet did not return an airdrop signature. Use the Solana faucet below.",
+            )
+
+        val statusRequest =
+          buildJsonObject {
+            put("jsonrpc", "2.0")
+            put("id", 4)
+            put("method", "getSignatureStatuses")
+            put(
+              "params",
+              buildJsonArray {
+                add(buildJsonArray { add(JsonPrimitive(signature)) })
+                add(buildJsonObject { put("searchTransactionHistory", true) })
+              },
+            )
+          }
+
+        repeat(AIRDROP_CONFIRM_ATTEMPTS) {
+          delay(AIRDROP_CONFIRM_INTERVAL_MS)
+          val status =
+            executeRpc(statusRequest)
+              ?.get("result")
+              ?.jsonObject
+              ?.get("value")
+              ?.jsonArray
+              ?.firstOrNull()
+          if (status == null || status is kotlinx.serialization.json.JsonNull) {
+            return@repeat
+          }
+          val row = status.jsonObject
+          if (row["err"] != null && row["err"] !is kotlinx.serialization.json.JsonNull) {
+            return@withContext DevnetAirdropResult.Failed(
+              "The 1 SOL airdrop transaction failed on Devnet. Use the Solana faucet below.",
+            )
+          }
+          val confirmation = row["confirmationStatus"]?.jsonPrimitive?.contentOrNull
+          if (confirmation == "confirmed" || confirmation == "finalized") {
+            return@withContext DevnetAirdropResult.Confirmed
+          }
+        }
+        DevnetAirdropResult.Failed(
+          "The airdrop was submitted but is not confirmed yet. Refresh your balance or use the Solana faucet below.",
+        )
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (error: Throwable) {
+        DevnetAirdropResult.Failed(
+          error.message?.takeIf { it.isNotBlank() }
+            ?: "Could not request Devnet SOL. Use the Solana faucet below.",
+        )
+      }
     }
 
   private fun fetchBalanceLamports(addressBase58: String): Long? {
@@ -226,6 +283,7 @@ class SolanaRpcBridge(
           "params",
           buildJsonArray {
             add(JsonPrimitive(addressBase58))
+            add(buildJsonObject { put("commitment", "confirmed") })
           },
         )
       }
