@@ -33,6 +33,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.tailride.core.TimeRange
+import app.tailride.wallet.DevnetAirdropResult
 import app.tailride.core.WalletState
 import app.tailride.ui.components.WalletNotInstalledSheet
 import app.tailride.ui.components.WalletSheet
@@ -71,6 +73,7 @@ import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.rememberEffectiveReduceMotion
 import com.example.R
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 object TailrideRoutes {
   const val HOME = "home"
@@ -146,6 +149,28 @@ fun TailrideApp(viewModel: MainViewModel) {
   val snackbarHostState = remember { SnackbarHostState() }
   var showWalletSheet by remember { mutableStateOf(false) }
   val connectedWalletState = walletState as? WalletState.Connected
+  var walletBalanceLamports by remember(connectedWalletState?.address) { mutableStateOf<Long?>(null) }
+  var walletBalanceLoading by remember { mutableStateOf(false) }
+  var walletAirdropping by remember { mutableStateOf(false) }
+  var walletAirdropMessage by remember { mutableStateOf<String?>(null) }
+  var walletAirdropFailed by remember { mutableStateOf(false) }
+  val walletScope = rememberCoroutineScope()
+
+  LaunchedEffect(showWalletSheet, connectedWalletState?.address) {
+    val connected = connectedWalletState
+    if (showWalletSheet && connected != null) {
+      walletBalanceLoading = true
+      try {
+        walletBalanceLamports = viewModel.getDevnetBalanceLamports(connected.address)
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (_: Throwable) {
+        walletBalanceLamports = null
+      } finally {
+        walletBalanceLoading = false
+      }
+    }
+  }
   val hasGoldenRiderUnlocked =
     (walletState as? WalletState.Connected)?.isSeekerHolder == true ||
       rideHistory.count { it.sealedSignature != null } >= 5
@@ -376,11 +401,9 @@ fun TailrideApp(viewModel: MainViewModel) {
             walletState = walletState,
             onConnectWallet = handleWalletClick,
             onSealRide = viewModel::sealRide,
-            onRequestDevnetSol = viewModel::requestDevnetSolAndRetryReceipt,
             onLoadLeaderboard = viewModel::loadLeaderboard,
             onLoadPaperBuyPrice = viewModel::loadPaperBuyPrice,
             onPaperBuy = viewModel::buyPaperPosition,
-            onGetDevnetSolForPaperBuy = viewModel::requestDevnetSolForPaperBuy,
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onRideAgain = { key, rangeCode, assistEnabled ->
               navController.navigate(TailrideRoutes.ride(key, rangeCode, assistEnabled)) {
@@ -425,6 +448,58 @@ fun TailrideApp(viewModel: MainViewModel) {
     if (connectedWalletState != null && showWalletSheet) {
       WalletSheet(
         walletState = connectedWalletState,
+        balanceLamports = walletBalanceLamports,
+        isBalanceLoading = walletBalanceLoading,
+        isAirdropping = walletAirdropping,
+        airdropMessage = walletAirdropMessage,
+        airdropFailed = walletAirdropFailed,
+        onRefreshBalance = {
+          walletScope.launch {
+            walletBalanceLoading = true
+            try {
+              walletBalanceLamports = viewModel.getDevnetBalanceLamports(connectedWalletState.address)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+              throw cancelled
+            } catch (_: Throwable) {
+              walletBalanceLamports = null
+            } finally {
+              walletBalanceLoading = false
+            }
+          }
+        },
+        onGetDevnetSol = {
+          walletScope.launch {
+            walletAirdropping = true
+            walletAirdropMessage = null
+            walletAirdropFailed = false
+            try {
+              when (val result = viewModel.requestDevnetAirdrop()) {
+                DevnetAirdropResult.Confirmed -> {
+                  walletAirdropMessage = "1 SOL airdrop confirmed on Devnet."
+                  walletBalanceLoading = true
+                  try {
+                    walletBalanceLamports = viewModel.getDevnetBalanceLamports(connectedWalletState.address)
+                  } finally {
+                    walletBalanceLoading = false
+                  }
+                }
+                is DevnetAirdropResult.Failed -> {
+                  walletAirdropMessage = result.message
+                  walletAirdropFailed = true
+                }
+              }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+              throw cancelled
+            } catch (error: Throwable) {
+              walletAirdropMessage =
+                error.message ?: "Could not request Devnet SOL. Use the Solana faucet below."
+              walletAirdropFailed = true
+            } finally {
+              walletAirdropping = false
+              walletBalanceLoading = false
+            }
+          }
+        },
         onDismiss = { showWalletSheet = false },
         onDisconnect = {
           showWalletSheet = false
