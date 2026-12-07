@@ -96,7 +96,7 @@ sealed interface PaperPriceResult {
 }
 
 sealed interface PaperBuyOutcome {
-  data class Success(val position: PaperPosition) : PaperBuyOutcome
+  data class Success(val position: PaperPosition, val notice: String? = null) : PaperBuyOutcome
   data class Failure(val message: String) : PaperBuyOutcome
 }
 
