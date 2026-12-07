@@ -8,6 +8,8 @@ import app.tailride.core.Hazard
 import app.tailride.core.HazardType
 import app.tailride.core.PriceStats
 import app.tailride.core.RideResult
+import app.tailride.core.outcomeHeadline
+import app.tailride.core.pointCountLabel
 import app.tailride.core.RideVerdict
 import app.tailride.core.TimeRange
 import app.tailride.data.db.RideHistoryEntity
@@ -72,7 +74,7 @@ class Phase4StatsAndPersistenceTest {
   }
 
   @Test
-  fun `computeVerdict respects drawdown thresholds and rug-shaped chasm rule`() {
+  fun `computeVerdict applies the full-range rug pattern to every ride outcome`() {
     val calmCourse = dummyCourse(doubleArrayOf(100.0, 105.0))
     fun statsWithDd(dd: Double) =
       PriceStats(100.0, 100.0, 0.0, dd, 0.0, 0.0, 0.0)
@@ -117,9 +119,9 @@ class Phase4StatsAndPersistenceTest {
       RideVerdict.RUG_SHAPED,
       Stats.computeVerdict(collapseCourse, statsWithDd(30.0), EndReason.CHASM),
     )
-    // Same collapse course, if rider crashed earlier rather than falling into the chasm, uses drawdown
+    // The full selected range still contains the liquidity-collapse pattern even if the rider crashed earlier.
     assertEquals(
-      RideVerdict.BUMPY,
+      RideVerdict.RUG_SHAPED,
       Stats.computeVerdict(collapseCourse, statsWithDd(30.0), EndReason.CRASH),
     )
   }
@@ -194,6 +196,11 @@ class Phase4StatsAndPersistenceTest {
         snapshotDateLabel = "Dec 5, 2026",
         onchainDataPresent = true,
       )
+
+    assertEquals("Dropped at 74%", original.outcomeHeadline())
+    assertEquals("Finished the ride", original.copy(endReason = EndReason.FINISHED).outcomeHeadline())
+    assertEquals("1 point", pointCountLabel(1))
+    assertEquals("0 points", pointCountLabel(0))
 
     val entity = RideHistoryEntity.fromRideResult(original)
     assertEquals("ride-abc-123", entity.rideId)

@@ -87,15 +87,6 @@ class SolanaRpcBridge(
       networkDriver = OkHttpSolanaNetworkDriver(okHttpClient),
     )
 
-  suspend fun prepareDevnetMemoTransaction(
-    payerAddressBase58: String,
-    sealMessageHashHex: String,
-  ): DevnetMemoPrepResult =
-    prepareDevnetMemoPayload(
-      payerAddressBase58,
-      "tailride:seal:$sealMessageHashHex".toByteArray(StandardCharsets.UTF_8),
-    )
-
   suspend fun prepareDevnetPaperMemoTransaction(
     payerAddressBase58: String,
     compactJsonMessage: String,

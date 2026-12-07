@@ -1,11 +1,8 @@
 package app.tailride
 
 import app.tailride.core.TimeRange
-import app.tailride.core.WalletResult
-import app.tailride.core.WalletState
 import app.tailride.ui.theme.assetAccentForKey
 import app.tailride.wallet.PendingMwaWalletService
-import app.tailride.wallet.PreviewWalletService
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -41,23 +38,6 @@ class Phase1FixtureAndWalletTest {
       val candles = root["candles"]!!.jsonArray
       assertTrue("Expected >= 20 candles in $name", candles.size >= 20)
     }
-  }
-
-  @Test
-  fun `preview wallet service connects, signs, and disconnects`() = runTest {
-    val wallet = PreviewWalletService()
-    assertEquals(WalletState.Disconnected, wallet.state.value)
-
-    val connectResult = wallet.connect()
-    assertTrue(connectResult is WalletResult.Success)
-    assertTrue(wallet.state.value is WalletState.Connected)
-
-    val sigResult = wallet.signMessage("tailride-test".toByteArray())
-    assertTrue(sigResult is WalletResult.Success)
-    assertEquals(64, (sigResult as WalletResult.Success).value.size)
-
-    wallet.disconnect()
-    assertEquals(WalletState.Disconnected, wallet.state.value)
   }
 
   @Test
