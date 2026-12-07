@@ -108,7 +108,7 @@ fun PaperBuySheet(
       }
 
       Text(
-        "This is a paper trade on devnet. No real money moves.",
+        "Paper trade only. No real money moves.",
         style = MaterialTheme.typography.bodyMedium,
         color = MoonLight,
         fontWeight = FontWeight.Medium,
