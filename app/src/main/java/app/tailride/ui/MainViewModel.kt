@@ -34,6 +34,7 @@ import app.tailride.wallet.WalletService
 import app.tailride.wallet.WalletServiceFactory
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine

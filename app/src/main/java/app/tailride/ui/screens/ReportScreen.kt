@@ -78,6 +78,7 @@ import app.tailride.ui.share.ShareCardRenderer
 import app.tailride.ui.theme.TailColors.success
 import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.TailColors.danger
+import app.tailride.ui.theme.BrightGreen
 import app.tailride.ui.theme.Crimson
 import app.tailride.ui.theme.DeepBlue
 import app.tailride.ui.theme.DeepPurple
