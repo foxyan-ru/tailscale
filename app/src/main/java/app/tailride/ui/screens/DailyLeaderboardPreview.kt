@@ -20,9 +20,7 @@ import app.tailride.core.LeaderboardEntry
 import app.tailride.data.RemoteState
 import app.tailride.ui.components.shortWalletAddress
 import app.tailride.ui.theme.Lambo
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust9
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.tabular
 
 @Composable
@@ -42,7 +40,7 @@ fun DailyLeaderboardPreview(
       val context = LocalContext.current
       Surface(
         shape = RoundedCornerShape(18.dp),
-        color = StarDust9,
+        color = TailColors.surface,
         modifier = modifier.fillMaxWidth(),
       ) {
         Column(
@@ -54,7 +52,7 @@ fun DailyLeaderboardPreview(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text("Top riders today", style = MaterialTheme.typography.titleSmall, color = MoonLight)
+            Text("Top riders today", style = MaterialTheme.typography.titleSmall, color = TailColors.textPrimary)
             TextButton(
               onClick = {
                 val message = buildString {
@@ -69,7 +67,7 @@ fun DailyLeaderboardPreview(
                 }
                 context.startActivity(Intent.createChooser(send, "Share daily leaderboard"))
               },
-            ) { Text("Share", color = MoonLight) }
+            ) { Text("Share", color = TailColors.textPrimary) }
           }
           topThree.forEach { entry ->
             Row(
@@ -80,18 +78,18 @@ fun DailyLeaderboardPreview(
               Text(
                 text = "#${entry.rank}  ${shortWalletAddress(entry.address)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MoonLight,
+                color = TailColors.textPrimary,
               )
               Column(horizontalAlignment = Alignment.End) {
                 Text(
                   text = "${entry.survivalPct}% complete",
                   style = MaterialTheme.typography.bodySmall.tabular,
-                  color = MoonLight,
+                  color = TailColors.textPrimary,
                 )
                 Text(
                   text = "${entry.points} points",
                   style = MaterialTheme.typography.labelSmall,
-                  color = StarDust3,
+                  color = TailColors.textSecondary,
                 )
                 if (entry.isGoldenRider) {
                   Text(

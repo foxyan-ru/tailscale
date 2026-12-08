@@ -28,6 +28,7 @@ class SettingsDataStore(private val context: Context) {
   private object Keys {
     val ROOKIE_ASSIST = booleanPreferencesKey("rookie_assist")
     val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+    val APPEARANCE = stringPreferencesKey("appearance")
     val DAILY_STREAK_COUNT = intPreferencesKey("daily_streak_count")
     val DAILY_LAST_COMPLETED = stringPreferencesKey("daily_last_completed")
   }
@@ -37,6 +38,14 @@ class SettingsDataStore(private val context: Context) {
 
   val reduceMotionFlow: Flow<Boolean> =
     context.tailrideSettingsStore.data.map { prefs -> prefs[Keys.REDUCE_MOTION] ?: false }
+
+  /** "light" (default), "dark" or "system". */
+  val appearanceFlow: Flow<String> =
+    context.tailrideSettingsStore.data.map { prefs -> prefs[Keys.APPEARANCE] ?: APPEARANCE_LIGHT }
+
+  suspend fun setAppearance(value: String) {
+    context.tailrideSettingsStore.edit { prefs -> prefs[Keys.APPEARANCE] = value }
+  }
 
   val dailyStreakFlow: Flow<DailyStreak> =
     context.tailrideSettingsStore.data.map { prefs ->
@@ -77,3 +86,7 @@ class SettingsDataStore(private val context: Context) {
     const val DAY_MS = 86_400_000L
   }
 }
+
+const val APPEARANCE_LIGHT = "light"
+const val APPEARANCE_DARK = "dark"
+const val APPEARANCE_SYSTEM = "system"

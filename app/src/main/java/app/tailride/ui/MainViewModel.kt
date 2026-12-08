@@ -34,7 +34,6 @@ import app.tailride.wallet.WalletService
 import app.tailride.wallet.WalletServiceFactory
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -134,6 +133,14 @@ class MainViewModel(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(5000),
       initialValue = false,
+    )
+
+  /** "light" (default), "dark" or "system". */
+  val appearance: StateFlow<String> =
+    settingsDataStore.appearanceFlow.stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(5000),
+      initialValue = "light",
     )
 
   val rideHistory: StateFlow<List<RideResult>> =
@@ -489,6 +496,12 @@ class MainViewModel(
   fun setReduceMotion(enabled: Boolean) {
     viewModelScope.launch {
       settingsDataStore.setReduceMotion(enabled)
+    }
+  }
+
+  fun setAppearance(value: String) {
+    viewModelScope.launch {
+      settingsDataStore.setAppearance(value)
     }
   }
 

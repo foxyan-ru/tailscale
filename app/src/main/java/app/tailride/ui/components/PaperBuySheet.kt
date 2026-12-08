@@ -33,14 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.tailride.core.WalletState
 import app.tailride.ui.PaperBuyOutcome
-import app.tailride.ui.theme.ActionLime
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.BrightGreen
 import app.tailride.ui.theme.GeckoGreen
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.MoonNight
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.tabular
 import java.util.Locale
@@ -70,16 +65,16 @@ fun PaperBuySheet(
 
   ModalBottomSheet(
     onDismissRequest = { if (!isConfirming) onDismiss() },
-    containerColor = StarDust9,
-    contentColor = MoonLight,
+    containerColor = TailColors.surface,
+    contentColor = TailColors.textPrimary,
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Text("Paper buy", style = MaterialTheme.typography.headlineSmall, color = MoonLight)
-      Text("$assetName ($assetSymbol)", style = MaterialTheme.typography.titleMedium, color = MoonLight)
-      Text("Choose a simulated entry amount", style = MaterialTheme.typography.bodyMedium, color = StarDust3)
+      Text("Paper buy", style = MaterialTheme.typography.headlineSmall, color = TailColors.textPrimary)
+      Text("$assetName ($assetSymbol)", style = MaterialTheme.typography.titleMedium, color = TailColors.textPrimary)
+      Text("Choose a simulated entry amount", style = MaterialTheme.typography.bodyMedium, color = TailColors.textSecondary)
 
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(10.0, 50.0, 100.0).forEach { amount ->
@@ -93,8 +88,8 @@ fun PaperBuySheet(
 
       Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MoonNight,
-        border = BorderStroke(1.dp, StarDust7),
+        color = TailColors.background,
+        border = BorderStroke(1.dp, TailColors.outline),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
@@ -110,10 +105,10 @@ fun PaperBuySheet(
       Text(
         "Paper trade only. No real money moves.",
         style = MaterialTheme.typography.bodyMedium,
-        color = MoonLight,
+        color = TailColors.textPrimary,
         fontWeight = FontWeight.Medium,
       )
-      Text(attribution, style = MaterialTheme.typography.labelSmall, color = StarDust3)
+      Text(attribution, style = MaterialTheme.typography.labelSmall, color = TailColors.textSecondary)
 
       if (!connected && savedPosition == null) {
         OutlinedButton(
@@ -136,7 +131,7 @@ fun PaperBuySheet(
           Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Paper position saved", color = BrightGreen, style = MaterialTheme.typography.titleSmall)
             position.signature?.let { signature ->
-              Text(signature, color = MoonLight, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+              Text(signature, color = TailColors.textPrimary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
               position.explorerUrl?.let { url ->
                 TextButton(onClick = { uriHandler.openUri(url) }) {
                   Text("View on Solana Explorer")
@@ -175,7 +170,7 @@ fun PaperBuySheet(
               }
             }
           },
-          colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
+          colors = ButtonDefaults.buttonColors(containerColor = TailColors.primary, contentColor = TailColors.onPrimary),
           modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
           if (isConfirming) {
@@ -187,7 +182,7 @@ fun PaperBuySheet(
       } else {
         Button(
           onClick = onDismiss,
-          colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
+          colors = ButtonDefaults.buttonColors(containerColor = TailColors.primary, contentColor = TailColors.onPrimary),
           modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text("Done") }
       }
@@ -202,7 +197,7 @@ private fun ValueLine(label: String, value: String) {
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    Text(label, color = StarDust3, style = MaterialTheme.typography.bodySmall)
-    Text(value, color = MoonLight, style = MaterialTheme.typography.bodySmall.tabular)
+    Text(label, color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+    Text(value, color = TailColors.textPrimary, style = MaterialTheme.typography.bodySmall.tabular)
   }
 }

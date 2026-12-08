@@ -62,14 +62,8 @@ import app.tailride.ui.screens.MyRidesScreen
 import app.tailride.ui.screens.ReportScreen
 import app.tailride.ui.screens.RideScreen
 import app.tailride.ui.theme.LocalReduceMotion
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.MotionTokens
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust8
-import app.tailride.ui.theme.StarDust9
-import app.tailride.ui.theme.blendWithMoonNight
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.rememberEffectiveReduceMotion
 import com.example.R
 import kotlin.math.roundToInt
@@ -139,6 +133,7 @@ fun TailrideApp(viewModel: MainViewModel) {
   val walletState by viewModel.walletState.collectAsStateWithLifecycle()
   val rookieAssist by viewModel.rookieAssist.collectAsStateWithLifecycle()
   val reduceMotionPref by viewModel.reduceMotionEnabled.collectAsStateWithLifecycle()
+  val appearance by viewModel.appearance.collectAsStateWithLifecycle()
   val rideHistory by viewModel.rideHistory.collectAsStateWithLifecycle()
   val paperPositions by viewModel.paperPositions.collectAsStateWithLifecycle()
   val dailyStreak by viewModel.dailyStreak.collectAsStateWithLifecycle()
@@ -198,15 +193,16 @@ fun TailrideApp(viewModel: MainViewModel) {
 
   CompositionLocalProvider(LocalReduceMotion provides effectiveReduceMotion) {
     Scaffold(
-      containerColor = MoonNight,
+      containerColor = TailColors.background,
       contentWindowInsets = WindowInsets.safeDrawing,
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       bottomBar = {
         if (showBottomBar) {
-          Column(modifier = Modifier.background(StarDust9)) {
-            HorizontalDivider(thickness = 1.dp, color = StarDust7)
+          Column(modifier = Modifier.background(TailColors.background)) {
+            HorizontalDivider(thickness = 1.dp, color = TailColors.outline)
             NavigationBar(
-              containerColor = StarDust9,
+              containerColor = TailColors.background,
+              contentColor = TailColors.textPrimary,
               tonalElevation = 0.dp,
             ) {
               TopLevelTabs.forEach { tab ->
@@ -238,11 +234,11 @@ fun TailrideApp(viewModel: MainViewModel) {
                   },
                   colors =
                     NavigationBarItemDefaults.colors(
-                      selectedIconColor = MoonLight,
-                      selectedTextColor = MoonLight,
-                      indicatorColor = StarDust8,
-                      unselectedIconColor = StarDust3,
-                      unselectedTextColor = StarDust3,
+                      selectedIconColor = TailColors.textPrimary,
+                      selectedTextColor = TailColors.textPrimary,
+                      indicatorColor = TailColors.primarySoft,
+                      unselectedIconColor = TailColors.textTertiary,
+                      unselectedTextColor = TailColors.textTertiary,
                     ),
                   modifier = Modifier.testTag(tab.testTag),
                 )
@@ -440,6 +436,8 @@ fun TailrideApp(viewModel: MainViewModel) {
           AboutScreen(
             reduceMotionEnabled = reduceMotionPref,
             onReduceMotionChanged = viewModel::setReduceMotion,
+            appearance = appearance,
+            onAppearanceChanged = viewModel::setAppearance,
           )
         }
       }

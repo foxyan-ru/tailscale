@@ -395,6 +395,9 @@ fun RideScreen(
   var retryNonce by remember { mutableIntStateOf(0) }
   var loadResult by remember { mutableStateOf<CourseLoadResult?>(null) }
 
+  // The ride canvas is always dark, even when the app shell is light.
+  app.tailride.ui.theme.DarkSystemBars(enabled = true)
+
   LaunchedEffect(assetKey, range, isMystery, retryNonce) {
     loadResult = loadCourse(assetKey, range, isMystery)
   }

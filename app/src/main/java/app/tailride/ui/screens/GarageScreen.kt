@@ -65,20 +65,14 @@ import app.tailride.ui.components.RiskChip
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.Amber
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.BrightGreen
 import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.Lambo
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.Pink
 import app.tailride.ui.theme.Sky
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust8
-import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.assetAccentForKey
-import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.tabular
 import com.example.R
 import java.util.Locale
@@ -115,7 +109,7 @@ fun GarageScreen(
   val accent = if (isMystery) app.tailride.ui.theme.Sky else assetAccentForKey(assetKey)
 
   Column(
-    modifier = modifier.fillMaxSize().background(MoonNight),
+    modifier = modifier.fillMaxSize().background(TailColors.background),
   ) {
     // Top bar
     Row(
@@ -130,7 +124,7 @@ fun GarageScreen(
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
           contentDescription = "Back",
-          tint = MoonLight,
+          tint = TailColors.textPrimary,
         )
       }
       ConnectWalletChip(walletState = walletState, onClick = onWalletClick)
@@ -189,7 +183,7 @@ fun GarageScreen(
               .fillMaxWidth()
               .height(252.dp)
               .clip(RoundedCornerShape(28.dp))
-              .background(StarDust9)
+              .background(TailColors.surface)
               .testTag("garage_course_hero"),
           ) {
             CourseTerrainPreview(
@@ -222,14 +216,14 @@ fun GarageScreen(
                 Text(
                   if (hideIdentity) "Mystery track" else loaded.asset.name,
                   style = MaterialTheme.typography.displaySmall,
-                  color = MoonLight,
+                  color = TailColors.textPrimary,
                   maxLines = 1,
                   modifier = Modifier.testTag("garage_asset_name"),
                 )
                 Text(
                   if (hideIdentity) "The reveal comes at the finish" else "${loaded.asset.symbol} is your course",
                   style = MaterialTheme.typography.bodySmall,
-                  color = StarDust3,
+                  color = TailColors.textSecondary,
                   modifier = Modifier.testTag("garage_asset_symbol"),
                 )
               }
@@ -248,17 +242,17 @@ fun GarageScreen(
               Text(
                 courseHeadline(course.hazards),
                 style = MaterialTheme.typography.titleMedium,
-                color = MoonLight,
+                color = TailColors.textPrimary,
               )
               Text(
                 if (course.hazards.isEmpty()) "Clear road ahead" else "${course.hazards.size} things to watch for",
                 style = MaterialTheme.typography.bodySmall,
-                color = StarDust3,
+                color = TailColors.textSecondary,
               )
             }
             RiderEmblem(
               bodyColor = if (hasGoldenRiderUnlocked) Lambo else accent,
-              sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3,
+              sledColor = if (hasGoldenRiderUnlocked) Amber else TailColors.textSecondary,
               modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp).size(88.dp),
             )
           }
@@ -279,7 +273,7 @@ fun GarageScreen(
             Text(
               text = stringResource(R.string.garage_range_label),
               style = MaterialTheme.typography.labelMedium,
-              color = StarDust3,
+              color = TailColors.textSecondary,
             )
             Row(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -292,10 +286,10 @@ fun GarageScreen(
                     Modifier
                       .defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
                       .clip(CircleShape)
-                      .background(if (selected) MoonLight else StarDust9)
+                      .background(if (selected) TailColors.textPrimary else TailColors.surface)
                       .border(
                         width = 1.dp,
-                        color = if (selected) MoonLight else StarDust7,
+                        color = if (selected) TailColors.textPrimary else TailColors.outline,
                         shape = CircleShape,
                       )
                       .clickable { selectedRange = range }
@@ -309,7 +303,7 @@ fun GarageScreen(
                       MaterialTheme.typography.labelMedium.copy(
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                       ).tabular,
-                    color = if (selected) MoonNight else MoonLight,
+                    color = if (selected) TailColors.background else TailColors.textPrimary,
                   )
                 }
               }
@@ -319,7 +313,7 @@ fun GarageScreen(
           // Rookie assist toggle (persisted in DataStore)
           Surface(
             shape = RoundedCornerShape(16.dp),
-            color = StarDust9,
+            color = TailColors.surface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(),
@@ -333,12 +327,12 @@ fun GarageScreen(
                 Text(
                   text = stringResource(R.string.garage_rookie_assist),
                   style = MaterialTheme.typography.titleSmall,
-                  color = MoonLight,
+                  color = TailColors.textPrimary,
                 )
                 Text(
                   text = stringResource(R.string.garage_rookie_assist_desc),
                   style = MaterialTheme.typography.bodySmall,
-                  color = StarDust3,
+                  color = TailColors.textSecondary,
                 )
               }
               Switch(
@@ -346,11 +340,11 @@ fun GarageScreen(
                 onCheckedChange = onRookieAssistChanged,
                 colors =
                   SwitchDefaults.colors(
-                    checkedThumbColor = MoonNight,
+                    checkedThumbColor = TailColors.background,
                     checkedTrackColor = Sky,
-                    uncheckedThumbColor = StarDust3,
-                    uncheckedTrackColor = StarDust8,
-                    uncheckedBorderColor = StarDust7,
+                    uncheckedThumbColor = TailColors.textSecondary,
+                    uncheckedTrackColor = TailColors.surfaceAlt,
+                    uncheckedBorderColor = TailColors.outline,
                   ),
                 modifier = Modifier.testTag("rookie_assist_switch"),
               )

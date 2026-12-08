@@ -18,13 +18,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailride.core.LeaderboardEntry
 import app.tailride.data.RemoteState
-import app.tailride.ui.theme.BrightGreen
+import app.tailride.ui.theme.TailColors.success
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.Lambo
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust9
-import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.tabular
 
 @Composable
@@ -41,22 +37,22 @@ fun LeaderboardPanel(
     Text(
       text = "Course leaderboard",
       style = MaterialTheme.typography.titleLarge,
-      color = MoonLight,
+      color = TailColors.textPrimary,
     )
     when (state) {
-      RemoteState.Loading -> Text("Loading the top 50 rides…", color = StarDust3, style = MaterialTheme.typography.bodySmall)
-      RemoteState.Empty -> Text("No sealed rides are ranked for this course yet.", color = StarDust3, style = MaterialTheme.typography.bodySmall)
-      RemoteState.Offline -> Text("Leaderboard unavailable while offline.", color = StarDust3, style = MaterialTheme.typography.bodySmall)
-      RemoteState.RateLimited -> Text("Leaderboard is busy. Try again shortly.", color = StarDust3, style = MaterialTheme.typography.bodySmall)
-      RemoteState.ServerError -> Text("Leaderboard could not be loaded.", color = StarDust3, style = MaterialTheme.typography.bodySmall)
+      RemoteState.Loading -> Text("Loading the top 50 rides…", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+      RemoteState.Empty -> Text("No sealed rides are ranked for this course yet.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+      RemoteState.Offline -> Text("Leaderboard unavailable while offline.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+      RemoteState.RateLimited -> Text("Leaderboard is busy. Try again shortly.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+      RemoteState.ServerError -> Text("Leaderboard could not be loaded.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
       is RemoteState.Success -> {
         state.data.take(50).forEach { entry ->
           val isUser = !userAddress.isNullOrBlank() && entry.address.equals(userAddress, ignoreCase = true)
           val isGolden = entry.isGoldenRider || (isUser && hasGoldenRiderUnlocked)
           Surface(
             shape = RoundedCornerShape(13.dp),
-            color = if (isUser) BrightGreen.blendWithMoonNight(0.14f) else StarDust9,
-            border = BorderStroke(1.dp, if (isUser) BrightGreen.blendWithMoonNight(0.60f) else StarDust7),
+            color = if (isUser) TailColors.success.copy(alpha = 0.14f) else TailColors.surface,
+            border = BorderStroke(1.dp, if (isUser) TailColors.success.copy(alpha = 0.60f) else TailColors.outline),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Row(
@@ -67,32 +63,32 @@ fun LeaderboardPanel(
               Text(
                 text = "#${entry.rank}",
                 style = MaterialTheme.typography.labelLarge.tabular,
-                color = if (entry.rank <= 3) Lambo else StarDust3,
+                color = if (entry.rank <= 3) Lambo else TailColors.textSecondary,
               )
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   text = shortWalletAddress(entry.address),
                   style = MaterialTheme.typography.labelLarge,
-                  color = if (isUser) BrightGreen else MoonLight,
+                  color = if (isUser) TailColors.success else TailColors.textPrimary,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                   text = "${entry.survivalPct}% survival",
                   style = MaterialTheme.typography.bodySmall.tabular,
-                  color = StarDust3,
+                  color = TailColors.textSecondary,
                 )
               }
               Column(horizontalAlignment = Alignment.End) {
                 Text(
                   text = "${entry.points} pts",
                   style = MaterialTheme.typography.labelLarge.tabular,
-                  color = MoonLight,
+                  color = TailColors.textPrimary,
                 )
                 if (isGolden) {
                   Surface(
                     shape = CircleShape,
-                    color = Lambo.blendWithMoonNight(0.16f),
+                    color = Lambo.copy(alpha = 0.16f),
                     border = BorderStroke(1.dp, Lambo),
                   ) {
                     Text(
@@ -103,7 +99,7 @@ fun LeaderboardPanel(
                     )
                   }
                 } else if (isUser) {
-                  Text("You", style = MaterialTheme.typography.labelSmall, color = BrightGreen)
+                  Text("You", style = MaterialTheme.typography.labelSmall, color = TailColors.success)
                 }
               }
             }
@@ -113,7 +109,7 @@ fun LeaderboardPanel(
           Text(
             text = "Your ride is not in this course’s top 50 yet.",
             style = MaterialTheme.typography.bodySmall,
-            color = StarDust3,
+            color = TailColors.textSecondary,
           )
         }
       }

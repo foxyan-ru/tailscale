@@ -67,7 +67,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.tailride.core.RiskChipData
 import app.tailride.core.RiskTone
 import app.tailride.core.TailrideConstants
@@ -76,21 +75,14 @@ import app.tailride.data.CourseLoadResult
 import app.tailride.data.RemoteState
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import app.tailride.ui.theme.ActionLime
 import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.MotionTokens
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.Sky
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust8
-import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
-import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.tabular
 import app.tailride.wallet.SeekerConstants
 import com.example.R
@@ -124,10 +116,10 @@ fun TailrideButton(
     elevation = ButtonDefaults.buttonElevation(6.dp, 1.dp, 6.dp, 7.dp, 0.dp),
     colors =
       ButtonDefaults.buttonColors(
-        containerColor = ActionLime,
-        contentColor = MoonNight,
-        disabledContainerColor = StarDust8,
-        disabledContentColor = StarDust3,
+        containerColor = TailColors.primary,
+        contentColor = TailColors.onPrimary,
+        disabledContainerColor = TailColors.surfaceAlt,
+        disabledContentColor = TailColors.textSecondary,
       ),
     contentPadding = PaddingValues(horizontal = 24.dp),
     modifier =
@@ -159,8 +151,8 @@ fun RiskChip(
       RiskTone.CAUTION -> Lambo
       RiskTone.DANGER -> Tongue
     }
-  val fill = accent.blendWithMoonNight(0.12f)
-  val border = accent.blendWithMoonNight(0.40f)
+  val fill = accent.copy(alpha = 0.12f)
+  val border = accent.copy(alpha = 0.40f)
 
   TooltipBox(
     positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -198,7 +190,7 @@ fun RiskChip(
         Text(
           text = data.title,
           style = MaterialTheme.typography.labelMedium.tabular,
-          color = MoonLight,
+          color = TailColors.textPrimary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f, fill = false),
@@ -208,7 +200,7 @@ fun RiskChip(
           Icon(
             imageVector = Icons.Rounded.Info,
             contentDescription = "More information: ${data.subtitle}",
-            tint = StarDust3,
+            tint = TailColors.textSecondary,
             modifier = Modifier.size(14.dp),
           )
         }
@@ -223,7 +215,7 @@ fun StatCard(
   value: String,
   modifier: Modifier = Modifier,
   supporting: String? = null,
-  valueColor: Color = MoonLight,
+  valueColor: Color = TailColors.textPrimary,
 ) {
   Column(
     modifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -232,7 +224,7 @@ fun StatCard(
       Text(
         text = label,
         style = MaterialTheme.typography.bodySmall,
-        color = StarDust3,
+        color = TailColors.textSecondary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -247,7 +239,7 @@ fun StatCard(
         Text(
           text = supporting,
           style = MaterialTheme.typography.bodySmall,
-          color = StarDust3,
+          color = TailColors.textSecondary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -271,8 +263,8 @@ fun SampleSnapshotBanner(
 
   Surface(
     shape = RoundedCornerShape(12.dp),
-    color = Sky.blendWithMoonNight(0.12f),
-    border = BorderStroke(1.dp, Sky.blendWithMoonNight(0.40f)),
+    color = Sky.copy(alpha = 0.12f),
+    border = BorderStroke(1.dp, Sky.copy(alpha = 0.40f)),
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
     modifier = modifier.fillMaxWidth().testTag("sample_snapshot_banner"),
@@ -291,7 +283,7 @@ fun SampleSnapshotBanner(
       Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = MoonLight,
+        color = TailColors.textPrimary,
       )
     }
   }
@@ -311,14 +303,14 @@ fun AssetLogoAvatar(
         Modifier
           .size(size)
           .clip(CircleShape)
-          .background(accent.blendWithMoonNight(0.24f))
-          .border(1.dp, accent.blendWithMoonNight(0.45f), CircleShape),
+          .background(accent.copy(alpha = 0.24f))
+          .border(1.dp, accent.copy(alpha = 0.45f), CircleShape),
       contentAlignment = Alignment.Center,
     ) {
       Text(
         text = symbol.take(2).ifBlank { "?" },
         style = MaterialTheme.typography.labelMedium,
-        color = MoonLight,
+        color = TailColors.textPrimary,
       )
     }
   }
@@ -341,8 +333,8 @@ fun AssetLogoAvatar(
         modifier
           .size(size)
           .clip(CircleShape)
-          .background(StarDust8)
-          .border(1.dp, StarDust7, CircleShape),
+          .background(TailColors.surfaceAlt)
+          .border(1.dp, TailColors.outline, CircleShape),
     )
   }
 }
@@ -383,7 +375,7 @@ fun TransportStateCard(
           Icons.Rounded.SearchOff,
           "Nothing found",
           emptyMessage,
-          StarDust3,
+          TailColors.textSecondary,
         )
       else -> return
     }
@@ -425,7 +417,7 @@ fun CourseErrorCard(
           Icons.Rounded.SearchOff,
           "Not enough price history",
           "There isn't enough price history to build a ride yet.",
-          StarDust3,
+          TailColors.textSecondary,
         )
       is CourseLoadResult.ServerError ->
         Quad(
@@ -474,8 +466,8 @@ private fun TransportErrorBannerContent(
 ) {
   Surface(
     shape = RoundedCornerShape(16.dp),
-    color = StarDust9,
-    border = BorderStroke(1.dp, StarDust7),
+    color = TailColors.surface,
+    border = BorderStroke(1.dp, TailColors.outline),
     modifier = modifier.fillMaxWidth(),
   ) {
     Column(
@@ -495,13 +487,13 @@ private fun TransportErrorBannerContent(
         Text(
           text = title,
           style = MaterialTheme.typography.titleSmall,
-          color = MoonLight,
+          color = TailColors.textPrimary,
         )
       }
       Text(
         text = body,
         style = MaterialTheme.typography.bodySmall,
-        color = StarDust3,
+        color = TailColors.textSecondary,
       )
       OutlinedButton(
         onClick = onRetry,
@@ -531,7 +523,7 @@ fun AttributionFooter(
 ) {
   val uriHandler = LocalUriHandler.current
   Row(
-    modifier = modifier.fillMaxWidth().background(MoonNight).padding(horizontal = 16.dp).testTag("attribution_footer"),
+    modifier = modifier.fillMaxWidth().background(TailColors.background).padding(horizontal = 16.dp).testTag("attribution_footer"),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(14.dp),
   ) {
@@ -543,7 +535,7 @@ fun AttributionFooter(
       horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
       Image(painter = painterResource(R.drawable.cg_logo), contentDescription = attributionText, modifier = Modifier.size(14.dp))
-      Text("CoinGecko", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+      Text("CoinGecko", style = MaterialTheme.typography.labelSmall, color = TailColors.textSecondary)
     }
     if (showGeckoTerminal) {
       Row(
@@ -554,7 +546,7 @@ fun AttributionFooter(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
       ) {
         Image(painter = painterResource(R.drawable.gt_logo), contentDescription = onchainAttributionText, modifier = Modifier.size(14.dp))
-        Text("GeckoTerminal", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+        Text("GeckoTerminal", style = MaterialTheme.typography.labelSmall, color = TailColors.textSecondary)
       }
     }
   }
@@ -571,15 +563,15 @@ fun ConnectWalletChip(
 
   val background =
     if (isConnected) {
-      Sky.blendWithMoonNight(0.12f)
+      Sky.copy(alpha = 0.12f)
     } else {
-      StarDust9
+      TailColors.surface
     }
   val border =
     if (isConnected) {
-      Sky.blendWithMoonNight(0.40f)
+      Sky.copy(alpha = 0.40f)
     } else {
-      StarDust7
+      TailColors.outline
     }
 
   Box(
@@ -607,7 +599,7 @@ fun ConnectWalletChip(
           Text(
             text = stringResource(R.string.connect_wallet),
             style = MaterialTheme.typography.labelMedium,
-            color = MoonLight,
+            color = TailColors.textPrimary,
           )
         }
         is WalletState.Connecting -> {
@@ -620,7 +612,7 @@ fun ConnectWalletChip(
           Text(
             text = stringResource(R.string.connecting_wallet),
             style = MaterialTheme.typography.labelMedium,
-            color = StarDust3,
+            color = TailColors.textSecondary,
           )
         }
         is WalletState.Connected -> {
@@ -634,7 +626,7 @@ fun ConnectWalletChip(
               MaterialTheme.typography.labelMedium.copy(
                 fontFamily = JetBrainsMonoFontFamily,
               ),
-            color = MoonLight,
+            color = TailColors.textPrimary,
           )
         }
       }
@@ -660,26 +652,26 @@ fun WalletSheet(
   val uriHandler = LocalUriHandler.current
   ModalBottomSheet(
     onDismissRequest = onDismiss,
-    containerColor = StarDust9,
-    contentColor = MoonLight,
+    containerColor = TailColors.surface,
+    contentColor = TailColors.textPrimary,
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Text("Wallet connected", style = MaterialTheme.typography.headlineSmall, color = MoonLight)
-      Text("Solana address", style = MaterialTheme.typography.labelMedium, color = StarDust3)
+      Text("Wallet connected", style = MaterialTheme.typography.headlineSmall, color = TailColors.textPrimary)
+      Text("Solana address", style = MaterialTheme.typography.labelMedium, color = TailColors.textSecondary)
       Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MoonNight,
-        border = BorderStroke(1.dp, StarDust7),
+        color = TailColors.background,
+        border = BorderStroke(1.dp, TailColors.outline),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
             text = walletState.shortAddress,
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = MoonLight,
+            color = TailColors.textPrimary,
           )
           OutlinedButton(
             onClick = { clipboard.setText(AnnotatedString(walletState.address)) },
@@ -693,10 +685,10 @@ fun WalletSheet(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text("Network", color = StarDust3, style = MaterialTheme.typography.bodyMedium)
+        Text("Network", color = TailColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
         Surface(
           shape = CircleShape,
-          color = Sky.blendWithMoonNight(0.14f),
+          color = Sky.copy(alpha = 0.14f),
           border = BorderStroke(1.dp, Sky),
         ) {
           Text(
@@ -710,12 +702,12 @@ fun WalletSheet(
 
       Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MoonNight,
-        border = BorderStroke(1.dp, StarDust7),
+        color = TailColors.background,
+        border = BorderStroke(1.dp, TailColors.outline),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("SOL balance", color = StarDust3, style = MaterialTheme.typography.labelMedium)
+          Text("SOL balance", color = TailColors.textSecondary, style = MaterialTheme.typography.labelMedium)
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -729,7 +721,7 @@ fun WalletSheet(
               }
             Text(
               balanceLabel,
-              color = MoonLight,
+              color = TailColors.textPrimary,
               style = MaterialTheme.typography.titleMedium.tabular,
             )
             TextButton(onClick = onRefreshBalance, enabled = !isBalanceLoading) {
@@ -742,7 +734,7 @@ fun WalletSheet(
       if (walletState.isSeekerHolder) {
         Surface(
           shape = CircleShape,
-          color = Lambo.blendWithMoonNight(0.16f),
+          color = Lambo.copy(alpha = 0.16f),
           border = BorderStroke(1.dp, Lambo),
         ) {
           Text(
@@ -757,14 +749,14 @@ fun WalletSheet(
       Button(
         onClick = onGetDevnetSol,
         enabled = !isAirdropping,
-        colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
+        colors = ButtonDefaults.buttonColors(containerColor = TailColors.primary, contentColor = TailColors.onPrimary),
         modifier = Modifier.fillMaxWidth().height(52.dp),
       ) {
         if (isAirdropping) {
           CircularProgressIndicator(
             strokeWidth = 2.dp,
             modifier = Modifier.size(18.dp),
-            color = MoonNight,
+            color = TailColors.onPrimary,
           )
           Spacer(modifier = Modifier.width(8.dp))
         }
@@ -790,7 +782,7 @@ fun WalletSheet(
 
       Button(
         onClick = onDisconnect,
-        colors = ButtonDefaults.buttonColors(containerColor = Tongue, contentColor = MoonLight),
+        colors = ButtonDefaults.buttonColors(containerColor = Tongue, contentColor = androidx.compose.ui.graphics.Color.White),
         modifier = Modifier.fillMaxWidth().height(50.dp),
       ) { Text("Disconnect wallet") }
     }
@@ -801,7 +793,7 @@ fun WalletSheet(
 @Composable
 fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
   val uriHandler = LocalUriHandler.current
-  ModalBottomSheet(onDismissRequest = onDismiss, containerColor = StarDust9, contentColor = MoonLight) {
+  ModalBottomSheet(onDismissRequest = onDismiss, containerColor = TailColors.surface, contentColor = TailColors.textPrimary) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -809,17 +801,17 @@ fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
       Text(
         "You need a Solana wallet app to sign rides",
         style = MaterialTheme.typography.headlineSmall,
-        color = MoonLight,
+        color = TailColors.textPrimary,
       )
       Text(
         "1. Install a Solana wallet app that supports Mobile Wallet Adapter (MWA).",
         style = MaterialTheme.typography.bodyMedium,
-        color = StarDust3,
+        color = TailColors.textSecondary,
       )
       Text(
         "For testing, install the Mock MWA Wallet.",
         style = MaterialTheme.typography.bodyMedium,
-        color = MoonLight,
+        color = TailColors.textPrimary,
       )
       TextButton(
         onClick = { uriHandler.openUri("https://github.com/solana-mobile/mock-mwa-wallet") },
@@ -828,22 +820,22 @@ fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
       Text(
         "2. Set a screen lock PIN on the emulator in Android Settings.",
         style = MaterialTheme.typography.bodyMedium,
-        color = StarDust3,
+        color = TailColors.textSecondary,
       )
       Text(
         "3. Come back to Tailride and tap Connect.",
         style = MaterialTheme.typography.bodyMedium,
-        color = StarDust3,
+        color = TailColors.textSecondary,
       )
       Button(
         onClick = onRetry,
-        colors = ButtonDefaults.buttonColors(containerColor = ActionLime, contentColor = MoonNight),
+        colors = ButtonDefaults.buttonColors(containerColor = TailColors.primary, contentColor = TailColors.onPrimary),
         modifier = Modifier.fillMaxWidth().height(52.dp),
       ) { Text("Connect", style = MaterialTheme.typography.titleMedium) }
       TextButton(
         onClick = onDismiss,
         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-      ) { Text("Not now", color = StarDust3) }
+      ) { Text("Not now", color = TailColors.textSecondary) }
     }
   }
 }

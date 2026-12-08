@@ -76,21 +76,14 @@ import app.tailride.ui.components.ConnectWalletChip
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TransportStateCard
 import app.tailride.ui.components.TailrideButton
-import app.tailride.ui.theme.ActionLime
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.Amber
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.MotionTokens
 import app.tailride.ui.theme.Sky
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust8
-import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.assetAccentForKey
-import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.tabular
 import com.example.BuildConfig
 import com.example.R
@@ -123,7 +116,7 @@ fun HomeScreen(
       ((uiState.dailyState as? RemoteState.Success)?.data?.asset?.isOnchain == true)
 
   Column(
-    modifier = modifier.fillMaxSize().background(MoonNight),
+    modifier = modifier.fillMaxSize().background(TailColors.background),
   ) {
     LazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -140,12 +133,12 @@ fun HomeScreen(
             Text(
               text = stringResource(R.string.app_name),
               style = MaterialTheme.typography.headlineLarge,
-              color = MoonLight,
+              color = TailColors.textPrimary,
             )
             Text(
               text = "Real price moves. One tiny rider. Your call.",
               style = MaterialTheme.typography.bodySmall,
-              color = StarDust3,
+              color = TailColors.textSecondary,
             )
           }
           ConnectWalletChip(
@@ -173,7 +166,7 @@ fun HomeScreen(
           Text(
             text = "Search results",
             style = MaterialTheme.typography.titleMedium,
-            color = MoonLight,
+            color = TailColors.textPrimary,
           )
         }
 
@@ -231,7 +224,7 @@ fun HomeScreen(
           Text(
             text = stringResource(R.string.featured_rides_title),
             style = MaterialTheme.typography.titleLarge,
-            color = MoonLight,
+            color = TailColors.textPrimary,
             modifier = Modifier.padding(top = 4.dp),
           )
         }
@@ -294,7 +287,7 @@ private fun SearchBarField(
 ) {
   Surface(
     shape = RoundedCornerShape(16.dp),
-    color = StarDust9,
+    color = TailColors.surface,
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("home_search_field"),
@@ -306,7 +299,7 @@ private fun SearchBarField(
       Icon(
         imageVector = Icons.Rounded.Search,
         contentDescription = "Search",
-        tint = StarDust3,
+        tint = TailColors.textSecondary,
         modifier = Modifier.size(20.dp),
       )
       Spacer(modifier = Modifier.width(12.dp))
@@ -315,7 +308,7 @@ private fun SearchBarField(
           Text(
             text = stringResource(R.string.search_hint),
             style = MaterialTheme.typography.bodyMedium,
-            color = StarDust3,
+            color = TailColors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -324,7 +317,7 @@ private fun SearchBarField(
           value = query,
           onValueChange = onQueryChanged,
           singleLine = true,
-          textStyle = MaterialTheme.typography.bodyMedium.copy(color = MoonLight),
+          textStyle = MaterialTheme.typography.bodyMedium.copy(color = TailColors.textPrimary),
           cursorBrush = SolidColor(Sky),
           modifier = Modifier.fillMaxWidth().testTag("home_search_input"),
         )
@@ -337,7 +330,7 @@ private fun SearchBarField(
           Icon(
             imageVector = Icons.Rounded.Close,
             contentDescription = "Clear search",
-            tint = StarDust3,
+            tint = TailColors.textSecondary,
           )
         }
       }
@@ -372,7 +365,7 @@ private fun SearchResultCard(
       Text(
         text = asset.name,
         style = MaterialTheme.typography.titleSmall,
-        color = MoonLight,
+        color = TailColors.textPrimary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -380,13 +373,13 @@ private fun SearchResultCard(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(asset.symbol, style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
+        Text(asset.symbol, style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary, maxLines = 1)
         val addr = asset.address
         if (!addr.isNullOrBlank() && addr.length > 10) {
           Text(
             text = "${addr.take(4)}...${addr.takeLast(4)}",
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = StarDust3,
+            color = TailColors.textSecondary,
             maxLines = 1,
           )
         }
@@ -414,11 +407,11 @@ private fun DailyRideSection(
     is RemoteState.Loading -> {
       Surface(
         shape = RoundedCornerShape(24.dp),
-        color = StarDust9,
+        color = TailColors.surface,
             modifier = Modifier.fillMaxWidth().height(160.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {
-          CircularProgressIndicator(color = MoonLight)
+          CircularProgressIndicator(color = TailColors.textPrimary)
         }
       }
     }
@@ -481,7 +474,7 @@ private fun DailyRideCard(
     } else 0f
   val accent = if (daily.mystery) Sky else assetAccentForKey(daily.key)
   val riderColor = if (hasGoldenRiderUnlocked) Lambo else accent
-  val sledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3
+  val sledColor = if (hasGoldenRiderUnlocked) Amber else Color.White.copy(alpha = 0.75f)
 
   Column(modifier = Modifier.fillMaxWidth().testTag("daily_ride_card")) {
     Box(modifier = Modifier.fillMaxWidth().height(258.dp).clip(RoundedCornerShape(28.dp))) {
@@ -495,7 +488,7 @@ private fun DailyRideCard(
             Text(
               if (daily.mystery) "Mystery ride" else "Daily ride",
               style = MaterialTheme.typography.labelMedium,
-              color = MoonLight,
+              color = Color.White,
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             )
           }
@@ -506,13 +499,13 @@ private fun DailyRideCard(
         Text(
           if (daily.mystery) "No ticker. Just reflexes." else "Ride the shape of a real market.",
           style = MaterialTheme.typography.headlineMedium,
-          color = MoonLight,
+          color = Color.White,
         )
         Text(
           if (daily.mystery) "The asset stays secret until you cross the line."
           else "One thumb. One minute. A course built from real price moves.",
           style = MaterialTheme.typography.bodyMedium,
-          color = StarDust3,
+          color = Color.White.copy(alpha = 0.72f),
         )
       }
       RiderEmblem(
@@ -529,7 +522,7 @@ private fun DailyRideCard(
           Icon(
             imageVector = if (isBobbingActive) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             contentDescription = if (isBobbingActive) "Pause rider motion" else "Play rider motion",
-            tint = StarDust3,
+            tint = Color.White.copy(alpha = 0.7f),
           )
         }
       }
@@ -538,14 +531,14 @@ private fun DailyRideCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Text("Streak", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+        Text("Streak", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
         Text("$streakCount ${if (streakCount == 1) "day" else "days"}", style = MaterialTheme.typography.labelMedium.tabular, color = Lambo)
       }
     }
     Spacer(modifier = Modifier.height(12.dp))
     Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
-      Text(if (daily.mystery) "Today's asset is hidden" else daily.asset.name, style = MaterialTheme.typography.titleLarge, color = MoonLight)
-      Text(if (daily.mystery) "The answer appears in your report." else "${daily.range.label} of price history", style = MaterialTheme.typography.bodySmall, color = StarDust3)
+      Text(if (daily.mystery) "Today's asset is hidden" else daily.asset.name, style = MaterialTheme.typography.titleLarge, color = TailColors.textPrimary)
+      Text(if (daily.mystery) "The answer appears in your report." else "${daily.range.label} of price history", style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary)
     }
     Spacer(modifier = Modifier.height(12.dp))
     TailrideButton(text = "Start today's ride", onClick = onClick, testTag = "daily_ride_start_button")
@@ -586,14 +579,14 @@ private fun FeaturedRideCard(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       AssetLogoAvatar(logoUrl = asset.logoUrl, symbol = asset.symbol, accent = accent, size = 40.dp)
       Column(modifier = Modifier.weight(1f)) {
-        Text(asset.name, style = MaterialTheme.typography.titleSmall, color = MoonLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(asset.symbol, style = MaterialTheme.typography.bodySmall, color = StarDust3)
+        Text(asset.name, style = MaterialTheme.typography.titleSmall, color = TailColors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(asset.symbol, style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary)
       }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Text("Ride this track", style = MaterialTheme.typography.labelMedium, color = ActionLime)
+      Text("Ride this track", style = MaterialTheme.typography.labelMedium, color = TailColors.primary)
       Spacer(modifier = Modifier.width(4.dp))
-      Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = ActionLime, modifier = Modifier.size(14.dp))
+      Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = TailColors.primary, modifier = Modifier.size(14.dp))
     }
   }
 }
@@ -604,13 +597,15 @@ fun RiderEmblem(
   sledColor: Color,
   modifier: Modifier = Modifier,
 ) {
+  val shadowColor = Color.Black.copy(alpha = 0.42f)
+  val helmetColor = Color.White
   Canvas(modifier = modifier) {
     val w = size.width
     val h = size.height
 
     // Hover shadow and board give the rider a readable silhouette at small sizes.
     drawOval(
-      color = MoonNight.copy(alpha = 0.42f),
+      color = shadowColor,
       topLeft = Offset(w * 0.10f, h * 0.82f),
       size = androidx.compose.ui.geometry.Size(w * 0.82f, h * 0.10f),
     )
@@ -625,7 +620,7 @@ fun RiderEmblem(
     drawLine(bodyColor, Offset(w * 0.40f, h * 0.60f), Offset(w * 0.58f, h * 0.70f), w * 0.09f, cap = StrokeCap.Round)
     drawCircle(bodyColor, w * 0.16f, Offset(w * 0.59f, h * 0.28f))
     drawArc(
-      color = MoonLight,
+      color = helmetColor,
       startAngle = 202f,
       sweepAngle = 142f,
       useCenter = false,

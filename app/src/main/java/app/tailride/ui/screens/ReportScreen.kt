@@ -75,27 +75,22 @@ import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.StatCard
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.share.ShareCardRenderer
-import app.tailride.ui.theme.BrightGreen
-import app.tailride.ui.theme.HazardRed
+import app.tailride.ui.theme.TailColors.success
+import app.tailride.ui.theme.TailColors
+import app.tailride.ui.theme.TailColors.danger
 import app.tailride.ui.theme.Crimson
 import app.tailride.ui.theme.DeepBlue
 import app.tailride.ui.theme.DeepPurple
 import app.tailride.ui.theme.ForestGreen
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.MotionTokens
 import app.tailride.ui.theme.Pink
 import app.tailride.ui.theme.Plum
 import app.tailride.ui.theme.Purple
 import app.tailride.ui.theme.Sky
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.Yellow
-import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.verdictAccentFor
 import app.tailride.ui.theme.tabular
 import com.example.R
@@ -130,7 +125,7 @@ fun ReportScreen(
   }
 
   if (isLoading) {
-    Box(modifier = modifier.fillMaxSize().background(MoonNight), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().background(TailColors.background), contentAlignment = Alignment.Center) {
       CircularProgressIndicator(color = Sky)
     }
     return
@@ -139,14 +134,14 @@ fun ReportScreen(
   val result = rideResult
   if (result == null) {
     Column(
-      modifier = modifier.fillMaxSize().background(MoonNight).padding(24.dp),
+      modifier = modifier.fillMaxSize().background(TailColors.background).padding(24.dp),
       verticalArrangement = Arrangement.Center,
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Text(
         text = "Ride report not found.",
         style = MaterialTheme.typography.headlineSmall,
-        color = MoonLight,
+        color = TailColors.textPrimary,
       )
       Spacer(modifier = Modifier.height(16.dp))
       TailrideButton(text = "Back to Home", onClick = onDone)
@@ -216,14 +211,14 @@ private fun ReportContent(
 
   if (endedAtStart) {
     Column(
-      modifier = modifier.fillMaxSize().background(MoonNight).padding(24.dp),
+      modifier = modifier.fillMaxSize().background(TailColors.background).padding(24.dp),
       verticalArrangement = Arrangement.Center,
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Text(
         text = "That one ended at the start. Try again.",
         style = MaterialTheme.typography.headlineSmall,
-        color = MoonLight,
+        color = TailColors.textPrimary,
       )
       Spacer(modifier = Modifier.height(16.dp))
       TailrideButton(text = "Ride again", onClick = onRideAgain, testTag = "report_early_ride_again")
@@ -231,9 +226,9 @@ private fun ReportContent(
     return
   }
 
-  val targetBg = MoonNight
+  val targetBg = TailColors.background
   val verdictAccent = verdictAccentFor(result.verdict)
-  val outcomeAccent = if (result.endReason == app.tailride.core.EndReason.FINISHED) BrightGreen else HazardRed
+  val outcomeAccent = if (result.endReason == app.tailride.core.EndReason.FINISHED) TailColors.success else TailColors.danger
 
   var revealed by remember(result.rideId) { mutableStateOf(reduceMotion) }
   LaunchedEffect(result.rideId, reduceMotion) {
@@ -245,7 +240,7 @@ private fun ReportContent(
 
   val bgColor by
     animateColorAsState(
-      targetValue = if (revealed) targetBg else MoonNight,
+      targetValue = if (revealed) targetBg else TailColors.background,
       animationSpec =
         tween(
           durationMillis =
@@ -305,19 +300,19 @@ private fun ReportContent(
         if (result.survivalPct == 100 && reduceMotion) {
           Surface(
             shape = CircleShape,
-            color = BrightGreen.blendWithMoonNight(0.24f),
-            border = BorderStroke(1.dp, BrightGreen),
+            color = TailColors.success.copy(alpha = 0.24f),
+            border = BorderStroke(1.dp, TailColors.success),
           ) {
             Row(
               verticalAlignment = Alignment.CenterVertically,
               modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
-              Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = BrightGreen, modifier = Modifier.size(18.dp))
+              Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = TailColors.success, modifier = Modifier.size(18.dp))
               Spacer(modifier = Modifier.width(8.dp))
               Text(
                 text = "You reached the finish!",
                 style = MaterialTheme.typography.labelLarge,
-                color = MoonLight,
+                color = TailColors.textPrimary,
               )
             }
           }
@@ -325,12 +320,12 @@ private fun ReportContent(
 
         // Show what happened to the rider first; the verdict describes the course style.
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-          Text(result.asset.name, style = MaterialTheme.typography.labelLarge, color = StarDust3)
-          Text("${result.asset.symbol} price history", style = MaterialTheme.typography.bodySmall, color = StarDust3)
+          Text(result.asset.name, style = MaterialTheme.typography.labelLarge, color = TailColors.textSecondary)
+          Text("${result.asset.symbol} price history", style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary)
           Text(
             text = result.outcomeHeadline(),
             style = MaterialTheme.typography.displayMedium,
-            color = MoonLight,
+            color = TailColors.textPrimary,
             modifier = Modifier.testTag("report_verdict_title"),
           )
           Row(
@@ -345,12 +340,12 @@ private fun ReportContent(
                 "Market pattern · saved ride"
               },
               style = MaterialTheme.typography.labelSmall,
-              color = StarDust3,
+              color = TailColors.textSecondary,
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(result.verdict.title, style = MaterialTheme.typography.labelMedium, color = verdictAccent)
           }
-          Text(result.verdict.summary, style = MaterialTheme.typography.bodyLarge, color = MoonLight)
+          Text(result.verdict.summary, style = MaterialTheme.typography.bodyLarge, color = TailColors.textPrimary)
         }
 
         // Big Survival % Ring
@@ -359,10 +354,11 @@ private fun ReportContent(
           contentAlignment = Alignment.Center,
         ) {
           Box(modifier = Modifier.size(168.dp), contentAlignment = Alignment.Center) {
+            val trackColor = TailColors.outline
             Canvas(modifier = Modifier.fillMaxSize()) {
               val strokeW = 14.dp.toPx()
               drawArc(
-                color = StarDust7,
+                color = trackColor,
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -380,13 +376,13 @@ private fun ReportContent(
               Text(
                 text = "${result.survivalPct}%",
                 style = MaterialTheme.typography.displayMedium.tabular,
-                color = MoonLight,
+                color = TailColors.textPrimary,
                 modifier = Modifier.testTag("report_survival_pct"),
               )
               Text(
                 text = "You rode ${result.survivalPct}% of it.",
                 style = MaterialTheme.typography.bodySmall,
-                color = StarDust3,
+                color = TailColors.textSecondary,
               )
             }
           }
@@ -402,11 +398,11 @@ private fun ReportContent(
             if (result.fullRangeStats) "Stats over ${result.range.fullRangeLabel()}"
             else "Saved stats from this ride",
           style = MaterialTheme.typography.labelLarge,
-          color = StarDust3,
+          color = TailColors.textSecondary,
         )
         Surface(
           shape = RoundedCornerShape(16.dp),
-          color = MoonNight.copy(alpha = 0.65f),
+          color = TailColors.surface,
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(
@@ -419,7 +415,7 @@ private fun ReportContent(
                   "A buy at the start would have been down $loss% at the worst point. Price stayed below that entry for $underwaterInt% of the selected range."
                 } ?: "We do not have enough saved price history to work out the worst loss from the start.",
               style = MaterialTheme.typography.bodyMedium,
-              color = MoonLight,
+              color = TailColors.textPrimary,
             )
             val recapText =
               if (result.hazardsTotal > 0) {
@@ -440,17 +436,17 @@ private fun ReportContent(
         // Four StatCards with 60ms stagger
         val cards =
           listOf(
-            Triple("Worst drop", worstDropLabel, if (worstInt == 0) MoonLight else Tongue),
-            Triple("Time underwater", "$underwaterInt%", MoonLight),
+            Triple("Worst drop", worstDropLabel, if (worstInt == 0) TailColors.textPrimary else Tongue),
+            Triple("Time underwater", "$underwaterInt%", TailColors.textPrimary),
             Triple(
               "Return from start",
               signedPercentLabel(result.riddenReturnPct),
-              if (result.riddenReturnPct.roundToInt() > 0) BrightGreen else if (result.riddenReturnPct.roundToInt() < 0) Tongue else MoonLight,
+              if (result.riddenReturnPct.roundToInt() > 0) TailColors.success else if (result.riddenReturnPct.roundToInt() < 0) Tongue else TailColors.textPrimary,
             ),
             Triple(
               "Best day",
               signedPercentLabel(result.bestMovePct),
-              if (result.bestMovePct.roundToInt() > 0) BrightGreen else MoonLight,
+              if (result.bestMovePct.roundToInt() > 0) TailColors.success else TailColors.textPrimary,
             ),
           )
 
@@ -514,11 +510,11 @@ private fun ReportContent(
               }
             },
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, StarDust7),
+            border = BorderStroke(1.dp, TailColors.outline),
             colors =
               ButtonDefaults.outlinedButtonColors(
-                containerColor = StarDust9,
-                contentColor = MoonLight,
+                containerColor = TailColors.surface,
+                contentColor = TailColors.textPrimary,
               ),
             contentPadding = PaddingValues(horizontal = 16.dp),
             modifier =
@@ -538,11 +534,11 @@ private fun ReportContent(
           OutlinedButton(
             onClick = onDone,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, StarDust7),
+            border = BorderStroke(1.dp, TailColors.outline),
             colors =
               ButtonDefaults.outlinedButtonColors(
-                containerColor = StarDust9,
-                contentColor = MoonLight,
+                containerColor = TailColors.surface,
+                contentColor = TailColors.textPrimary,
               ),
             contentPadding = PaddingValues(horizontal = 16.dp),
             modifier =
@@ -564,8 +560,8 @@ private fun ReportContent(
           if (isSealed) {
             Surface(
               shape = RoundedCornerShape(16.dp),
-              color = BrightGreen.blendWithMoonNight(0.16f),
-              border = BorderStroke(1.dp, BrightGreen),
+              color = TailColors.success.copy(alpha = 0.16f),
+              border = BorderStroke(1.dp, TailColors.success),
               modifier = Modifier.weight(1f).height(52.dp).testTag("report_seal_badge"),
             ) {
               Row(
@@ -573,11 +569,11 @@ private fun ReportContent(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 10.dp),
               ) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = BrightGreen, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = TailColors.success, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Sealed", color = BrightGreen, style = MaterialTheme.typography.labelLarge)
+                Text("Sealed", color = TailColors.success, style = MaterialTheme.typography.labelLarge)
                 sealedRank?.let { rank ->
-                  Text("Rank #$rank", color = BrightGreen, style = MaterialTheme.typography.labelSmall)
+                  Text("Rank #$rank", color = TailColors.success, style = MaterialTheme.typography.labelSmall)
                 }
               }
             }
@@ -608,12 +604,12 @@ private fun ReportContent(
               },
               enabled = !isSealing,
               shape = RoundedCornerShape(16.dp),
-              border = BorderStroke(1.dp, if (walletState is WalletState.Connected) Lambo else StarDust7),
+              border = BorderStroke(1.dp, if (walletState is WalletState.Connected) Lambo else TailColors.outline),
               colors =
                 ButtonDefaults.outlinedButtonColors(
-                  containerColor = StarDust9,
-                  contentColor = MoonLight,
-                  disabledContentColor = StarDust3,
+                  containerColor = TailColors.surface,
+                  contentColor = TailColors.textPrimary,
+                  disabledContentColor = TailColors.textSecondary,
                 ),
               modifier =
                 Modifier
@@ -644,13 +640,13 @@ private fun ReportContent(
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(
               1.dp,
-              if (paperPriceState is PaperPriceResult.Available) Sky else StarDust7,
+              if (paperPriceState is PaperPriceResult.Available) Sky else TailColors.outline,
             ),
             colors =
               ButtonDefaults.outlinedButtonColors(
-                containerColor = StarDust9,
-                contentColor = MoonLight,
-                disabledContentColor = StarDust3,
+                containerColor = TailColors.surface,
+                contentColor = TailColors.textPrimary,
+                disabledContentColor = TailColors.textSecondary,
               ),
             modifier =
               Modifier
@@ -688,7 +684,7 @@ private fun ReportContent(
           Text(
             text = "Paper buy disabled: ${unavailable.message}",
             style = MaterialTheme.typography.bodySmall,
-            color = StarDust3,
+            color = TailColors.textSecondary,
             modifier = Modifier.testTag("report_buy_unavailable"),
           )
         }
@@ -702,7 +698,7 @@ private fun ReportContent(
         Text(
           text = stringResource(R.string.disclaimer_nfa),
           style = MaterialTheme.typography.bodySmall,
-          color = StarDust3,
+          color = TailColors.textSecondary,
         )
       }
 

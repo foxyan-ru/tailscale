@@ -56,21 +56,15 @@ import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseTerrainPreview
 import app.tailride.ui.components.DailyRideBackdrop
 import app.tailride.ui.components.TailrideButton
-import app.tailride.ui.theme.BrightGreen
-import app.tailride.ui.theme.MoonLight
-import app.tailride.ui.theme.MoonNight
+import app.tailride.ui.theme.TailColors.success
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.Pink
 import app.tailride.ui.theme.Sky
-import app.tailride.ui.theme.StarDust3
-import app.tailride.ui.theme.StarDust7
-import app.tailride.ui.theme.StarDust8
-import app.tailride.ui.theme.StarDust9
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.Lambo
-import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.assetAccentForKey
 import app.tailride.ui.theme.verdictAccentFor
-import app.tailride.ui.theme.HazardRed
+import app.tailride.ui.theme.TailColors.danger
 import app.tailride.ui.theme.tabular
 import com.example.R
 import java.text.SimpleDateFormat
@@ -107,19 +101,19 @@ fun MyRidesScreen(
       }
 
   Column(
-    modifier = modifier.fillMaxSize().background(MoonNight).padding(horizontal = 16.dp),
+    modifier = modifier.fillMaxSize().background(TailColors.background).padding(horizontal = 16.dp),
   ) {
     Spacer(modifier = Modifier.height(16.dp))
     Text(
       text = stringResource(R.string.nav_my_rides),
       style = MaterialTheme.typography.headlineLarge,
-      color = MoonLight,
+      color = TailColors.textPrimary,
     )
     Spacer(modifier = Modifier.height(12.dp))
     TabRow(
       selectedTabIndex = selectedTab,
-      containerColor = MoonNight,
-      contentColor = MoonLight,
+      containerColor = TailColors.background,
+      contentColor = TailColors.textPrimary,
     ) {
       Tab(
         selected = selectedTab == 0,
@@ -177,20 +171,20 @@ fun MyRidesScreen(
               DailyRideBackdrop(accent = Sky, modifier = Modifier.fillMaxSize())
               RiderEmblem(
                 bodyColor = Sky,
-                sledColor = MoonLight,
+                sledColor = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 10.dp).size(116.dp),
               )
             }
             Text(
               text = if (rides.isEmpty()) "Your first ride is waiting" else "No rides found",
               style = MaterialTheme.typography.displaySmall,
-              color = MoonLight,
+              color = TailColors.textPrimary,
             )
             Text(
               text = if (rides.isEmpty()) "Pick a track on Home, find your line, and see how far you get."
                 else "Clear your filters and take another look.",
               style = MaterialTheme.typography.bodyMedium,
-              color = StarDust3,
+              color = TailColors.textSecondary,
             )
             TailrideButton(
               text = "Find a track",
@@ -221,8 +215,8 @@ fun MyRidesScreen(
         ) {
           Surface(
             shape = RoundedCornerShape(24.dp),
-            color = StarDust9,
-            border = BorderStroke(1.dp, StarDust7),
+            color = TailColors.surface,
+            border = BorderStroke(1.dp, TailColors.outline),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
@@ -230,11 +224,11 @@ fun MyRidesScreen(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              Text("No paper positions yet", style = MaterialTheme.typography.titleLarge, color = MoonLight)
+              Text("No paper positions yet", style = MaterialTheme.typography.titleLarge, color = TailColors.textPrimary)
               Text(
                 "Open a ride report and make a Devnet paper buy to add your first simulated position.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = StarDust3,
+                color = TailColors.textSecondary,
               )
             }
           }
@@ -267,15 +261,15 @@ private fun PaperPositionRow(
   val pnlPct = position.unrealizedPnlPct
   val pnlColor =
     when {
-      pnl == null -> StarDust3
-      pnl >= 0.0 -> BrightGreen
+      pnl == null -> TailColors.textSecondary
+      pnl >= 0.0 -> TailColors.success
       else -> Tongue
     }
 
   Surface(
     shape = RoundedCornerShape(16.dp),
-    color = StarDust9,
-    border = BorderStroke(1.dp, StarDust7),
+    color = TailColors.surface,
+    border = BorderStroke(1.dp, TailColors.outline),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
@@ -288,16 +282,16 @@ private fun PaperPositionRow(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column(modifier = Modifier.weight(1f)) {
-          Text(position.assetName, style = MaterialTheme.typography.titleMedium, color = MoonLight)
+          Text(position.assetName, style = MaterialTheme.typography.titleMedium, color = TailColors.textPrimary)
           Text(
             text = "${position.assetSymbol} paper buy for $" + position.usdAmount.toInt(),
             style = MaterialTheme.typography.bodySmall,
-            color = StarDust3,
+            color = TailColors.textSecondary,
           )
         }
         Surface(
           shape = CircleShape,
-          color = Sky.blendWithMoonNight(0.14f),
+          color = Sky.copy(alpha = 0.14f),
           border = BorderStroke(1.dp, Sky),
         ) {
           Text(
@@ -325,7 +319,7 @@ private fun PaperPositionRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        Text("Unrealized PnL", style = MaterialTheme.typography.bodySmall, color = StarDust3)
+        Text("Unrealized PnL", style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary)
         Column(horizontalAlignment = Alignment.End) {
           Text(
             pnl?.let { String.format(Locale.US, "%s$%.2f", if (it >= 0) "+" else "-", kotlin.math.abs(it)) } ?: "—",
@@ -344,7 +338,7 @@ private fun PaperPositionRow(
           Text("View Devnet transaction")
         }
       } else {
-        Text("Saved locally", style = MaterialTheme.typography.labelSmall, color = StarDust3)
+        Text("Saved locally", style = MaterialTheme.typography.labelSmall, color = TailColors.textSecondary)
       }
     }
   }
@@ -356,8 +350,8 @@ private fun ValueLine(label: String, value: String) {
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    Text(label, style = MaterialTheme.typography.bodySmall, color = StarDust3)
-    Text(value, style = MaterialTheme.typography.bodySmall.tabular, color = MoonLight)
+    Text(label, style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary)
+    Text(value, style = MaterialTheme.typography.bodySmall.tabular, color = TailColors.textPrimary)
   }
 }
 
@@ -386,35 +380,35 @@ private fun SavedRideRow(
         accent = accent,
         progressFraction = ride.survivalPct / 100f,
         crashAtProgress = isCrash,
-        modifier = Modifier.size(104.dp, 68.dp).clip(RoundedCornerShape(12.dp)).background(StarDust9),
+        modifier = Modifier.size(104.dp, 68.dp).clip(RoundedCornerShape(12.dp)).background(TailColors.surface),
       )
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
           text = ride.outcomeHeadline(),
           style = MaterialTheme.typography.titleMedium,
-          color = if (isCrash) HazardRed else BrightGreen,
+          color = if (isCrash) TailColors.danger else TailColors.success,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
         Text(
           text = ride.asset.name,
           style = MaterialTheme.typography.bodyMedium,
-          color = MoonLight,
+          color = TailColors.textPrimary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(if (ride.fullRangeStats) ride.verdict.title else "Saved ${ride.verdict.title}", style = MaterialTheme.typography.labelSmall, color = verdictAccent, maxLines = 1)
-          Text("${ride.asset.symbol} on $dateLabel", style = MaterialTheme.typography.bodySmall, color = StarDust3, maxLines = 1)
+          Text("${ride.asset.symbol} on $dateLabel", style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary, maxLines = 1)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(text = "You rode ${ride.survivalPct}% of it", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) HazardRed else BrightGreen)
-          if (ride.sealedSignature != null) Text("Sealed", style = MaterialTheme.typography.labelSmall, color = BrightGreen)
-          Text(pointCountLabel(ride.points), style = MaterialTheme.typography.labelSmall.tabular, color = StarDust3)
+          Text(text = "You rode ${ride.survivalPct}% of it", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) TailColors.danger else TailColors.success)
+          if (ride.sealedSignature != null) Text("Sealed", style = MaterialTheme.typography.labelSmall, color = TailColors.success)
+          Text(pointCountLabel(ride.points), style = MaterialTheme.typography.labelSmall.tabular, color = TailColors.textSecondary)
         }
       }
     }
-    androidx.compose.material3.HorizontalDivider(color = StarDust8, thickness = 1.dp)
+    androidx.compose.material3.HorizontalDivider(color = TailColors.surfaceAlt, thickness = 1.dp)
   }
 }
 
@@ -422,10 +416,12 @@ private fun SavedRideRow(
 fun AboutScreen(
   reduceMotionEnabled: Boolean,
   onReduceMotionChanged: (Boolean) -> Unit,
+  appearance: String = app.tailride.data.APPEARANCE_LIGHT,
+  onAppearanceChanged: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   Column(
-    modifier = modifier.fillMaxSize().background(MoonNight),
+    modifier = modifier.fillMaxSize().background(TailColors.background),
   ) {
     Column(
       modifier =
@@ -439,13 +435,13 @@ fun AboutScreen(
       Text(
         text = stringResource(R.string.nav_about),
         style = MaterialTheme.typography.headlineLarge,
-        color = MoonLight,
+        color = TailColors.textPrimary,
       )
 
       Surface(
         shape = RoundedCornerShape(16.dp),
-        color = StarDust9,
-        border = BorderStroke(1.dp, StarDust7),
+        color = TailColors.surface,
+        border = BorderStroke(1.dp, TailColors.outline),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
@@ -455,21 +451,21 @@ fun AboutScreen(
           Text(
             text = "What is Tailride",
             style = MaterialTheme.typography.titleMedium,
-            color = MoonLight,
+            color = TailColors.textPrimary,
           )
           Text(
             text =
               "Tailride turns real price history into a 60-second one-thumb ride so you can feel how bumpy an asset really is before you buy it.",
             style = MaterialTheme.typography.bodyMedium,
-            color = StarDust3,
+            color = TailColors.textSecondary,
           )
         }
       }
 
       Surface(
         shape = RoundedCornerShape(16.dp),
-        color = StarDust9,
-        border = BorderStroke(1.dp, StarDust7),
+        color = TailColors.surface,
+        border = BorderStroke(1.dp, TailColors.outline),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Row(
@@ -481,12 +477,12 @@ fun AboutScreen(
             Text(
               text = "Reduce motion",
               style = MaterialTheme.typography.titleSmall,
-              color = MoonLight,
+              color = TailColors.textPrimary,
             )
             Text(
               text = "Use gentle fades, freeze parallax, and replace confetti with a calm banner.",
               style = MaterialTheme.typography.bodySmall,
-              color = StarDust3,
+              color = TailColors.textSecondary,
             )
           }
           Switch(
@@ -494,11 +490,11 @@ fun AboutScreen(
             onCheckedChange = onReduceMotionChanged,
             colors =
               SwitchDefaults.colors(
-                checkedThumbColor = MoonNight,
+                checkedThumbColor = TailColors.background,
                 checkedTrackColor = Sky,
-                uncheckedThumbColor = StarDust3,
-                uncheckedTrackColor = StarDust8,
-                uncheckedBorderColor = StarDust7,
+                uncheckedThumbColor = TailColors.textSecondary,
+                uncheckedTrackColor = TailColors.surfaceAlt,
+                uncheckedBorderColor = TailColors.outline,
               ),
             modifier = Modifier.testTag("reduce_motion_switch"),
           )
@@ -507,14 +503,56 @@ fun AboutScreen(
 
       Surface(
         shape = RoundedCornerShape(16.dp),
-        color = StarDust9,
-        border = BorderStroke(1.dp, StarDust7),
+        color = TailColors.surface,
+        border = BorderStroke(1.dp, TailColors.outline),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(
+          modifier = Modifier.padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+              text = "Appearance",
+              style = MaterialTheme.typography.titleSmall,
+              color = TailColors.textPrimary,
+            )
+            Text(
+              text = "Light is the default. Dark uses the x.com night palette.",
+              style = MaterialTheme.typography.bodySmall,
+              color = TailColors.textSecondary,
+            )
+          }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            listOf(
+              app.tailride.data.APPEARANCE_LIGHT to "Light",
+              app.tailride.data.APPEARANCE_DARK to "Dark",
+              app.tailride.data.APPEARANCE_SYSTEM to "System",
+            ).forEach { (value, label) ->
+              FilterChip(
+                selected = appearance == value,
+                onClick = { onAppearanceChanged(value) },
+                label = { Text(label) },
+                modifier = Modifier.testTag("appearance_$value"),
+              )
+            }
+          }
+        }
+      }
+
+      Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = TailColors.surface,
+        border = BorderStroke(1.dp, TailColors.outline),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Text(
           text = stringResource(R.string.disclaimer_nfa),
           style = MaterialTheme.typography.bodyMedium,
-          color = StarDust3,
+          color = TailColors.textSecondary,
           modifier = Modifier.padding(16.dp),
         )
       }
