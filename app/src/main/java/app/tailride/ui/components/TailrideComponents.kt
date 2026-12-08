@@ -2,6 +2,7 @@ package app.tailride.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -31,12 +32,10 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -55,7 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -85,7 +89,6 @@ import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.Sky
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.tabular
-import app.tailride.wallet.SeekerConstants
 import com.example.R
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -839,4 +842,66 @@ fun WalletNotInstalledSheet(onDismiss: () -> Unit, onRetry: () -> Unit) {
       ) { Text("Not now", color = TailColors.textSecondary) }
     }
   }
+}
+
+@Composable
+fun TailrideGlyph(modifier: Modifier = Modifier) {
+  val accent = TailColors.primary
+  val soft = accent.copy(alpha = 0.55f)
+  Canvas(modifier = modifier) {
+    val w = size.width
+    val h = size.height
+    val stroke = h * 0.13f
+    val tail =
+      Path().apply {
+        moveTo(w * 0.06f, h * 0.78f)
+        lineTo(w * 0.32f, h * 0.40f)
+        lineTo(w * 0.52f, h * 0.60f)
+        lineTo(w * 0.74f, h * 0.20f)
+      }
+    drawPath(tail, accent, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawCircle(accent, radius = stroke * 0.95f, center = Offset(w * 0.80f, h * 0.19f))
+    drawLine(soft, Offset(w * 0.06f, h * 0.94f), Offset(w * 0.94f, h * 0.94f), strokeWidth = stroke * 0.8f, cap = StrokeCap.Round)
+  }
+}
+
+@Composable
+fun StatStripCell(
+  label: String,
+  value: String,
+  supporting: String,
+  valueColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = TailColors.textSecondary,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+      text = value,
+      style = MaterialTheme.typography.titleLarge.tabular,
+      color = valueColor,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+      text = supporting,
+      style = MaterialTheme.typography.labelSmall,
+      color = TailColors.textTertiary,
+      maxLines = 1,
+    )
+  }
+}
+
+@Composable
+fun StatStripDivider(modifier: Modifier = Modifier) {
+  Box(modifier = modifier.width(1.dp).fillMaxHeight().background(TailColors.outline))
 }

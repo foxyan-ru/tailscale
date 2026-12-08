@@ -1,7 +1,6 @@
 package app.tailride.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -43,8 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,20 +61,21 @@ import app.tailride.ui.components.CourseTerrainPreview
 import app.tailride.ui.components.CourseErrorCard
 import app.tailride.ui.components.RiskChip
 import app.tailride.ui.components.SampleSnapshotBanner
+import app.tailride.ui.components.StatStripCell
+import app.tailride.ui.components.StatStripDivider
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.theme.Amber
 import app.tailride.ui.theme.TailColors
-import app.tailride.ui.theme.BrightGreen
 import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.Lambo
-import app.tailride.ui.theme.Pink
 import app.tailride.ui.theme.Sky
 import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.assetAccentForKey
 import app.tailride.ui.theme.tabular
+import app.tailride.core.signedPercentLabel
 import com.example.R
 import java.util.Locale
-import kotlin.math.max
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -125,6 +124,18 @@ fun GarageScreen(
           imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
           contentDescription = "Back",
           tint = TailColors.textPrimary,
+        )
+      }
+      Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+        Text(
+          text = "Garage",
+          style = MaterialTheme.typography.titleMedium,
+          color = TailColors.textPrimary,
+        )
+        Text(
+          text = "Pick your track",
+          style = MaterialTheme.typography.bodySmall,
+          color = TailColors.textSecondary,
         )
       }
       ConnectWalletChip(walletState = walletState, onClick = onWalletClick)
@@ -257,6 +268,41 @@ fun GarageScreen(
             )
           }
 
+          // Stats for the selected range
+          val stats = course.stats
+          Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = TailColors.surface,
+            border = BorderStroke(1.dp, TailColors.outline),
+            modifier = Modifier.fillMaxWidth().testTag("garage_stats_strip"),
+          ) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+              StatStripCell(
+                label = "Return",
+                value = signedPercentLabel(stats.returnPct),
+                supporting = "over range",
+                valueColor = if (stats.returnPct >= 0) TailColors.success else Tongue,
+                modifier = Modifier.weight(1f),
+              )
+              StatStripDivider()
+              StatStripCell(
+                label = "Drawdown",
+                value = if (stats.maxDrawdownPct == 0.0) "0%" else "-${stats.maxDrawdownPct.roundToInt()}%",
+                supporting = "worst dip",
+                valueColor = if (stats.maxDrawdownPct == 0.0) TailColors.textPrimary else Tongue,
+                modifier = Modifier.weight(1f),
+              )
+              StatStripDivider()
+              StatStripCell(
+                label = "Best day",
+                value = signedPercentLabel(stats.bestBinMovePct),
+                supporting = "single move",
+                valueColor = if (stats.bestBinMovePct >= 0) TailColors.success else Tongue,
+                modifier = Modifier.weight(1f),
+              )
+            }
+          }
+
           // RiskChips derived from Course hazards & SecuritySummary
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -269,16 +315,10 @@ fun GarageScreen(
           }
 
           // Range selector
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-              text = stringResource(R.string.garage_range_label),
-              style = MaterialTheme.typography.labelMedium,
-              color = TailColors.textSecondary,
-            )
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            ) {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          ) {
               TimeRange.entries.forEach { range ->
                 val selected = range == selectedRange
                 Box(
@@ -308,7 +348,6 @@ fun GarageScreen(
                 }
               }
             }
-          }
 
           // Rookie assist toggle (persisted in DataStore)
           Surface(

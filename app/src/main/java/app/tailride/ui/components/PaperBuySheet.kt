@@ -53,8 +53,9 @@ fun PaperBuySheet(
   onDismiss: () -> Unit,
   onConnectWallet: () -> Unit,
   onConfirm: suspend (Double, Double) -> PaperBuyOutcome,
+  initialAmountUsd: Double = 50.0,
 ) {
-  var selectedUsd by remember { mutableStateOf(50.0) }
+  var selectedUsd by remember { mutableStateOf(initialAmountUsd.coerceAtLeast(1.0)) }
   var isConfirming by remember { mutableStateOf(false) }
   var message by remember { mutableStateOf<String?>(null) }
   var savedPosition by remember { mutableStateOf<app.tailride.core.PaperPosition?>(null) }

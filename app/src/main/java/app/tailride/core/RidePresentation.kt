@@ -4,12 +4,23 @@ fun RideResult.outcomeHeadline(): String =
   when (endReason) {
     EndReason.FINISHED -> "Finished the ride"
     EndReason.CRASH -> "Crashed at ${survivalPct}%"
-    EndReason.CHASM -> "Crashed at ${survivalPct}%"
+    EndReason.CHASM -> "Dropped at ${survivalPct}%"
     EndReason.STALL -> "Lost momentum at ${survivalPct}%"
+  }
+
+fun RideResult.shortOutcomeLabel(): String =
+  when (endReason) {
+    EndReason.FINISHED -> "Finished"
+    EndReason.CRASH -> "Crashed"
+    EndReason.CHASM -> "Dropped"
+    EndReason.STALL -> "Stalled"
   }
 
 fun pointCountLabel(points: Int): String =
   if (points == 1) "1 point" else "${points} points"
+
+fun perfectLandingLabel(count: Int): String =
+  if (count == 1) "1 perfect landing" else "$count perfect landings"
 
 fun TimeRange.fullRangeLabel(): String =
   when (this) {
@@ -19,3 +30,12 @@ fun TimeRange.fullRangeLabel(): String =
     TimeRange.Y1 -> "1 year"
     TimeRange.MAX -> "all available history"
   }
+
+fun signedPercentLabel(value: Double): String {
+  val rounded = kotlin.math.round(value).toInt()
+  return when {
+    rounded > 0 -> "+$rounded%"
+    rounded < 0 -> "$rounded%"
+    else -> "0%"
+  }
+}

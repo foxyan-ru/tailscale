@@ -1,6 +1,9 @@
 package app.tailride.ui.screens
 
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,23 +56,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailride.core.PaperPosition
 import app.tailride.core.RideResult
-import app.tailride.core.outcomeHeadline
 import app.tailride.core.pointCountLabel
-import app.tailride.core.RideVerdict
+import app.tailride.core.shortOutcomeLabel
+import app.tailride.ui.components.AssetLogoAvatar
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseTerrainPreview
 import app.tailride.ui.components.DailyRideBackdrop
 import app.tailride.ui.components.TailrideButton
-import app.tailride.ui.theme.TailColors.success
+import app.tailride.ui.components.TailrideGlyph
+import app.tailride.ui.theme.BrightGreen
+import app.tailride.ui.theme.JetBrainsMonoFontFamily
+import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.TailColors
-import app.tailride.ui.theme.Pink
 import app.tailride.ui.theme.Sky
 import app.tailride.ui.theme.Tongue
-import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.assetAccentForKey
 import app.tailride.ui.theme.verdictAccentFor
-import app.tailride.ui.theme.TailColors.danger
 import app.tailride.ui.theme.tabular
+import com.example.BuildConfig
 import com.example.R
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -109,6 +117,12 @@ fun MyRidesScreen(
       style = MaterialTheme.typography.headlineLarge,
       color = TailColors.textPrimary,
     )
+    Text(
+      text = "Everything you've ridden",
+      style = MaterialTheme.typography.bodySmall,
+      color = TailColors.textSecondary,
+      modifier = Modifier.padding(top = 2.dp),
+    )
     Spacer(modifier = Modifier.height(12.dp))
     TabRow(
       selectedTabIndex = selectedTab,
@@ -131,6 +145,10 @@ fun MyRidesScreen(
     Spacer(modifier = Modifier.height(12.dp))
 
     if (selectedTab == 0) {
+      if (rides.isNotEmpty()) {
+        RidesSummaryStrip(rides = rides)
+        Spacer(modifier = Modifier.height(12.dp))
+      }
       if (rides.size >= 5) {
         Row(
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -356,59 +374,154 @@ private fun ValueLine(label: String, value: String) {
 }
 
 @Composable
+private fun RidesSummaryStrip(rides: List<RideResult>) {
+  val reduceMotion = LocalReduceMotion.current
+  val spec = tween<Int>(durationMillis = if (reduceMotion) 0 else 650)
+  val bestPct = rides.maxOfOrNull { it.survivalPct } ?: 0
+  val totalPoints = rides.sumOf { it.points }
+  val animatedRides by animateIntAsState(targetValue = rides.size, animationSpec = spec, label = "summary_rides")
+  val animatedBest by animateIntAsState(targetValue = bestPct, animationSpec = spec, label = "summary_best")
+  val animatedPoints by animateIntAsState(targetValue = totalPoints, animationSpec = spec, label = "summary_points")
+
+  Surface(
+    shape = RoundedCornerShape(18.dp),
+    color = TailColors.surfaceInverse,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      SummaryCell(value = "$animatedRides", label = "rides", modifier = Modifier.weight(1f))
+      SummaryCell(value = "$animatedBest%", label = "best course", modifier = Modifier.weight(1f))
+      SummaryCell(value = compactPointsLabel(animatedPoints), label = "points", modifier = Modifier.weight(1f))
+    }
+  }
+}
+
+@Composable
+private fun SummaryCell(
+  value: String,
+  label: String,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier,
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    Text(
+      text = value,
+      style = MaterialTheme.typography.titleLarge.tabular,
+      color = TailColors.textInverse,
+    )
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = TailColors.textInverse.copy(alpha = 0.6f),
+    )
+  }
+}
+
+private fun compactPointsLabel(points: Int): String =
+  if (points >= 1000) String.format(Locale.US, "%.1fk", points / 1000.0) else "$points"
+
+private fun relativeDateLabel(completedAtMs: Long): String {
+  val diffDays = ((System.currentTimeMillis() - completedAtMs) / 86_400_000L).toInt()
+  return when {
+    diffDays <= 0 -> "Today"
+    diffDays == 1 -> "Yesterday"
+    diffDays < 7 -> "$diffDays days ago"
+    else -> SimpleDateFormat("MMM d", Locale.US).format(Date(completedAtMs))
+  }
+}
+
+@Composable
 private fun SavedRideRow(
   ride: RideResult,
   onClick: () -> Unit,
 ) {
-  val dateLabel = remember(ride.completedAtMs) {
-    SimpleDateFormat("MMM d", Locale.US).format(Date(ride.completedAtMs))
-  }
+  val dateLabel = remember(ride.completedAtMs) { relativeDateLabel(ride.completedAtMs) }
   val accent = assetAccentForKey(ride.asset.assetKey)
   val verdictAccent = verdictAccentFor(ride.verdict)
   val isCrash = ride.endReason != app.tailride.core.EndReason.FINISHED
+  val outcomeColor = if (isCrash) TailColors.danger else TailColors.success
 
   Column(modifier = Modifier.fillMaxWidth()) {
     Row(
-      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onClick).padding(vertical = 12.dp),
+      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(14.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      CourseTerrainPreview(
-        x = ride.terrainX,
-        y = ride.terrainY,
+      AssetLogoAvatar(
+        logoUrl = ride.asset.logoUrl,
+        symbol = ride.asset.symbol,
         accent = accent,
-        progressFraction = ride.survivalPct / 100f,
-        crashAtProgress = isCrash,
-        modifier = Modifier.size(104.dp, 68.dp).clip(RoundedCornerShape(12.dp)).background(TailColors.surface),
+        size = 34.dp,
       )
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(
-          text = ride.outcomeHeadline(),
-          style = MaterialTheme.typography.titleMedium,
-          color = if (isCrash) TailColors.danger else TailColors.success,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-          text = ride.asset.name,
-          style = MaterialTheme.typography.bodyMedium,
-          color = TailColors.textPrimary,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(if (ride.fullRangeStats) ride.verdict.title else "Saved ${ride.verdict.title}", style = MaterialTheme.typography.labelSmall, color = verdictAccent, maxLines = 1)
-          Text("${ride.asset.symbol} on $dateLabel", style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary, maxLines = 1)
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            text = ride.asset.name,
+            style = MaterialTheme.typography.titleSmall,
+            color = TailColors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+          )
+          OutcomeChip(text = ride.shortOutcomeLabel(), color = outcomeColor)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(text = "You rode ${ride.survivalPct}% of it", style = MaterialTheme.typography.labelMedium.tabular, color = if (isCrash) TailColors.danger else TailColors.success)
-          if (ride.sealedSignature != null) Text("Sealed", style = MaterialTheme.typography.labelSmall, color = TailColors.success)
-          Text(pointCountLabel(ride.points), style = MaterialTheme.typography.labelSmall.tabular, color = TailColors.textSecondary)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(dateLabel, style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary, maxLines = 1)
+          Text(
+            text = if (ride.fullRangeStats) ride.verdict.title else "Saved ${ride.verdict.title}",
+            style = MaterialTheme.typography.labelSmall,
+            color = verdictAccent,
+            maxLines = 1,
+          )
+          if (ride.sealedSignature != null) {
+            Text("Sealed", style = MaterialTheme.typography.labelSmall, color = TailColors.success)
+          }
         }
       }
+      if (ride.terrainX.size >= 2 && ride.terrainY.size >= 2) {
+        CourseTerrainPreview(
+          x = ride.terrainX,
+          y = ride.terrainY,
+          accent = accent,
+          modifier = Modifier.size(48.dp, 24.dp),
+        )
+      }
+      Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          text = "${ride.survivalPct}%",
+          style = MaterialTheme.typography.titleMedium.tabular,
+          color = outcomeColor,
+        )
+        Text(
+          text = pointCountLabel(ride.points),
+          style = MaterialTheme.typography.labelSmall,
+          color = TailColors.textSecondary,
+        )
+      }
     }
-    androidx.compose.material3.HorizontalDivider(color = TailColors.surfaceAlt, thickness = 1.dp)
+    androidx.compose.material3.HorizontalDivider(color = TailColors.outline, thickness = 1.dp)
+  }
+}
+
+@Composable
+private fun OutcomeChip(text: String, color: androidx.compose.ui.graphics.Color) {
+  Surface(shape = CircleShape, color = color.copy(alpha = 0.12f)) {
+    Text(
+      text = text,
+      style = MaterialTheme.typography.labelSmall,
+      color = color,
+      modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+    )
   }
 }
 
@@ -420,6 +533,9 @@ fun AboutScreen(
   onAppearanceChanged: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
+  val uriHandler = LocalUriHandler.current
+  var scoringExpanded by remember { mutableStateOf(false) }
+
   Column(
     modifier = modifier.fillMaxSize().background(TailColors.background),
   ) {
@@ -429,14 +545,40 @@ fun AboutScreen(
           .weight(1f)
           .fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+          .padding(horizontal = 16.dp),
     ) {
-      Text(
-        text = stringResource(R.string.nav_about),
-        style = MaterialTheme.typography.headlineLarge,
-        color = TailColors.textPrimary,
-      )
+      Spacer(modifier = Modifier.height(24.dp))
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = TailColors.surfaceInverse,
+          modifier = Modifier.size(58.dp),
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            TailrideGlyph(modifier = Modifier.size(30.dp, 24.dp))
+          }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+          text = "tailride",
+          style = MaterialTheme.typography.headlineMedium,
+          color = TailColors.textPrimary,
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+          text = "Ride the shape of a real market. One thumb, one minute, one tiny rider.",
+          style = MaterialTheme.typography.bodySmall,
+          color = TailColors.textSecondary,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+          modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        GeckoDoodle(modifier = Modifier.size(120.dp, 54.dp))
+      }
+      Spacer(modifier = Modifier.height(18.dp))
 
       Surface(
         shape = RoundedCornerShape(16.dp),
@@ -444,23 +586,73 @@ fun AboutScreen(
         border = BorderStroke(1.dp, TailColors.outline),
         modifier = Modifier.fillMaxWidth(),
       ) {
-        Column(
-          modifier = Modifier.padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text(
-            text = "What is Tailride",
-            style = MaterialTheme.typography.titleMedium,
-            color = TailColors.textPrimary,
+        Column {
+          AboutLinkRow(
+            leading = {
+              androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.cg_logo),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+              )
+            },
+            title = "Data provided by CoinGecko",
+            subtitle = "Market prices, charts and coin data",
+            onClick = { uriHandler.openUri(app.tailride.core.TailrideConstants.COINGECKO_ATTRIBUTION_URL) },
           )
-          Text(
-            text =
-              "Tailride turns real price history into a 60-second one-thumb ride so you can feel how bumpy an asset really is before you buy it.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TailColors.textSecondary,
+          androidx.compose.material3.HorizontalDivider(color = TailColors.outline)
+          AboutLinkRow(
+            leading = {
+              androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.gt_logo),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+              )
+            },
+            title = "On-chain data by GeckoTerminal",
+            subtitle = "Shown when a token's pools are on screen",
+            onClick = { uriHandler.openUri(app.tailride.core.TailrideConstants.GECKOTERMINAL_ATTRIBUTION_URL) },
+          )
+          androidx.compose.material3.HorizontalDivider(color = TailColors.outline)
+          AboutLinkRow(
+            leading = {
+              Icon(
+                Icons.Rounded.AccountBalanceWallet,
+                contentDescription = null,
+                tint = TailColors.textSecondary,
+                modifier = Modifier.size(16.dp),
+              )
+            },
+            title = "Built on Solana Devnet",
+            subtitle = "Wallet signing through Mobile Wallet Adapter",
+            onClick = null,
+          )
+          androidx.compose.material3.HorizontalDivider(color = TailColors.outline)
+          AboutLinkRow(
+            leading = {
+              Icon(
+                Icons.Rounded.HelpOutline,
+                contentDescription = null,
+                tint = TailColors.textSecondary,
+                modifier = Modifier.size(16.dp),
+              )
+            },
+            title = "How scoring works",
+            subtitle = "Course, hazards and points",
+            onClick = { scoringExpanded = !scoringExpanded },
+            expanded = scoringExpanded,
           )
         }
       }
+      if (scoringExpanded) {
+        Text(
+          text =
+            "Your course is built from real price candles. Staying on the track earns distance points, and clean landings and hazards add more. A crash, a chasm or a stall ends the ride, and your report shows how much of the course you covered.",
+          style = MaterialTheme.typography.bodySmall,
+          color = TailColors.textSecondary,
+          modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+        )
+      }
+      Spacer(modifier = Modifier.height(16.dp))
 
       Surface(
         shape = RoundedCornerShape(16.dp),
@@ -500,6 +692,7 @@ fun AboutScreen(
           )
         }
       }
+      Spacer(modifier = Modifier.height(16.dp))
 
       Surface(
         shape = RoundedCornerShape(16.dp),
@@ -542,6 +735,7 @@ fun AboutScreen(
           }
         }
       }
+      Spacer(modifier = Modifier.height(16.dp))
 
       Surface(
         shape = RoundedCornerShape(16.dp),
@@ -556,8 +750,89 @@ fun AboutScreen(
           modifier = Modifier.padding(16.dp),
         )
       }
+      Spacer(modifier = Modifier.height(16.dp))
+      Text(
+        text = "v${BuildConfig.VERSION_NAME}",
+        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+        color = TailColors.textTertiary,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      Spacer(modifier = Modifier.height(12.dp))
     }
 
     AttributionFooter(showGeckoTerminal = true)
+  }
+}
+
+@Composable
+private fun AboutLinkRow(
+  leading: @Composable () -> Unit,
+  title: String,
+  subtitle: String,
+  onClick: (() -> Unit)?,
+  expanded: Boolean = false,
+) {
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .padding(horizontal = 14.dp, vertical = 13.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(11.dp),
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .size(30.dp)
+          .clip(RoundedCornerShape(9.dp))
+          .background(TailColors.surfaceAlt),
+      contentAlignment = Alignment.Center,
+    ) {
+      leading()
+    }
+    Column(modifier = Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.bodyMedium, color = TailColors.textPrimary)
+      Text(subtitle, style = MaterialTheme.typography.labelSmall, color = TailColors.textTertiary)
+    }
+    if (onClick != null) {
+      Icon(
+        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+        contentDescription = null,
+        tint = TailColors.textTertiary,
+        modifier = Modifier.size(16.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun GeckoDoodle(modifier: Modifier = Modifier) {
+  val green = TailColors.primary
+  val light = BrightGreen
+  val ink = TailColors.textPrimary
+  Canvas(modifier = modifier) {
+    val sx = size.width / 120f
+    val sy = size.height / 54f
+    val body =
+      Path().apply {
+        moveTo(14f * sx, 34f * sy)
+        cubicTo(24f * sx, 32f * sy, 28f * sx, 20f * sy, 38f * sx, 20f * sy)
+        cubicTo(48f * sx, 20f * sy, 48f * sx, 28f * sy, 56f * sx, 28f * sy)
+        cubicTo(64f * sx, 28f * sy, 64f * sx, 22f * sy, 68f * sx, 22f * sy)
+      }
+    drawPath(body, green, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f * sx, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    drawCircle(green, radius = 5f * sx, center = Offset(20f * sx, 40f * sy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.4f * sx))
+    drawCircle(green, radius = 4f * sx, center = Offset(34f * sx, 44f * sy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.2f * sx))
+    drawCircle(ink, radius = 3f * sx, center = Offset(84f * sx, 18f * sy))
+    val belly =
+      Path().apply {
+        moveTo(70f * sx, 22f * sy)
+        cubicTo(67f * sx, 25f * sy, 67f * sx, 29f * sy, 69f * sx, 32f * sy)
+      }
+    drawPath(belly, light, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * sx, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    drawCircle(light, radius = 2f * sx, center = Offset(52f * sx, 26f * sy))
+    drawCircle(light, radius = 1.6f * sx, center = Offset(60f * sx, 30f * sy))
   }
 }

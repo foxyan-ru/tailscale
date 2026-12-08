@@ -102,7 +102,6 @@ sealed interface PaperBuyOutcome {
 
 data class MainUiState(
   val dailyState: RemoteState<DailyChallenge> = RemoteState.Loading,
-  val dailyLeaderboardState: RemoteState<List<app.tailride.core.LeaderboardEntry>> = RemoteState.Loading,
   val featuredState: RemoteState<List<AssetRef>> = RemoteState.Loading,
   val searchQuery: String = "",
   val searchState: RemoteState<List<AssetRef>>? = null,
@@ -183,7 +182,6 @@ class MainViewModel(
     _uiState.update {
       it.copy(
         dailyState = RemoteState.Loading,
-        dailyLeaderboardState = RemoteState.Loading,
         featuredState = RemoteState.Loading,
       )
     }
@@ -193,15 +191,9 @@ class MainViewModel(
         val dailyDeferred = async { courseRepository.getDailyChallenge() }
         val featured = featuredDeferred.await()
         val daily = dailyDeferred.await()
-        val dailyLeaderboard =
-          (daily as? RemoteState.Success)?.data?.courseHash
-            ?.takeIf { it.isNotBlank() }
-            ?.let { courseRepository.getLeaderboard(it) }
-            ?: RemoteState.Empty
         _uiState.update {
           it.copy(
             dailyState = daily,
-            dailyLeaderboardState = dailyLeaderboard,
             featuredState = featured,
           )
         }

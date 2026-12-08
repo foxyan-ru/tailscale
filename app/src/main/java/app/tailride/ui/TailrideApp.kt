@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -234,9 +235,9 @@ fun TailrideApp(viewModel: MainViewModel) {
                   },
                   colors =
                     NavigationBarItemDefaults.colors(
-                      selectedIconColor = TailColors.textPrimary,
-                      selectedTextColor = TailColors.textPrimary,
-                      indicatorColor = TailColors.primarySoft,
+                      selectedIconColor = TailColors.primary,
+                      selectedTextColor = TailColors.primary,
+                      indicatorColor = Color.Transparent,
                       unselectedIconColor = TailColors.textTertiary,
                       unselectedTextColor = TailColors.textTertiary,
                     ),
@@ -288,7 +289,6 @@ fun TailrideApp(viewModel: MainViewModel) {
         composable(TailrideRoutes.HOME) {
           HomeScreen(
             uiState = uiState,
-            dailyLeaderboardState = uiState.dailyLeaderboardState,
             dailyStreakCount = dailyStreak.count,
             walletState = walletState,
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
