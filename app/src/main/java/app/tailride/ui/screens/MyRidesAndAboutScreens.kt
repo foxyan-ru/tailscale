@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.FilterChip
@@ -630,7 +630,7 @@ fun AboutScreen(
           AboutLinkRow(
             leading = {
               Icon(
-                Icons.Rounded.HelpOutline,
+                Icons.AutoMirrored.Rounded.HelpOutline,
                 contentDescription = null,
                 tint = TailColors.textSecondary,
                 modifier = Modifier.size(16.dp),

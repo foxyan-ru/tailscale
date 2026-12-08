@@ -197,7 +197,7 @@ class Phase4StatsAndPersistenceTest {
         onchainDataPresent = true,
       )
 
-    assertEquals("Crashed at 74%", original.outcomeHeadline())
+    assertEquals("Dropped at 74%", original.outcomeHeadline())
     assertEquals("Finished the ride", original.copy(endReason = EndReason.FINISHED).outcomeHeadline())
     assertEquals("1 point", pointCountLabel(1))
     assertEquals("0 points", pointCountLabel(0))
