@@ -496,7 +496,7 @@ private fun ReportContent(
             val noun = if (result.hasLiquidityDrops) "liquidity drops" else "drops"
             "You cleared ${result.hazardsCleared} of ${result.hazardsTotal} $noun."
           } else {
-            "No major drops on this run."
+            "No hazard drops on this run."
           }
         Row(
           verticalAlignment = Alignment.CenterVertically,
