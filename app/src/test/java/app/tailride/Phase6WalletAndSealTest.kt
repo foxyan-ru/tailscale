@@ -14,19 +14,16 @@ class Phase6WalletAndSealTest {
     val message =
       SealMessageBuilder.buildMessage(
         courseHash = "0123456789abcdef".repeat(4),
-        assetKey = "onchain:solana:DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-        rangeCode = "30d",
         survivalBasisPoints = 8_375,
-        inputHash = "fedcba9876543210".repeat(4),
+        points = 1_480,
         nonceHex = "00112233445566778899aabbccddeeff",
         issuedAtUnix = 1_796_558_400L,
       )
 
     assertEquals(
-      "tailride:v1|0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef|" +
-        "onchain:solana:DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263|30d|8375|" +
-        "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210|" +
-        "00112233445566778899aabbccddeeff|1796558400",
+      "{\"courseHash\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"," +
+        "\"survivalBp\":8375,\"points\":1480,\"issuedAt\":1796558400," +
+        "\"nonce\":\"00112233445566778899aabbccddeeff\"}",
       message,
     )
     assertEquals(message, String(message.toByteArray(Charsets.UTF_8), Charsets.UTF_8))

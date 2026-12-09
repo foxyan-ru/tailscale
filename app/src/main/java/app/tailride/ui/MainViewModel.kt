@@ -272,10 +272,8 @@ class MainViewModel(
       try {
         SealMessageBuilder.buildMessage(
           courseHash = ride.courseHash,
-          assetKey = ride.asset.assetKey,
-          rangeCode = ride.range.code,
           survivalBasisPoints = survivalBasisPoints,
-          inputHash = ride.inputHash,
+          points = ride.points,
           nonceHex = nonce,
           issuedAtUnix = issuedAt,
         )
