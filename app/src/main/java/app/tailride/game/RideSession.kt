@@ -238,12 +238,20 @@ class RideSession(
     val isMud = terrain.isMudBin.getOrNull(currentBin) == true
     val isFlat = slopeDegrees <= Tuning.FLAT_SLOPE_THRESHOLD_DEG
 
-    // Gentle ground assistance offsets friction on sticky mud and nearly flat terrain.
-    if (currSnapshot.grounded && currSnapshot.speed < Tuning.MIN_SPEED && (isMud || isFlat)) {
+    // Gentle ground assistance offsets friction on sticky mud, nearly flat terrain,
+    // and the protected opening section so a steep start can never trap the ride.
+    val inOpening = progress < Tuning.STALL_PROTECTION_PROGRESS
+    if (currSnapshot.grounded && currSnapshot.speed < Tuning.MIN_SPEED && (isMud || isFlat || inOpening)) {
       val tangent = terrain.tangentAngleRadAt(currSnapshot.px)
+      val targetSpeed = Tuning.MIN_SPEED + Tuning.AUTO_PUSH_SPEED_MARGIN
       val pushedSpeed =
-        (currSnapshot.speed + Tuning.AUTO_PUSH_ACCELERATION * Tuning.FIXED_DT)
-          .coerceAtMost(Tuning.MIN_SPEED + Tuning.AUTO_PUSH_SPEED_MARGIN)
+        if (inOpening) {
+          // Hold the floor outright: on a steep climb gravity cancels an acceleration ramp.
+          targetSpeed.coerceAtLeast(currSnapshot.speed)
+        } else {
+          (currSnapshot.speed + Tuning.AUTO_PUSH_ACCELERATION * Tuning.FIXED_DT)
+            .coerceAtMost(targetSpeed)
+        }
       currSnapshot.vx = pushedSpeed * cos(tangent)
       currSnapshot.vy = pushedSpeed * sin(tangent)
       currSnapshot.angleDeg = Physics.radToDeg(tangent)

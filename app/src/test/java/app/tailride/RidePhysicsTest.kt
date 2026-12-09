@@ -179,6 +179,34 @@ class RidePhysicsTest {
   }
 
   @Test
+  fun `steep uphill at the start never traps the ride`() {
+    val n = 140
+    val risePerBin =
+      (Tuning.X_STEP_DP * kotlin.math.tan(Math.toRadians(Tuning.MAX_STANDARD_SLOPE_DEGREES))).toFloat()
+    val climbBins = 70
+    val course =
+      Course(
+        courseId = "steep_start",
+        assetKey = "steep_start",
+        range = TimeRange.D30,
+        x = FloatArray(n) { it * Tuning.X_STEP_DP },
+        y = FloatArray(n) { i -> minOf(i, climbBins) * risePerBin },
+        hazards = emptyList(),
+        checkpoints = listOf(28, 56, 84, 112),
+        stats = PriceStats(100.0, 140.0, 40.0, 10.0, 20.0, -6.0, 8.0),
+        courseHash = "steep_start_hash",
+      )
+
+    val session = simulate(course, emptyList(), rookieAssist = false)
+
+    assertTrue("A steep start must not hang the simulation", session.isFinished)
+    assertTrue(
+      "The rider should climb out of the protected opening instead of wedging at the start",
+      session.survivalPct >= (Tuning.STALL_PROTECTION_PROGRESS * 100).toInt(),
+    )
+  }
+
+  @Test
   fun `course with a very wide chasm ends with endReason CHASM`() {
     val n = 60
     val wideChasm =
