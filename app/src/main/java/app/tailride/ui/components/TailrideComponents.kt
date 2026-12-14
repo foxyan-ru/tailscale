@@ -68,7 +68,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -872,6 +874,9 @@ fun StatStripCell(
   supporting: String,
   valueColor: Color,
   modifier: Modifier = Modifier,
+  labelStyle: TextStyle = MaterialTheme.typography.labelSmall,
+  valueStyle: TextStyle = MaterialTheme.typography.titleLarge.tabular,
+  supportingStyle: TextStyle = MaterialTheme.typography.labelSmall,
 ) {
   Column(
     modifier = modifier.padding(horizontal = 10.dp, vertical = 12.dp),
@@ -880,23 +885,26 @@ fun StatStripCell(
   ) {
     Text(
       text = label,
-      style = MaterialTheme.typography.labelSmall,
+      style = labelStyle,
       color = TailColors.textSecondary,
-      maxLines = 1,
+      maxLines = 2,
       overflow = TextOverflow.Ellipsis,
+      textAlign = TextAlign.Center,
     )
     Text(
       text = value,
-      style = MaterialTheme.typography.titleLarge.tabular,
+      style = valueStyle,
       color = valueColor,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
     Text(
       text = supporting,
-      style = MaterialTheme.typography.labelSmall,
-      color = TailColors.textTertiary,
-      maxLines = 1,
+      style = supportingStyle,
+      color = TailColors.textSecondary,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+      textAlign = TextAlign.Center,
     )
   }
 }

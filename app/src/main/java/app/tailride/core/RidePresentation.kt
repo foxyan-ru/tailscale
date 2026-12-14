@@ -39,3 +39,9 @@ fun signedPercentLabel(value: Double): String {
     else -> "0%"
   }
 }
+
+/**
+ * Sweep in degrees for the ride-report half-ring gauge. The score is clamped to
+ * 0..100, so the arc can never overshoot the semicircle.
+ */
+fun survivalGaugeSweep(score: Float): Float = 180f * score.coerceIn(0f, 100f) / 100f

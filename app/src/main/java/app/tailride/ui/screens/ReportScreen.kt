@@ -1,7 +1,6 @@
 package app.tailride.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,28 +12,33 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,26 +59,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.tailride.core.AssetKind
+import app.tailride.core.AssetRef
+import app.tailride.core.EndReason
+import app.tailride.core.LeaderboardEntry
 import app.tailride.core.RideResult
+import app.tailride.core.RideVerdict
+import app.tailride.core.TimeRange
+import app.tailride.core.WalletState
 import app.tailride.core.fullRangeLabel
 import app.tailride.core.outcomeHeadline
 import app.tailride.core.shortOutcomeLabel
 import app.tailride.core.signedPercentLabel
-import app.tailride.core.LeaderboardEntry
-import app.tailride.core.WalletState
+import app.tailride.core.survivalGaugeSweep
 import app.tailride.data.RemoteState
-import app.tailride.ui.SealRideOutcome
 import app.tailride.ui.PaperBuyOutcome
 import app.tailride.ui.PaperPriceResult
+import app.tailride.ui.SealRideOutcome
 import app.tailride.ui.components.AssetLogoAvatar
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.LeaderboardPanel
@@ -83,23 +98,21 @@ import app.tailride.ui.components.StatStripCell
 import app.tailride.ui.components.StatStripDivider
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.share.ShareCardRenderer
-import app.tailride.ui.theme.TailColors.success
-import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.BrightGreen
-import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.MotionTokens
 import app.tailride.ui.theme.Pink
 import app.tailride.ui.theme.Purple
 import app.tailride.ui.theme.Sky
-import app.tailride.ui.theme.Tongue
-import app.tailride.ui.theme.VerdictSmooth
+import app.tailride.ui.theme.TailColors
+import app.tailride.ui.theme.TailrideTheme
 import app.tailride.ui.theme.Yellow
 import app.tailride.ui.theme.assetAccentForKey
-import app.tailride.ui.theme.verdictAccentFor
 import app.tailride.ui.theme.tabular
+import app.tailride.ui.theme.verdictAccentFor
 import com.example.R
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -145,12 +158,13 @@ fun ReportScreen(
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Text(
-        text = "Ride report not found.",
+        text = stringResource(R.string.report_not_found),
         style = MaterialTheme.typography.headlineSmall,
         color = TailColors.textPrimary,
+        textAlign = TextAlign.Center,
       )
       Spacer(modifier = Modifier.height(16.dp))
-      TailrideButton(text = "Back to Home", onClick = onDone)
+      TailrideButton(text = stringResource(R.string.report_back_to_home), onClick = onDone)
     }
     return
   }
@@ -222,18 +236,20 @@ private fun ReportContent(
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Text(
-        text = "That one ended at the start. Try again.",
+        text = stringResource(R.string.report_early_ending),
         style = MaterialTheme.typography.headlineSmall,
         color = TailColors.textPrimary,
+        textAlign = TextAlign.Center,
       )
       Spacer(modifier = Modifier.height(16.dp))
-      TailrideButton(text = "Ride again", onClick = onRideAgain, testTag = "report_early_ride_again")
+      TailrideButton(
+        text = stringResource(R.string.report_ride_again),
+        onClick = onRideAgain,
+        testTag = "report_early_ride_again",
+      )
     }
     return
   }
-
-  val targetBg = TailColors.background
-  val verdictAccent = verdictAccentFor(result.verdict)
 
   var revealed by remember(result.rideId) { mutableStateOf(reduceMotion) }
   LaunchedEffect(result.rideId, reduceMotion) {
@@ -242,18 +258,6 @@ private fun ReportContent(
       revealed = true
     }
   }
-
-  val bgColor by
-    animateColorAsState(
-      targetValue = if (revealed) targetBg else TailColors.background,
-      animationSpec =
-        tween(
-          durationMillis =
-            if (reduceMotion) MotionTokens.DURATION_FAST_MS else MotionTokens.DURATION_SLOW_MS,
-          easing = MotionTokens.StandardEasing,
-        ),
-      label = "verdict_bg",
-    )
 
   val ringProgress by
     animateFloatAsState(
@@ -298,428 +302,221 @@ private fun ReportContent(
     }
   }
 
-  Box(modifier = modifier.fillMaxSize().background(bgColor)) {
+  val sealRide: () -> Unit = {
+    if (walletState !is WalletState.Connected) {
+      onConnectWallet()
+    } else if (!isSealing) {
+      isSealing = true
+      sealError = null
+      scope.launch {
+        try {
+          when (val outcome = onSealRide()) {
+            is SealRideOutcome.Success -> {
+              isSealed = true
+              sealedRank = outcome.rank
+            }
+            is SealRideOutcome.Failure -> sealError = outcome.message
+          }
+        } catch (error: Throwable) {
+          sealError = error.message ?: context.getString(R.string.report_seal_error_fallback)
+        } finally {
+          isSealing = false
+        }
+      }
+    }
+  }
+
+  Box(modifier = modifier.fillMaxSize().background(TailColors.background)) {
     Column(modifier = Modifier.fillMaxSize()) {
       ReportTopBar(isSharing = isSharing, onClose = onDone, onShare = shareRide)
+
       Column(
         modifier =
           Modifier
             .weight(1f)
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        if (result.isSavedSnapshot || result.isSampleSnapshot) {
-          SampleSnapshotBanner(
-            dateLabel = result.snapshotDateLabel,
-            isSavedSnapshot = result.isSavedSnapshot,
-          )
-        }
-
-        if (result.survivalPct == 100 && reduceMotion) {
-          Surface(
-            shape = CircleShape,
-            color = TailColors.success.copy(alpha = 0.24f),
-            border = BorderStroke(1.dp, TailColors.success),
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-              Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = TailColors.success, modifier = Modifier.size(18.dp))
-              Spacer(modifier = Modifier.width(8.dp))
-              Text(
-                text = "You reached the finish!",
-                style = MaterialTheme.typography.labelLarge,
-                color = TailColors.textPrimary,
-              )
-            }
-          }
-        }
-
         Column(
-          modifier = Modifier.fillMaxWidth(),
+          modifier =
+            Modifier
+              .widthIn(max = 480.dp)
+              .fillMaxWidth()
+              .padding(horizontal = 20.dp)
+              .padding(top = 4.dp, bottom = 24.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          Text(
-            text = result.outcomeHeadline(),
-            style = MaterialTheme.typography.headlineLarge,
-            color = TailColors.textPrimary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("report_verdict_title"),
-          )
-          Text(
-            text = "You rode ${result.survivalPct}% of it.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TailColors.textSecondary,
-          )
-        }
-
-        SurvivalGauge(
-          survivalPct = result.survivalPct,
-          shortOutcome = result.shortOutcomeLabel(),
-          progress = ringProgress,
-        )
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          AssetLogoAvatar(
-            logoUrl = result.asset.logoUrl,
-            symbol = result.asset.symbol,
-            accent = assetAccentForKey(result.asset.assetKey),
-            size = 26.dp,
-          )
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = result.asset.name,
-              style = MaterialTheme.typography.titleSmall,
-              color = TailColors.textPrimary,
-            )
-            Text(
-              text = "${result.asset.symbol}, ${if (result.fullRangeStats) result.range.fullRangeLabel() else "saved ride"}",
-              style = MaterialTheme.typography.bodySmall,
-              color = TailColors.textSecondary,
-            )
-          }
-        }
-
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Surface(shape = CircleShape, color = verdictAccent.copy(alpha = 0.16f)) {
-            Text(
-              text = result.verdict.title,
-              style = MaterialTheme.typography.labelMedium,
-              color = verdictAccent,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            )
-          }
-          Text(
-            text = result.verdict.summary,
-            style = MaterialTheme.typography.bodySmall,
-            color = TailColors.textSecondary,
-            modifier = Modifier.weight(1f),
-          )
-        }
-
-        // Plain-English sentence template
-        val worstInt = result.maxDropPct.roundToInt()
-        val worstDropLabel = if (worstInt == 0) "0%" else "-${kotlin.math.abs(worstInt)}%"
-        val underwaterInt = result.daysUnderwaterPct.roundToInt()
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text =
-              if (result.fullRangeStats) "Stats over ${result.range.fullRangeLabel()}"
-              else "Saved stats from this ride",
-            style = MaterialTheme.typography.labelLarge,
-            color = TailColors.textSecondary,
-          )
-          Text(
-            text = "Ridden progress is separate",
-            style = MaterialTheme.typography.labelSmall,
-            color = TailColors.textTertiary,
-          )
-        }
-
-        AnimatedVisibility(
-          visible = revealed,
-          enter =
-            if (reduceMotion) {
-              fadeIn(MotionTokens.fastFadeTween())
-            } else {
-              fadeIn(tween(220)) + slideInVertically(tween(220)) { 24 }
-            },
-        ) {
-          Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = TailColors.surface,
-            border = BorderStroke(1.dp, TailColors.outline),
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Column {
-              Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                StatStripCell(
-                  label = "Return",
-                  value = signedPercentLabel(result.riddenReturnPct),
-                  supporting = if (result.fullRangeStats) "full range" else "ridden part",
-                  valueColor =
-                    when {
-                      result.riddenReturnPct.roundToInt() > 0 -> TailColors.success
-                      result.riddenReturnPct.roundToInt() < 0 -> Tongue
-                      else -> TailColors.textPrimary
-                    },
-                  modifier = Modifier.weight(1f),
-                )
-                StatStripDivider()
-                StatStripCell(
-                  label = "Drawdown",
-                  value = worstDropLabel,
-                  supporting = "worst dip",
-                  valueColor = if (worstInt == 0) TailColors.textPrimary else Tongue,
-                  modifier = Modifier.weight(1f),
-                )
-              }
-              androidx.compose.material3.HorizontalDivider(color = TailColors.outline)
-              Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                StatStripCell(
-                  label = "Best day",
-                  value = signedPercentLabel(result.bestMovePct),
-                  supporting = "single move",
-                  valueColor = if (result.bestMovePct.roundToInt() > 0) TailColors.success else TailColors.textPrimary,
-                  modifier = Modifier.weight(1f),
-                )
-                StatStripDivider()
-                StatStripCell(
-                  label = "Below start",
-                  value = "$underwaterInt%",
-                  supporting = "of range",
-                  valueColor = TailColors.textPrimary,
-                  modifier = Modifier.weight(1f),
-                )
-              }
-            }
-          }
-        }
-
-        val recapText =
-          if (result.hazardsTotal > 0) {
-            val noun = if (result.hasLiquidityDrops) "liquidity drops" else "drops"
-            "You cleared ${result.hazardsCleared} of ${result.hazardsTotal} $noun."
-          } else {
-            "No hazard drops on this run."
-          }
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.WarningAmber,
-            contentDescription = null,
-            tint = TailColors.warning,
-            modifier = Modifier.size(16.dp),
-          )
-          Text(
-            text = recapText,
-            style = MaterialTheme.typography.bodySmall,
-            color = TailColors.textSecondary,
-            modifier = Modifier.testTag("report_hazard_recap"),
-          )
-        }
-
-        TailrideButton(
-          text = "Ride again",
-          onClick = onRideAgain,
-          testTag = "report_ride_again_button",
-        )
-
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = TailColors.surface,
-          border = BorderStroke(1.dp, TailColors.outline),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Row(
+          if (result.isSavedSnapshot || result.isSampleSnapshot) {
+            SampleSnapshotBanner(
+              dateLabel = result.snapshotDateLabel,
+              isSavedSnapshot = result.isSavedSnapshot,
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text("Seal this ride", style = MaterialTheme.typography.titleSmall, color = TailColors.textPrimary)
-              Surface(shape = CircleShape, color = TailColors.primarySoft) {
-                Text(
-                  text = "Message signature",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = TailColors.primary,
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                )
-              }
-            }
-            Text(
-              text = "No SOL needed. Signs with your wallet.",
-              style = MaterialTheme.typography.bodySmall,
-              color = TailColors.textSecondary,
             )
-            if (isSealed) {
+            Spacer(modifier = Modifier.height(16.dp))
+          }
+
+          if (result.survivalPct == 100 && reduceMotion) {
+            Surface(
+              shape = CircleShape,
+              color = TailColors.success.copy(alpha = 0.24f),
+              border = BorderStroke(1.dp, TailColors.success),
+            ) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.testTag("report_seal_badge"),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
               ) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = TailColors.success, modifier = Modifier.size(16.dp))
-                Text("Sealed", color = TailColors.success, style = MaterialTheme.typography.labelLarge)
-                sealedRank?.let { rank ->
-                  Text("Rank #$rank", color = TailColors.success, style = MaterialTheme.typography.labelSmall)
-                }
-              }
-            } else {
-              Button(
-                onClick = {
-                  if (walletState !is WalletState.Connected) {
-                    onConnectWallet()
-                  } else if (!isSealing) {
-                    isSealing = true
-                    sealError = null
-                    scope.launch {
-                      try {
-                        when (val outcome = onSealRide()) {
-                          is SealRideOutcome.Success -> {
-                            isSealed = true
-                            sealedRank = outcome.rank
-                          }
-                          is SealRideOutcome.Failure -> sealError = outcome.message
-                        }
-                      } catch (error: Throwable) {
-                        sealError = error.message ?: "Could not seal this ride. Please retry."
-                      } finally {
-                        isSealing = false
-                      }
-                    }
-                  }
-                },
-                enabled = !isSealing,
-                shape = RoundedCornerShape(14.dp),
-                colors =
-                  ButtonDefaults.buttonColors(
-                    containerColor = TailColors.surfaceInverse,
-                    contentColor = TailColors.textInverse,
-                    disabledContainerColor = TailColors.surfaceAlt,
-                    disabledContentColor = TailColors.textSecondary,
-                  ),
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("report_seal_button"),
-              ) {
-                if (isSealing) {
-                  CircularProgressIndicator(color = TailColors.textInverse, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                } else {
-                  Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                }
-                Spacer(modifier = Modifier.width(6.dp))
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = TailColors.success, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                  text = when {
-                    isSealing -> "Signing…"
-                    walletState is WalletState.Connected -> "Seal this ride"
-                    else -> "Connect to seal"
-                  },
+                  text = stringResource(R.string.report_finished_banner),
                   style = MaterialTheme.typography.labelLarge,
+                  color = TailColors.textPrimary,
                 )
               }
             }
-            if (sealError != null) {
-              Text(
-                text = sealError.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tongue,
-                modifier = Modifier.testTag("report_seal_error"),
-              )
-            }
+            Spacer(modifier = Modifier.height(16.dp))
           }
-        }
 
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = TailColors.surface,
-          border = BorderStroke(1.dp, TailColors.outline),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ResultHeadline(result = result)
+
+          ScoreGauge(
+            score = result.survivalPct,
+            outcomeLabel = result.shortOutcomeLabel(),
+            accent = outcomeAccentFor(result.endReason),
+            progress = ringProgress,
+            modifier = Modifier.padding(top = 18.dp),
+          )
+
+          AssetRow(
+            result = result,
+            modifier = Modifier.padding(top = 20.dp),
+          )
+
+          StatsGrid(
+            result = result,
+            revealed = revealed,
+            modifier = Modifier.padding(top = 24.dp),
+          )
+
+          HazardNote(
+            result = result,
+            modifier = Modifier.padding(top = 16.dp),
+          )
+
+          TailrideButton(
+            text = stringResource(R.string.report_ride_again),
+            onClick = onRideAgain,
+            testTag = "report_ride_again_button",
+            modifier = Modifier.padding(top = 16.dp),
+          )
+
+          SealCard(
+            walletState = walletState,
+            isSealed = isSealed,
+            isSealing = isSealing,
+            sealedRank = sealedRank,
+            sealError = sealError,
+            onAction = sealRide,
+            modifier = Modifier.padding(top = 16.dp),
+          )
+
+          Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = TailColors.surface,
+            border = BorderStroke(1.dp, TailColors.outline),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
           ) {
-            Text("Paper buy", style = MaterialTheme.typography.titleSmall, color = TailColors.textPrimary)
-            Text(
-              text = "Saved locally. Memo on devnet when you have SOL.",
-              style = MaterialTheme.typography.bodySmall,
-              color = TailColors.textSecondary,
-            )
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+              modifier = Modifier.padding(20.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              listOf(10.0, 50.0, 100.0).forEach { amount ->
-                val selected = selectedPaperUsd == amount
-                Surface(
-                  shape = CircleShape,
-                  color = if (selected) TailColors.primarySoft else TailColors.background,
-                  border = BorderStroke(1.dp, if (selected) TailColors.primary else TailColors.outline),
-                  modifier =
-                    Modifier
-                      .weight(1f)
-                      .clip(CircleShape)
-                      .clickable { selectedPaperUsd = amount },
-                ) {
-                  Box(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
+              Text(
+                text = stringResource(R.string.report_paper_buy_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = TailColors.textPrimary,
+              )
+              Text(
+                text = stringResource(R.string.report_paper_buy_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TailColors.textSecondary,
+              )
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                listOf(10.0, 50.0, 100.0).forEach { amount ->
+                  val selected = selectedPaperUsd == amount
+                  Surface(
+                    shape = CircleShape,
+                    color = if (selected) TailColors.primarySoft else TailColors.background,
+                    border = BorderStroke(1.dp, if (selected) TailColors.primary else TailColors.outline),
+                    modifier =
+                      Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .clickable { selectedPaperUsd = amount },
                   ) {
-                    Text(
-                      text = "$${amount.toInt()}",
-                      style = MaterialTheme.typography.labelMedium,
-                      color = if (selected) TailColors.primary else TailColors.textSecondary,
-                    )
+                    Box(
+                      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Text(
+                        text = stringResource(R.string.report_paper_amount, amount.toInt()),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (selected) TailColors.primary else TailColors.textSecondary,
+                      )
+                    }
                   }
                 }
               }
-            }
-            TailrideButton(
-              text =
-                when (paperPriceState) {
-                  null -> "Checking price…"
-                  is PaperPriceResult.Available -> "Buy paper for $${selectedPaperUsd.toInt()}"
-                  is PaperPriceResult.Unavailable -> "Unavailable"
-                },
-              onClick = { showPaperBuySheet = true },
-              enabled = paperPriceState is PaperPriceResult.Available,
-              testTag = "report_buy_button",
-            )
-            (paperPriceState as? PaperPriceResult.Unavailable)?.let { unavailable ->
-              Text(
-                text = "Paper buy disabled: ${unavailable.message}",
-                style = MaterialTheme.typography.bodySmall,
-                color = TailColors.textSecondary,
-                modifier = Modifier.testTag("report_buy_unavailable"),
+              TailrideButton(
+                text =
+                  when (paperPriceState) {
+                    null -> stringResource(R.string.report_paper_checking)
+                    is PaperPriceResult.Available ->
+                      stringResource(R.string.report_paper_buy_cta, selectedPaperUsd.toInt())
+                    is PaperPriceResult.Unavailable -> stringResource(R.string.report_paper_unavailable)
+                  },
+                onClick = { showPaperBuySheet = true },
+                enabled = paperPriceState is PaperPriceResult.Available,
+                testTag = "report_buy_button",
               )
+              (paperPriceState as? PaperPriceResult.Unavailable)?.let { unavailable ->
+                Text(
+                  text = stringResource(R.string.report_paper_disabled, unavailable.message),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = TailColors.textSecondary,
+                  modifier = Modifier.testTag("report_buy_unavailable"),
+                )
+              }
             }
           }
-        }
 
-        TextButton(
-          onClick = onDone,
-          modifier = Modifier.fillMaxWidth().testTag("report_done_button"),
-        ) {
+          TextButton(
+            onClick = onDone,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("report_done_button"),
+          ) {
+            Text(
+              text = stringResource(R.string.report_back_home),
+              style = MaterialTheme.typography.labelLarge,
+              color = TailColors.textSecondary,
+            )
+          }
+
+          LeaderboardPanel(
+            state = leaderboardState,
+            userAddress = (walletState as? WalletState.Connected)?.address,
+            hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
+          )
+
           Text(
-            text = "Back home",
-            style = MaterialTheme.typography.labelLarge,
+            text = stringResource(R.string.disclaimer_nfa),
+            style = MaterialTheme.typography.bodySmall,
             color = TailColors.textSecondary,
+            modifier = Modifier.padding(top = 16.dp),
           )
         }
-
-        LeaderboardPanel(
-          state = leaderboardState,
-          userAddress = (walletState as? WalletState.Connected)?.address,
-          hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
-        )
-
-        Text(
-          text = stringResource(R.string.disclaimer_nfa),
-          style = MaterialTheme.typography.bodySmall,
-          color = TailColors.textSecondary,
-        )
       }
 
       AttributionFooter(showGeckoTerminal = result.onchainDataPresent)
@@ -751,7 +548,422 @@ private fun ReportContent(
   }
 }
 
+@Composable
+private fun outcomeAccentFor(endReason: EndReason): Color =
+  when (endReason) {
+    EndReason.FINISHED -> TailColors.success
+    EndReason.CRASH, EndReason.CHASM -> TailColors.danger
+    EndReason.STALL -> TailColors.warning
+  }
 
+@Composable
+private fun ResultHeadline(
+  result: RideResult,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      text = result.outcomeHeadline(),
+      style = MaterialTheme.typography.displayMedium,
+      color = TailColors.textPrimary,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.testTag("report_verdict_title"),
+    )
+    Text(
+      text = stringResource(R.string.report_ridden_subtitle, result.survivalPct),
+      style = MaterialTheme.typography.bodyLarge,
+      color = TailColors.textSecondary,
+      textAlign = TextAlign.Center,
+    )
+  }
+}
+
+@Composable
+private fun ScoreGauge(
+  score: Int,
+  outcomeLabel: String,
+  accent: Color,
+  progress: Float,
+  modifier: Modifier = Modifier,
+) {
+  val clampedScore = score.coerceIn(0, 100)
+  val description =
+    stringResource(R.string.report_gauge_description, clampedScore, outcomeLabel.lowercase())
+  val trackColor = TailColors.outline
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .clearAndSetSemantics { contentDescription = description },
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Box(modifier = Modifier.width(223.dp).height(120.dp)) {
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        val stroke = 18.dp.toPx()
+        val radius = (size.width - stroke) / 2f
+        val center = Offset(size.width / 2f, size.height - stroke / 2f)
+        val topLeft = Offset(center.x - radius, center.y - radius)
+        val arcSize = Size(radius * 2f, radius * 2f)
+        drawArc(
+          color = trackColor,
+          startAngle = 180f,
+          sweepAngle = 180f,
+          useCenter = false,
+          topLeft = topLeft,
+          size = arcSize,
+          style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+        drawArc(
+          color = accent,
+          startAngle = 180f,
+          sweepAngle = survivalGaugeSweep(progress * 100f),
+          useCenter = false,
+          topLeft = topLeft,
+          size = arcSize,
+          style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+      }
+      Row(
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
+        verticalAlignment = Alignment.Bottom,
+      ) {
+        Text(
+          text = "$clampedScore",
+          style = MaterialTheme.typography.displayLarge.tabular,
+          color = TailColors.textPrimary,
+        )
+        Text(
+          text = stringResource(R.string.report_score_out_of),
+          style = MaterialTheme.typography.titleLarge,
+          color = TailColors.textTertiary,
+        )
+      }
+    }
+    Text(
+      text = outcomeLabel.uppercase(),
+      style =
+        MaterialTheme.typography.labelSmall.copy(
+          fontWeight = FontWeight.Bold,
+          letterSpacing = 1.5.sp,
+        ),
+      color = accent,
+      modifier = Modifier.padding(top = 4.dp),
+    )
+  }
+}
+
+@Composable
+private fun AssetRow(
+  result: RideResult,
+  modifier: Modifier = Modifier,
+) {
+  val verdictAccent = verdictAccentFor(result.verdict)
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    AssetLogoAvatar(
+      logoUrl = result.asset.logoUrl,
+      symbol = result.asset.symbol,
+      accent = assetAccentForKey(result.asset.assetKey),
+      size = 44.dp,
+    )
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = result.asset.name,
+        style = MaterialTheme.typography.titleLarge,
+        color = TailColors.textPrimary,
+      )
+      Text(
+        text =
+          stringResource(
+            R.string.report_asset_meta,
+            result.asset.symbol,
+            if (result.fullRangeStats) result.range.fullRangeLabel() else stringResource(R.string.report_saved_ride),
+          ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = TailColors.textSecondary,
+      )
+    }
+    Surface(
+      shape = CircleShape,
+      color = verdictAccent.copy(alpha = 0.14f),
+      border = BorderStroke(1.dp, verdictAccent.copy(alpha = 0.35f)),
+    ) {
+      Text(
+        text = result.verdict.title,
+        style = MaterialTheme.typography.labelMedium,
+        color = TailColors.textPrimary,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun StatsGrid(
+  result: RideResult,
+  revealed: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  val worstInt = result.maxDropPct.roundToInt()
+  val worstDropLabel = if (worstInt == 0) "0%" else "-${abs(worstInt)}%"
+  val underwaterInt = result.daysUnderwaterPct.roundToInt()
+
+  Column(modifier = modifier.fillMaxWidth()) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.Bottom,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text(
+        text =
+          if (result.fullRangeStats) {
+            stringResource(R.string.report_stats_over_range, result.range.fullRangeLabel())
+          } else {
+            stringResource(R.string.report_stats_saved)
+          },
+        style = MaterialTheme.typography.titleLarge,
+        color = TailColors.textPrimary,
+        modifier = Modifier.weight(1f),
+      )
+      Text(
+        text = stringResource(R.string.report_ridden_progress_separate),
+        style = MaterialTheme.typography.labelSmall,
+        color = TailColors.textSecondary,
+        textAlign = TextAlign.End,
+        modifier = Modifier.weight(1f),
+      )
+    }
+
+    AnimatedVisibility(
+      visible = revealed,
+      enter =
+        if (LocalReduceMotion.current) {
+          fadeIn(MotionTokens.fastFadeTween())
+        } else {
+          fadeIn(tween(220)) + slideInVertically(tween(220)) { 24 }
+        },
+    ) {
+      Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = TailColors.surface,
+        border = BorderStroke(1.dp, TailColors.outline),
+        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+      ) {
+        Column {
+          Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            StatStripCell(
+              label = stringResource(R.string.report_stat_return),
+              value = signedPercentLabel(result.riddenReturnPct),
+              supporting =
+                if (result.fullRangeStats) {
+                  stringResource(R.string.report_caption_full_range)
+                } else {
+                  stringResource(R.string.report_caption_ridden_part)
+                },
+              valueColor =
+                when {
+                  result.riddenReturnPct.roundToInt() > 0 -> TailColors.success
+                  result.riddenReturnPct.roundToInt() < 0 -> TailColors.danger
+                  else -> TailColors.textPrimary
+                },
+              labelStyle = MaterialTheme.typography.bodyMedium,
+              valueStyle = MaterialTheme.typography.displaySmall.tabular,
+              supportingStyle = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            StatStripDivider()
+            StatStripCell(
+              label = stringResource(R.string.report_stat_drawdown),
+              value = worstDropLabel,
+              supporting = stringResource(R.string.report_caption_worst_dip),
+              valueColor = if (worstInt == 0) TailColors.textPrimary else TailColors.danger,
+              labelStyle = MaterialTheme.typography.bodyMedium,
+              valueStyle = MaterialTheme.typography.displaySmall.tabular,
+              supportingStyle = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+          }
+          HorizontalDivider(color = TailColors.outline)
+          Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            StatStripCell(
+              label = stringResource(R.string.report_stat_best_day),
+              value = signedPercentLabel(result.bestMovePct),
+              supporting = stringResource(R.string.report_caption_single_move),
+              valueColor = if (result.bestMovePct.roundToInt() > 0) TailColors.success else TailColors.textPrimary,
+              labelStyle = MaterialTheme.typography.bodyMedium,
+              valueStyle = MaterialTheme.typography.displaySmall.tabular,
+              supportingStyle = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            StatStripDivider()
+            StatStripCell(
+              label = stringResource(R.string.report_stat_below_start),
+              value = "$underwaterInt%",
+              supporting = stringResource(R.string.report_caption_of_range),
+              valueColor = TailColors.textPrimary,
+              labelStyle = MaterialTheme.typography.bodyMedium,
+              valueStyle = MaterialTheme.typography.displaySmall.tabular,
+              supportingStyle = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HazardNote(
+  result: RideResult,
+  modifier: Modifier = Modifier,
+) {
+  val recap =
+    if (result.hazardsTotal > 0) {
+      val noun =
+        if (result.hasLiquidityDrops) {
+          stringResource(R.string.report_hazard_liquidity_drops)
+        } else {
+          stringResource(R.string.report_hazard_drops)
+        }
+      stringResource(R.string.report_hazard_cleared, result.hazardsCleared, result.hazardsTotal, noun)
+    } else {
+      stringResource(R.string.report_no_hazard_drops)
+    }
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.Top,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Icon(
+      imageVector = Icons.Rounded.WarningAmber,
+      contentDescription = null,
+      tint = TailColors.warning,
+      modifier = Modifier.padding(top = 2.dp).size(16.dp),
+    )
+    Text(
+      text = recap,
+      style = MaterialTheme.typography.bodyMedium,
+      color = TailColors.textSecondary,
+      modifier = Modifier.testTag("report_hazard_recap"),
+    )
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SealCard(
+  walletState: WalletState,
+  isSealed: Boolean,
+  isSealing: Boolean,
+  sealedRank: Int?,
+  sealError: String?,
+  onAction: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    shape = RoundedCornerShape(24.dp),
+    color = TailColors.surface,
+    border = BorderStroke(1.dp, TailColors.outline),
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.padding(20.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.report_seal_title),
+          style = MaterialTheme.typography.titleMedium,
+          color = TailColors.textPrimary,
+        )
+        Surface(shape = CircleShape, color = TailColors.primarySoft) {
+          Text(
+            text = stringResource(R.string.report_message_signature),
+            style = MaterialTheme.typography.labelSmall,
+            color = TailColors.primary,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+          )
+        }
+      }
+      Text(
+        text = stringResource(R.string.report_seal_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = TailColors.textSecondary,
+      )
+      if (isSealed) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          modifier = Modifier.testTag("report_seal_badge"),
+        ) {
+          Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = TailColors.success, modifier = Modifier.size(16.dp))
+          Text(
+            text = stringResource(R.string.report_sealed),
+            color = TailColors.success,
+            style = MaterialTheme.typography.labelLarge,
+          )
+          sealedRank?.let { rank ->
+            Text(
+              text = stringResource(R.string.report_rank, rank),
+              color = TailColors.success,
+              style = MaterialTheme.typography.labelSmall,
+            )
+          }
+        }
+      } else {
+        Button(
+          onClick = onAction,
+          enabled = !isSealing,
+          shape = CircleShape,
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = TailColors.surfaceInverse,
+              contentColor = TailColors.textInverse,
+              disabledContainerColor = TailColors.surfaceAlt,
+              disabledContentColor = TailColors.textSecondary,
+            ),
+          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("report_seal_button"),
+        ) {
+          if (isSealing) {
+            CircularProgressIndicator(color = TailColors.textInverse, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+          } else {
+            Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(16.dp))
+          }
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text =
+              when {
+                isSealing -> stringResource(R.string.report_signing)
+                walletState is WalletState.Connected -> stringResource(R.string.report_seal_action)
+                else -> stringResource(R.string.report_connect_and_seal)
+              },
+            style = MaterialTheme.typography.labelLarge,
+          )
+        }
+      }
+      if (sealError != null) {
+        Text(
+          text = sealError.orEmpty(),
+          style = MaterialTheme.typography.bodySmall,
+          color = TailColors.danger,
+          modifier = Modifier.testTag("report_seal_error"),
+        )
+      }
+    }
+  }
+}
 
 @Composable
 private fun ReportTopBar(
@@ -759,98 +971,36 @@ private fun ReportTopBar(
   onClose: () -> Unit,
   onShare: () -> Unit,
 ) {
-  Row(
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    IconButton(onClick = onClose) {
-      Icon(Icons.Rounded.Close, contentDescription = "Close ride report", tint = TailColors.textPrimary)
-    }
-    Text(
-      text = "Ride report",
-      style = MaterialTheme.typography.titleMedium,
-      color = TailColors.textPrimary,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.weight(1f),
-    )
-    IconButton(
-      onClick = onShare,
-      enabled = !isSharing,
-      modifier = Modifier.testTag("report_share_button"),
+  Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Row(
+      modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(
-        Icons.Rounded.Share,
-        contentDescription = "Share ride report",
-        tint = if (isSharing) TailColors.textTertiary else TailColors.textPrimary,
-      )
-    }
-  }
-}
-
-@Composable
-private fun SurvivalGauge(
-  survivalPct: Int,
-  shortOutcome: String,
-  progress: Float,
-) {
-  val trackColor = TailColors.outline
-  val needleColor = TailColors.textPrimary
-  Box(
-    modifier = Modifier.fillMaxWidth().height(140.dp),
-    contentAlignment = Alignment.BottomCenter,
-  ) {
-    Canvas(modifier = Modifier.fillMaxWidth().height(132.dp)) {
-      val strokeW = 10.dp.toPx()
-      val baseY = size.height - 10.dp.toPx()
-      val radius = minOf(size.width / 2f - 22.dp.toPx(), baseY - 8.dp.toPx())
-      val center = Offset(size.width / 2f, baseY)
-      val arcTopLeft = Offset(center.x - radius, center.y - radius)
-      val arcSize = Size(radius * 2f, radius * 2f)
-
-      drawArc(
-        color = trackColor,
-        startAngle = 180f,
-        sweepAngle = 180f,
-        useCenter = false,
-        topLeft = arcTopLeft,
-        size = arcSize,
-        style = Stroke(width = strokeW, cap = StrokeCap.Round),
-      )
-      drawArc(
-        brush = Brush.horizontalGradient(listOf(VerdictSmooth, GeckoGreen, BrightGreen)),
-        startAngle = 180f,
-        sweepAngle = 180f * progress.coerceIn(0f, 1f),
-        useCenter = false,
-        topLeft = arcTopLeft,
-        size = arcSize,
-        style = Stroke(width = strokeW, cap = StrokeCap.Round),
-      )
-
-      val angleRad = Math.toRadians((180f + 180f * progress.coerceIn(0f, 1f)).toDouble())
-      val needleEnd =
-        Offset(
-          center.x + cos(angleRad).toFloat() * (radius - 16.dp.toPx()),
-          center.y + sin(angleRad).toFloat() * (radius - 16.dp.toPx()),
+      IconButton(onClick = onClose) {
+        Icon(
+          Icons.Rounded.Close,
+          contentDescription = stringResource(R.string.report_close),
+          tint = TailColors.textPrimary,
         )
-      drawLine(needleColor, center, needleEnd, strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)
-      drawCircle(needleColor, radius = 5.dp.toPx(), center = center)
-      drawCircle(Color.White, radius = 2.dp.toPx(), center = center)
-    }
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      modifier = Modifier.padding(bottom = 2.dp),
-    ) {
+      }
       Text(
-        text = shortOutcome,
+        text = stringResource(R.string.report_title),
         style = MaterialTheme.typography.titleMedium,
         color = TailColors.textPrimary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.weight(1f),
       )
-      Text(
-        text = "$survivalPct / 100",
-        style = MaterialTheme.typography.headlineSmall.tabular,
-        color = TailColors.textPrimary,
-        modifier = Modifier.testTag("report_survival_pct"),
-      )
+      IconButton(
+        onClick = onShare,
+        enabled = !isSharing,
+        modifier = Modifier.testTag("report_share_button"),
+      ) {
+        Icon(
+          Icons.Rounded.Share,
+          contentDescription = stringResource(R.string.report_share),
+          tint = if (isSharing) TailColors.textTertiary else TailColors.textPrimary,
+        )
+      }
     }
   }
 }
@@ -875,6 +1025,55 @@ private fun ConfettiBurstOverlay(
         color = palette[i % palette.size].copy(alpha = alpha),
         topLeft = Offset(px, py),
         size = Size(10f, 14f),
+      )
+    }
+  }
+}
+
+private val previewRideResult =
+  RideResult(
+    rideId = "preview-ride",
+    asset = AssetRef(kind = AssetKind.COIN, id = "stellar", name = "Stellar", symbol = "XLM"),
+    range = TimeRange.D30,
+    rookieAssist = true,
+    survivalPct = 14,
+    verdict = RideVerdict.BUMPY,
+    maxDropPct = 32.0,
+    riddenReturnPct = -17.0,
+    daysUnderwaterPct = 92.0,
+    bestMovePct = 9.0,
+    hazardsCleared = 0,
+    hazardsTotal = 0,
+    perfectLandings = 2,
+    crashes = 1,
+    durationSec = 67,
+    distanceMeters = 410,
+    points = 320,
+    endReason = EndReason.CRASH,
+    completedAtMs = 0L,
+    isSampleSnapshot = false,
+    snapshotDateLabel = null,
+  )
+
+@Preview(name = "Report 360dp", widthDp = 360, heightDp = 780, showBackground = true)
+@Preview(name = "Report 375dp", widthDp = 375, heightDp = 812, showBackground = true)
+@Preview(name = "Report 412dp", widthDp = 412, heightDp = 915, showBackground = true)
+@Preview(name = "Report font scale 2.0", widthDp = 375, heightDp = 812, fontScale = 2f, showBackground = true)
+@Composable
+private fun RideReportPreview() {
+  CompositionLocalProvider(LocalReduceMotion provides true) {
+    TailrideTheme {
+      ReportContent(
+        result = previewRideResult,
+        walletState = WalletState.Disconnected,
+        onConnectWallet = {},
+        onSealRide = { SealRideOutcome.Failure("Preview") },
+        onLoadLeaderboard = { RemoteState.Empty },
+        onLoadPaperBuyPrice = { PaperPriceResult.Unavailable("Preview") },
+        onPaperBuy = { _, _ -> PaperBuyOutcome.Failure("Preview") },
+        hasGoldenRiderUnlocked = false,
+        onRideAgain = {},
+        onDone = {},
       )
     }
   }

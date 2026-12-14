@@ -12,6 +12,7 @@ import app.tailride.core.outcomeHeadline
 import app.tailride.core.pointCountLabel
 import app.tailride.core.RideVerdict
 import app.tailride.core.TimeRange
+import app.tailride.core.survivalGaugeSweep
 import app.tailride.data.db.RideHistoryEntity
 import app.tailride.game.Stats
 import org.junit.Assert.assertEquals
@@ -159,6 +160,16 @@ class Phase4StatsAndPersistenceTest {
     assertFalse(cliffRecap.hasLiquidityDrops)
     assertEquals(1, cliffRecap.total)
     assertEquals(1, cliffRecap.cleared)
+  }
+
+  @Test
+  fun `survival gauge sweep maps and clamps the score`() {
+    assertEquals(0f, survivalGaugeSweep(0f), 1e-6f)
+    assertEquals(25.2f, survivalGaugeSweep(14f), 1e-6f)
+    assertEquals(90f, survivalGaugeSweep(50f), 1e-6f)
+    assertEquals(180f, survivalGaugeSweep(100f), 1e-6f)
+    assertEquals(0f, survivalGaugeSweep(-12f), 1e-6f)
+    assertEquals(180f, survivalGaugeSweep(140f), 1e-6f)
   }
 
   @Test
