@@ -17,6 +17,7 @@ import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.StarDust7
 import app.tailride.ui.theme.StarDust9
+import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.TerrainBlue
 import app.tailride.ui.theme.TerrainViolet
 
@@ -29,8 +30,14 @@ fun CourseTerrainPreview(
   accent: Color,
   progressFraction: Float? = null,
   crashAtProgress: Boolean = false,
+  checkpoints: List<Int> = emptyList(),
+  showStartMarker: Boolean = false,
+  showGrain: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
+  val mapInk = TailColors.tokens.lineStrong
+  val campClay = TailColors.tokens.clay
+  val grainColor = TailColors.tokens.grain
   Canvas(modifier = modifier) {
     val count = minOf(x.size, y.size)
     if (count < 2) return@Canvas
@@ -48,6 +55,19 @@ fun CourseTerrainPreview(
     }
     val spanY = (maxY - minY).coerceAtLeast(1f)
     val baseline = size.height - padBottom
+
+    if (showGrain) {
+      val step = 14.dp.toPx()
+      var gx = step / 2f
+      while (gx < size.width) {
+        var gy = step / 2f
+        while (gy < size.height) {
+          drawCircle(grainColor, radius = 1f, center = Offset(gx, gy))
+          gy += step
+        }
+        gx += step
+      }
+    }
 
     fun point(index: Int): Offset {
       val nx = ((x[index] - x[0]) / maxX).coerceIn(0f, 1f)
@@ -124,6 +144,33 @@ fun CourseTerrainPreview(
         }
         drawPath(flag, tint)
       }
+    }
+
+    checkpoints.forEach { bin ->
+      val marker = point(bin.coerceIn(0, count - 1))
+      val poleTop = marker.y - 10.dp.toPx()
+      drawLine(
+        mapInk,
+        Offset(marker.x, marker.y),
+        Offset(marker.x, poleTop),
+        strokeWidth = 1.5.dp.toPx(),
+        cap = StrokeCap.Round,
+      )
+      val pennant =
+        Path().apply {
+          moveTo(marker.x, poleTop)
+          lineTo(marker.x + 6.dp.toPx(), poleTop + 3.dp.toPx())
+          lineTo(marker.x, poleTop + 6.dp.toPx())
+          close()
+        }
+      drawPath(pennant, campClay)
+    }
+
+    if (showStartMarker) {
+      val start = point(0)
+      drawCircle(campClay.copy(alpha = 0.50f), radius = 8.dp.toPx(), center = start)
+      drawCircle(MoonNight, radius = 4.dp.toPx(), center = start)
+      drawCircle(campClay, radius = 3.dp.toPx(), center = start)
     }
 
     progressFraction?.let { raw ->
