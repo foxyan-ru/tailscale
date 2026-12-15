@@ -49,6 +49,9 @@ import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.MotionTokens
 import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.rememberEffectiveReduceMotion
+import app.tailride.ui.sound.LocalTrailheadSound
+import app.tailride.ui.sound.TrailheadSoundController
+import app.tailride.ui.sound.rememberTrailheadSoundPlayer
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -178,8 +181,12 @@ fun TailrideApp(viewModel: MainViewModel) {
   }
 
   val slidePx = with(LocalDensity.current) { MotionTokens.ScreenSlideDistance.toPx().roundToInt() }
+  val soundPlayer = rememberTrailheadSoundPlayer()
 
-  CompositionLocalProvider(LocalReduceMotion provides effectiveReduceMotion) {
+  CompositionLocalProvider(
+    LocalReduceMotion provides effectiveReduceMotion,
+    LocalTrailheadSound provides TrailheadSoundController(soundPlayer, soundEnabled),
+  ) {
     Scaffold(
       containerColor = TailColors.background,
       contentWindowInsets = WindowInsets.safeDrawing,

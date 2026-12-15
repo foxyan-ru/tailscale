@@ -60,6 +60,8 @@ import app.tailride.ui.components.TrailheadAppHeader
 import app.tailride.ui.components.TrailheadButton
 import app.tailride.ui.components.TrailheadRider
 import app.tailride.ui.components.TrailheadToggle
+import app.tailride.ui.sound.LocalTrailheadSound
+import app.tailride.ui.sound.TrailheadSound
 import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.TrailheadInvariant
 import app.tailride.ui.theme.TrailheadRadii
@@ -333,6 +335,7 @@ private fun PassportCard(rides: List<RideResult>, onRideClick: (String) -> Unit)
 @Composable
 private fun StampCard(ride: RideResult, onClick: () -> Unit, modifier: Modifier = Modifier) {
   val tokens = TailColors.tokens
+  val sound = LocalTrailheadSound.current
   val dateLabel = remember(ride.completedAtMs) {
     SimpleDateFormat("MMM d", Locale.US).format(Date(ride.completedAtMs))
   }
@@ -342,7 +345,14 @@ private fun StampCard(ride: RideResult, onClick: () -> Unit, modifier: Modifier 
         .minTouchTarget()
         .clip(RoundedCornerShape(9.dp))
         .border(1.5.dp, tokens.passportLine, RoundedCornerShape(9.dp))
-        .clickable(role = Role.Button, onClickLabel = "Open ride report", onClick = onClick)
+        .clickable(
+          role = Role.Button,
+          onClickLabel = "Open ride report",
+          onClick = {
+            sound?.play(TrailheadSound.STAMP)
+            onClick()
+          },
+        )
         .padding(horizontal = 8.dp, vertical = 7.dp)
         .testTag("journal_stamp_${ride.rideId}"),
   ) {
@@ -570,6 +580,7 @@ fun AboutScreen(
 ) {
   val tokens = TailColors.tokens
   val uriHandler = LocalUriHandler.current
+  val sound = LocalTrailheadSound.current
   var howToPlayExpanded by remember { mutableStateOf(false) }
   val connected = walletState is WalletState.Connected
 
@@ -612,7 +623,10 @@ fun AboutScreen(
               title = "How to play",
               sub = "Controls, hazards, what a seal means",
               right = if (howToPlayExpanded) "Close ⌃" else "Read ⌄",
-              onClick = { howToPlayExpanded = !howToPlayExpanded },
+              onClick = {
+                sound?.play(TrailheadSound.BLIP)
+                howToPlayExpanded = !howToPlayExpanded
+              },
               last = true,
             ),
           ),
@@ -629,11 +643,20 @@ fun AboutScreen(
       Spacer(modifier = Modifier.height(13.dp))
       SettingsCard(
         soundEnabled = soundEnabled,
-        onSoundEnabledChanged = onSoundEnabledChanged,
+        onSoundEnabledChanged = {
+          sound?.play(TrailheadSound.BLIP, force = it)
+          onSoundEnabledChanged(it)
+        },
         reduceMotionEnabled = reduceMotionEnabled,
-        onReduceMotionChanged = onReduceMotionChanged,
+        onReduceMotionChanged = {
+          sound?.play(TrailheadSound.BLIP)
+          onReduceMotionChanged(it)
+        },
         appearance = appearance,
-        onAppearanceChanged = onAppearanceChanged,
+        onAppearanceChanged = {
+          sound?.play(TrailheadSound.BLIP)
+          onAppearanceChanged(it)
+        },
       )
       Spacer(modifier = Modifier.height(13.dp))
       WalletCard(walletState = walletState, onWalletClick = onWalletClick)

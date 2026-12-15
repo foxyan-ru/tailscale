@@ -61,6 +61,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.tailride.core.Course
@@ -84,6 +86,8 @@ import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TailrideButton
 import app.tailride.ui.components.TrailheadButton
 import app.tailride.ui.components.TrailheadButtonVariant
+import app.tailride.ui.sound.LocalTrailheadSound
+import app.tailride.ui.sound.TrailheadSound
 import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.TrailheadInvariant
 import app.tailride.ui.theme.TrailheadRadii
@@ -479,6 +483,7 @@ private fun RidePlayfield(
   val riderBodyColor = if (hasGoldenRiderUnlocked) Lambo else accent
   val tokens = TailColors.tokens
   val isDusk = TailColors.isDark
+  val sound = LocalTrailheadSound.current
 
   var frameTick by remember { mutableIntStateOf(0) }
   var hudProgress by remember { mutableFloatStateOf(0f) }
@@ -731,6 +736,16 @@ private fun RidePlayfield(
       label = "combo_pop",
     )
 
+  // Edge-triggered UI sounds read session/HUD values; the engine never plays audio.
+  LaunchedEffect(hudCombo) {
+    if (hudCombo > 1) sound?.play(TrailheadSound.COIN)
+  }
+  LaunchedEffect(finishedResult) {
+    finishedResult?.let { result ->
+      sound?.play(if (result.endReason == EndReason.FINISHED) TrailheadSound.CHIME else TrailheadSound.THUD)
+    }
+  }
+
   Box(modifier = modifier) {
     Box(
       modifier =
@@ -741,7 +756,10 @@ private fun RidePlayfield(
             awaitFirstDown(requireUnconsumed = false)
             if (!paused) {
               awaitingPress = false
-              if (!firstPressHandled) firstPressHandled = true
+              if (!firstPressHandled) {
+                firstPressHandled = true
+                sound?.play(TrailheadSound.WHOOSH)
+              }
               session.setHeld(true)
             }
             try {
@@ -1164,7 +1182,8 @@ private fun RidePlayfield(
                 role = androidx.compose.ui.semantics.Role.Button,
                 onClickLabel = "Pause ride",
               ) { paused = true }
-              .testTag("ride_back_button"),
+              .testTag("ride_back_button")
+              .semantics { contentDescription = "Pause ride" },
           contentAlignment = Alignment.Center,
         ) {
           Text("â†", style = TrailheadType.button, color = TrailheadInvariant.signInk)
@@ -1398,7 +1417,10 @@ private fun RidePlayfield(
           )
           TailrideButton(
             text = "Ride again",
-            onClick = onRideAgain,
+            onClick = {
+              sound?.play(TrailheadSound.WHOOSH)
+              onRideAgain()
+            },
             testTag = "ride_again_after_early_end_button",
           )
         } else {

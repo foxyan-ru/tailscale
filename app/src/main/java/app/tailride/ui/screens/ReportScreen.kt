@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.tailride.core.AssetKind
@@ -81,6 +83,8 @@ import app.tailride.ui.components.TrailheadRouteChips
 import app.tailride.ui.components.TrailheadSealSticker
 import app.tailride.ui.components.TrailheadVerdictStamp
 import app.tailride.ui.share.ShareCardRenderer
+import app.tailride.ui.sound.LocalTrailheadSound
+import app.tailride.ui.sound.TrailheadSound
 import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.MotionTokens
 import app.tailride.ui.theme.TailColors
@@ -189,6 +193,7 @@ private fun ReportContent(
   val scope = rememberCoroutineScope()
   val reduceMotion = LocalReduceMotion.current
   val tokens = TailColors.tokens
+  val sound = LocalTrailheadSound.current
   var leaderboardState by remember(result.courseHash) {
     mutableStateOf<RemoteState<List<LeaderboardEntry>>>(RemoteState.Loading)
   }
@@ -270,6 +275,7 @@ private fun ReportContent(
             is SealRideOutcome.Success -> {
               isSealed = true
               sealedRank = outcome.rank
+              sound?.play(TrailheadSound.STAMP)
             }
             is SealRideOutcome.Failure -> sealError = outcome.message
           }
@@ -359,7 +365,10 @@ private fun ReportContent(
 
           PaperBuySection(
             selectedUsd = selectedPaperUsd,
-            onSelectUsd = { selectedPaperUsd = it },
+            onSelectUsd = {
+              sound?.play(TrailheadSound.BLIP)
+              selectedPaperUsd = it
+            },
             paperPriceState = paperPriceState,
             onOpenSheet = { showPaperBuySheet = true },
           )
@@ -370,7 +379,10 @@ private fun ReportContent(
 
           TailrideButton(
             text = "↻ Ride it again",
-            onClick = onRideAgain,
+            onClick = {
+              sound?.play(TrailheadSound.WHOOSH)
+              onRideAgain()
+            },
             testTag = "report_ride_again_button",
           )
 
@@ -415,6 +427,7 @@ private fun ReportContent(
           val outcome = onPaperBuy(amount, price)
           if (outcome is PaperBuyOutcome.Success) {
             savedPaperPosition = outcome.position
+            sound?.play(TrailheadSound.COIN)
           }
           outcome
         },
@@ -450,7 +463,8 @@ private fun ReportTopBar(
               role = androidx.compose.ui.semantics.Role.Button,
               onClickLabel = "Close ride report",
               onClick = onClose,
-            ),
+            )
+            .semantics { contentDescription = "Close ride report" },
         contentAlignment = Alignment.Center,
       ) {
         Text("←", style = TrailheadType.button, color = tokens.ink)

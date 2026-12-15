@@ -86,9 +86,12 @@ import app.tailride.ui.components.TrailheadButtonVariant
 import app.tailride.ui.components.TrailheadRevealStamp
 import app.tailride.ui.components.TrailheadRider
 import app.tailride.ui.components.TransportStateCard
+import app.tailride.ui.sound.LocalTrailheadSound
+import app.tailride.ui.sound.TrailheadSound
 import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.TrailheadElevation
+import app.tailride.ui.theme.TrailheadMotion
 import app.tailride.ui.theme.TrailheadRadii
 import app.tailride.ui.theme.TrailheadSpacing
 import app.tailride.ui.theme.TrailheadType
@@ -310,6 +313,7 @@ private fun DailyTicket(
   val tokens = TailColors.tokens
   var torn by remember(daily.key, daily.mystery) { mutableStateOf(false) }
   var routeFacts by remember(daily.key, torn) { mutableStateOf<String?>(null) }
+  val sound = LocalTrailheadSound.current
   val shape = RoundedCornerShape(TrailheadRadii.card)
   val headline = if (daily.mystery) "Mystery ride," else "${daily.asset.name},"
   val emphasis = "${daily.range.fullRangeLabel()}."
@@ -336,6 +340,23 @@ private fun DailyTicket(
             "${result.loaded.course.hazards.size} hazards · ${result.loaded.course.checkpoints.size} camps"
           else -> null
         }
+    }
+  }
+
+  LaunchedEffect(torn) {
+    if (torn) {
+      kotlinx.coroutines.delay(TrailheadMotion.CHIME_DELAY_MS)
+      sound?.play(TrailheadSound.CHIME)
+    }
+  }
+
+  val openTicket: () -> Unit = {
+    if (!torn) {
+      sound?.play(TrailheadSound.TEAR)
+      torn = true
+    } else {
+      sound?.play(TrailheadSound.WHOOSH)
+      onOpenGarage()
     }
   }
 
@@ -389,9 +410,7 @@ private fun DailyTicket(
       Column(
         modifier =
           Modifier
-            .clickable {
-              if (!torn) torn = true else onOpenGarage()
-            }
+            .clickable(onClick = openTicket)
             .padding(start = 14.dp, end = 14.dp, top = 4.dp),
       ) {
         Text(
@@ -452,7 +471,7 @@ private fun DailyTicket(
       ) {
         TrailheadButton(
           text = if (torn) "Head out" else "Reveal & ride",
-          onClick = { if (!torn) torn = true else onOpenGarage() },
+          onClick = openTicket,
           variant = TrailheadButtonVariant.FOREST,
           modifier = Modifier.weight(1f),
           testTag = "daily_ride_start_button",
@@ -626,6 +645,7 @@ private fun TrailMarkerCard(
   modifier: Modifier = Modifier,
 ) {
   val tokens = TailColors.tokens
+  val sound = LocalTrailheadSound.current
   val shape = RoundedCornerShape(TrailheadRadii.cardCompact)
   Column(
     modifier =
@@ -635,7 +655,13 @@ private fun TrailMarkerCard(
         .background(tokens.surf)
         .border(2.dp, tokens.lineStrong, shape)
         .hardOffsetShadow(tokens.shadow, TrailheadRadii.cardCompact, 2.dp, 3.dp)
-        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .clickable(
+          role = androidx.compose.ui.semantics.Role.Button,
+          onClick = {
+            sound?.play(TrailheadSound.BLIP)
+            onClick()
+          },
+        )
         .padding(10.dp)
         .testTag("featured_card_${asset.id}"),
     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -750,6 +776,7 @@ private fun SearchResultCard(
   onClick: () -> Unit,
 ) {
   val tokens = TailColors.tokens
+  val sound = LocalTrailheadSound.current
   val accent = assetAccentForKey(asset.assetKey)
   val shape = RoundedCornerShape(TrailheadRadii.cardCompact)
   Row(
@@ -760,7 +787,13 @@ private fun SearchResultCard(
         .clip(shape)
         .background(tokens.surf)
         .border(1.5.dp, tokens.lineStrong, shape)
-        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .clickable(
+          role = androidx.compose.ui.semantics.Role.Button,
+          onClick = {
+            sound?.play(TrailheadSound.BLIP)
+            onClick()
+          },
+        )
         .testTag("search_result_${asset.assetKey}")
         .padding(horizontal = 10.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,

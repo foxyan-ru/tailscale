@@ -57,6 +57,8 @@ import app.tailride.ui.components.TrailheadFieldNote
 import app.tailride.ui.components.TrailheadPageHeader
 import app.tailride.ui.components.TrailheadRouteChips
 import app.tailride.ui.components.TrailheadToggle
+import app.tailride.ui.sound.LocalTrailheadSound
+import app.tailride.ui.sound.TrailheadSound
 import app.tailride.ui.theme.TailColors
 import app.tailride.ui.theme.TrailheadElevation
 import app.tailride.ui.theme.TrailheadRadii
@@ -97,6 +99,7 @@ fun GarageScreen(
   }
 
   val tokens = TailColors.tokens
+  val sound = LocalTrailheadSound.current
   val isSeekerHolder = (walletState as? WalletState.Connected)?.isSeekerHolder == true
   val accent = if (isMystery) tokens.sky else assetAccentForKey(assetKey)
   val loaded = (loadState as? CourseLoadResult.Success)?.loaded
@@ -188,7 +191,10 @@ fun GarageScreen(
           values = TimeRange.entries.map { it.label },
           selected = selectedRange.label,
           onSelected = { label ->
-            TimeRange.entries.firstOrNull { it.label == label }?.let { selectedRange = it }
+            TimeRange.entries.firstOrNull { it.label == label }?.let {
+              sound?.play(TrailheadSound.BLIP)
+              selectedRange = it
+            }
           },
           enabled = !dailyRangeLocked,
           lockLabel =
@@ -198,7 +204,10 @@ fun GarageScreen(
 
       GarageAssistCard(
         rookieAssist = rookieAssist,
-        onRookieAssistChanged = onRookieAssistChanged,
+        onRookieAssistChanged = {
+          sound?.play(TrailheadSound.BLIP)
+          onRookieAssistChanged(it)
+        },
       )
 
       GarageFieldTip()
@@ -216,7 +225,10 @@ fun GarageScreen(
     ) {
       TrailheadButton(
         text = "⛰ Head out",
-        onClick = { onStartRide(assetKey, selectedRange, rookieAssist, hideIdentity) },
+        onClick = {
+          sound?.play(TrailheadSound.WHOOSH)
+          onStartRide(assetKey, selectedRange, rookieAssist, hideIdentity)
+        },
         enabled = loaded != null && !isLoading,
         testTag = "garage_start_ride_button",
       )
