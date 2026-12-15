@@ -1,4 +1,4 @@
-package app.tailride.ui.screens
+﻿package app.tailride.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,20 +45,23 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.tailride.core.Course
 import app.tailride.core.EndReason
@@ -77,10 +82,16 @@ import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseErrorCard
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TailrideButton
+import app.tailride.ui.components.TrailheadButton
+import app.tailride.ui.components.TrailheadButtonVariant
+import app.tailride.ui.theme.TailColors
+import app.tailride.ui.theme.TrailheadInvariant
+import app.tailride.ui.theme.TrailheadRadii
+import app.tailride.ui.theme.TrailheadType
+import app.tailride.ui.theme.hardOffsetShadow
+import app.tailride.ui.theme.minTouchTarget
 import app.tailride.ui.theme.Amber
 import app.tailride.ui.theme.BrightGreen
-import app.tailride.ui.theme.DeepBlue
-import app.tailride.ui.theme.DeepPurple
 import app.tailride.ui.theme.GeckoGreen
 import app.tailride.ui.theme.JetBrainsMonoFontFamily
 import app.tailride.ui.theme.Lambo
@@ -89,18 +100,14 @@ import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.MotionTokens
 import app.tailride.ui.theme.Pink
-import app.tailride.ui.theme.Plum
-import app.tailride.ui.theme.Purple
 import app.tailride.ui.theme.Rust
 import app.tailride.ui.theme.Sky
 import app.tailride.ui.theme.StarDust3
 import app.tailride.ui.theme.StarDust7
 import app.tailride.ui.theme.StarDust8
 import app.tailride.ui.theme.StarDust9
-import app.tailride.ui.theme.Tongue
 import app.tailride.ui.theme.Yellow
 import app.tailride.ui.theme.assetAccentForKey
-import app.tailride.ui.theme.blendWithMoonNight
 import app.tailride.ui.theme.tabular
 import java.util.Locale
 import kotlin.math.cos
@@ -470,7 +477,8 @@ private fun RidePlayfield(
 
   val accent = assetAccentForKey(loaded.asset.assetKey)
   val riderBodyColor = if (hasGoldenRiderUnlocked) Lambo else accent
-  val riderSledColor = if (hasGoldenRiderUnlocked) Amber else StarDust3
+  val tokens = TailColors.tokens
+  val isDusk = TailColors.isDark
 
   var frameTick by remember { mutableIntStateOf(0) }
   var hudProgress by remember { mutableFloatStateOf(0f) }
@@ -489,6 +497,18 @@ private fun RidePlayfield(
   var debugGrounded by remember { mutableStateOf(true) }
 
   var finishedResult by remember { mutableStateOf<RideResult?>(null) }
+  // Ready frame + owner-approved pause gate. The loop below only steps while the ride is live.
+  var awaitingPress by remember { mutableStateOf(true) }
+  var paused by remember { mutableStateOf(false) }
+  var hintVisible by remember { mutableStateOf(true) }
+  var firstPressHandled by remember { mutableStateOf(false) }
+
+  LaunchedEffect(firstPressHandled) {
+    if (firstPressHandled) {
+      kotlinx.coroutines.delay(app.tailride.ui.theme.TrailheadMotion.HINT_HIDE_DELAY_MS)
+      hintVisible = false
+    }
+  }
 
   // Fixed-timestep 1/120s simulation loop driven by display vsync
   LaunchedEffect(session) {
@@ -503,7 +523,12 @@ private fun RidePlayfield(
         val frameDt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
         lastNanos = frameNanos
 
-        if (!session.isFinished) {
+        if (paused || awaitingPress) {
+          // Owner-approved pause guard: no stepFixed while paused or waiting for the first press.
+          // Resetting the baseline prevents catch-up substeps on resume.
+          lastNanos = frameNanos
+          accumulator = 0f
+        } else if (!session.isFinished) {
           accumulator += frameDt
           var substeps = 0
           while (accumulator >= Tuning.FIXED_DT && substeps < Tuning.MAX_SUBSTEPS_PER_FRAME) {
@@ -706,13 +731,19 @@ private fun RidePlayfield(
       label = "combo_pop",
     )
 
-  Box(
-    modifier =
-      modifier
-        .pointerInput(session) {
+  Box(modifier = modifier) {
+    Box(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .pointerInput(session) {
           awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
-            session.setHeld(true)
+            if (!paused) {
+              awaitingPress = false
+              if (!firstPressHandled) firstPressHandled = true
+              session.setHeld(true)
+            }
             try {
               while (true) {
                 val event = awaitPointerEvent()
@@ -721,34 +752,59 @@ private fun RidePlayfield(
                 }
               }
             } finally {
-              session.setHeld(false)
+              if (!paused) session.setHeld(false)
             }
           }
         }
         .testTag("ride_playfield"),
-  ) {
+    ) {
     // 60 fps Terrain & Rider Canvas (zero per-frame allocations)
     Canvas(modifier = Modifier.fillMaxSize()) {
       // Read frameTick so ONLY Canvas redraws at 60 fps
       val tickRead = frameTick
       val rx = visualState.snapshot.px
       val ryCanvas = -visualState.snapshot.py
-      val maxX = max(1f, session.terrain.maxX)
-      val progress = (rx / maxX).coerceIn(0f, 1f)
 
-      // Sky blends by ride progress: DeepBlue -> DeepPurple -> Plum
-      val baseSky =
-        if (progress < 0.5f) {
-          lerp(DeepBlue, DeepPurple, progress * 2f)
-        } else {
-          lerp(DeepPurple, Plum, (progress - 0.5f) * 2f)
-        }
-      val tintedSky = lerp(baseSky, accent, 0.08f)
-      drawRect(color = tintedSky, size = size)
+      // Trailhead sky: warm day or dusk trail, with sun, birds and a decorative grid.
+      drawRect(
+        brush =
+          Brush.verticalGradient(
+            listOf(tokens.rideSky1, tokens.rideSky2, tokens.rideSky3, tokens.rideSky4),
+          ),
+        size = size,
+      )
+      val sunCenter = Offset(size.width * 0.82f, size.height * 0.15f)
+      drawCircle(color = tokens.rideSun.copy(alpha = 0.20f), radius = 46.dp.toPx(), center = sunCenter)
+      drawCircle(color = tokens.rideSun.copy(alpha = 0.45f), radius = 36.dp.toPx(), center = sunCenter)
+      drawCircle(color = tokens.rideSun, radius = 29.dp.toPx(), center = sunCenter)
+      if (!isDusk && !reduceMotion) {
+        drawBird(Offset(size.width * 0.18f, size.height * 0.22f), tokens.lineStrong)
+        drawBird(Offset(size.width * 0.28f, size.height * 0.16f), tokens.lineStrong)
+      }
 
       // 3 Parallax layers (stars 0.6, clouds 0.4, distant hills 0.2), frozen if reduceMotion
       val parallaxBase = if (reduceMotion) 0f else rx
-      drawParallaxLayers(renderCache, parallaxBase, tintedSky)
+      drawParallaxLayers(
+        cache = renderCache,
+        cameraX = parallaxBase,
+        showStars = isDusk && !reduceMotion,
+        starColor = TrailheadInvariant.star,
+        cloudColor = if (isDusk) TrailheadInvariant.cloudDusk else TrailheadInvariant.cloudDay,
+        hillColor = tokens.hillsBack,
+      )
+
+      // Decorative altitude grid. No price labels: the lines must not imply a scale.
+      val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+      listOf(110.dp, 78.dp, 46.dp).forEach { fromBottom ->
+        val gy = size.height - fromBottom.toPx()
+        drawLine(
+          color = tokens.gridLine,
+          start = Offset(0f, gy),
+          end = Offset(size.width, gy),
+          strokeWidth = 1.5.dp.toPx(),
+          pathEffect = dash,
+        )
+      }
 
       // Camera: 35% look-ahead and slight zoom-out with speed & altitude
       val speedRatio = ((visualState.snapshot.speed - 140f) / 450f).coerceIn(0f, 1f)
@@ -780,40 +836,40 @@ private fun RidePlayfield(
         for (i in chunks.indices) {
           val c = chunks[i]
           if (c.endX < visibleMinX || c.startX > visibleMaxX) continue
-          drawPath(c.fillPath, color = StarDust9)
+          drawPath(c.fillPath, color = tokens.hills)
           drawPath(
             c.risingPath,
-            color = BrightGreen,
+            color = tokens.moss,
             style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
           )
           drawPath(
             c.fallingPath,
-            color = Tongue,
+            color = tokens.clay,
             style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
           )
           drawPath(
             c.ticksPath,
-            color = MoonLight.copy(alpha = 0.45f),
+            color = tokens.rideInk.copy(alpha = 0.45f),
             style = Stroke(width = 2f, cap = StrokeCap.Round),
           )
           drawPath(
             c.cliffPath,
-            color = Tongue,
+            color = tokens.clay,
             style = Stroke(width = 6f, cap = StrokeCap.Round),
           )
           drawPath(
             c.pumpPath,
-            color = Yellow.copy(alpha = 0.45f),
+            color = tokens.sun.copy(alpha = 0.45f),
             style = Stroke(width = 10f, cap = StrokeCap.Round),
           )
           drawPath(
             c.pumpPath,
-            color = Lambo,
+            color = tokens.sun,
             style = Stroke(width = 5f, cap = StrokeCap.Round),
           )
           for (mIdx in c.mudX.indices) {
             drawCircle(
-              color = if (mIdx % 2 == 0) Rust else Amber,
+              color = if (mIdx % 2 == 0) tokens.clay else tokens.sun,
               radius = 3f,
               center = Offset(c.mudX[mIdx], c.mudY[mIdx]),
             )
@@ -826,19 +882,19 @@ private fun RidePlayfield(
           if (ch.endX < visibleMinX || ch.startX > visibleMaxX) continue
           val w = (ch.endX - ch.startX).coerceAtLeast(4f)
           drawRect(
-            color = DeepPurple,
+            color = tokens.forest,
             topLeft = Offset(ch.startX, ch.canvasRimY),
             size = Size(w, 1200f),
           )
           drawLine(
-            color = Pink,
+            color = tokens.clay,
             start = Offset(ch.startX, ch.canvasRimY),
             end = Offset(ch.startX, ch.canvasRimY + 120f),
             strokeWidth = 4f,
             cap = StrokeCap.Round,
           )
           drawLine(
-            color = Pink,
+            color = tokens.clay,
             start = Offset(ch.endX, ch.canvasRimY),
             end = Offset(ch.endX, ch.canvasRimY + 120f),
             strokeWidth = 4f,
@@ -851,14 +907,14 @@ private fun RidePlayfield(
           val b = renderCache.boosts[i]
           if (b.x < visibleMinX || b.x > visibleMaxX) continue
           drawLine(
-            color = Sky,
+            color = tokens.sky,
             start = Offset(b.x - 6f, b.canvasY - 12f),
             end = Offset(b.x + 2f, b.canvasY - 6f),
             strokeWidth = 3f,
             cap = StrokeCap.Round,
           )
           drawLine(
-            color = Sky,
+            color = tokens.sky,
             start = Offset(b.x + 2f, b.canvasY - 6f),
             end = Offset(b.x - 6f, b.canvasY),
             strokeWidth = 3f,
@@ -866,19 +922,19 @@ private fun RidePlayfield(
           )
         }
 
-        // Draw visible Yellow Checkpoint flags
+        // Draw visible checkpoint flags
         for (i in renderCache.checkpoints.indices) {
           val cp = renderCache.checkpoints[i]
           if (cp.x < visibleMinX || cp.x > visibleMaxX) continue
           drawLine(
-            color = MoonLight,
+            color = tokens.rideInk,
             start = Offset(cp.x, cp.canvasY),
             end = Offset(cp.x, cp.canvasY - 36f),
             strokeWidth = 3f,
             cap = StrokeCap.Round,
           )
           drawRect(
-            color = Yellow,
+            color = tokens.sun,
             topLeft = Offset(cp.x, cp.canvasY - 36f),
             size = Size(16f, 11f),
           )
@@ -888,7 +944,7 @@ private fun RidePlayfield(
         if (visualState.perfectPulseTimer > 0f && !reduceMotion) {
           val pulseProgress = 1f - (visualState.perfectPulseTimer / 0.45f)
           drawCircle(
-            color = BrightGreen.copy(alpha = (1f - pulseProgress) * 0.85f),
+            color = tokens.moss.copy(alpha = (1f - pulseProgress) * 0.85f),
             radius = 18f + pulseProgress * 48f,
             center = Offset(visualState.perfectPulseX, visualState.perfectPulseY),
             style = Stroke(width = 4f),
@@ -901,16 +957,16 @@ private fun RidePlayfield(
           if (!p.active) continue
           val alpha = (p.life / p.maxLife).coerceIn(0f, 1f)
           when (p.kind) {
-            0 -> drawCircle(StarDust3.copy(alpha = alpha), p.radius, Offset(p.x, p.y))
+            0 -> drawCircle(tokens.rideInk.copy(alpha = alpha * 0.6f), p.radius, Offset(p.x, p.y))
             1 ->
               drawCircle(
-                (if (i % 2 == 0) Yellow else Pink).copy(alpha = alpha),
+                (if (i % 2 == 0) tokens.sun else tokens.clay).copy(alpha = alpha),
                 p.radius,
                 Offset(p.x, p.y),
               )
             2 ->
               drawLine(
-                Sky.copy(alpha = alpha),
+                tokens.sky.copy(alpha = alpha),
                 Offset(p.x, p.y),
                 Offset(p.x - 24f, p.y),
                 strokeWidth = 3f,
@@ -919,12 +975,12 @@ private fun RidePlayfield(
             3 -> {
               val confettiColor =
                 when (i % 6) {
-                  0 -> BrightGreen
-                  1 -> Yellow
-                  2 -> Sky
-                  3 -> Pink
-                  4 -> Purple
-                  else -> Lambo
+                  0 -> tokens.moss
+                  1 -> tokens.sun
+                  2 -> tokens.sky
+                  3 -> tokens.clay
+                  4 -> tokens.sticky1
+                  else -> tokens.sticky3
                 }
               drawRect(
                 color = confettiColor.copy(alpha = alpha),
@@ -935,7 +991,7 @@ private fun RidePlayfield(
           }
         }
 
-        // Rider on hover-sled with squash & stretch
+        // Rider: pose comes from the simulation snapshot, never from terrain maths.
         val squashAmt =
           if (!reduceMotion && visualState.squashTimer > 0f) {
             visualState.squashTimer / 0.16f
@@ -950,40 +1006,114 @@ private fun RidePlayfield(
           } else {
             0f
           }
+        val airborne = !visualState.snapshot.grounded
+        val crashed = finishedResult != null && finishedResult?.endReason != EndReason.FINISHED
+        val poseTilt =
+          when {
+            crashed -> 18f
+            airborne -> -10f
+            else -> 0f
+          }
         val tiltDeg =
-          -visualState.snapshot.angleDeg.coerceIn(-70f, 70f) - (tumbleProgress * 135f)
+          -visualState.snapshot.angleDeg.coerceIn(-70f, 70f) - (tumbleProgress * 135f) + poseTilt
+        val riderHelmet = tokens.sun
+        val riderBoard = tokens.lineStrong
+        val riderScarf = tokens.clay
 
         withTransform({
-          translate(left = rx, top = ryCanvas - 14f)
+          translate(left = rx, top = ryCanvas)
           rotate(degrees = tiltDeg, pivot = Offset.Zero)
-          scale(scaleX = sx, scaleY = sy, pivot = Offset(0f, 14f))
+          scale(scaleX = sx, scaleY = sy, pivot = Offset(0f, 0f))
         }) {
-          // Hover sled
+          rotate(
+            degrees =
+              when {
+                crashed -> 28f
+                airborne -> -14f
+                else -> 0f
+              },
+            pivot = Offset.Zero,
+          ) {
+            // Board and wheels
+            drawLine(
+              color = riderBoard,
+              start = Offset(-18f, 3f),
+              end = Offset(18f, 1f),
+              strokeWidth = 4.5f,
+              cap = StrokeCap.Round,
+            )
+            drawLine(
+              color = riderHelmet,
+              start = Offset(-14f, 1.5f),
+              end = Offset(14f, 0f),
+              strokeWidth = 1.5f,
+              cap = StrokeCap.Round,
+            )
+            drawCircle(color = riderHelmet, radius = 4f, center = Offset(-12f, 7f))
+            drawCircle(color = riderHelmet, radius = 4f, center = Offset(13f, 5f))
+            drawCircle(
+              color = riderBoard,
+              radius = 4f,
+              center = Offset(-12f, 7f),
+              style = Stroke(width = 1.5f),
+            )
+            drawCircle(
+              color = riderBoard,
+              radius = 4f,
+              center = Offset(13f, 5f),
+              style = Stroke(width = 1.5f),
+            )
+          }
+          // Leg: tucked while airborne
           drawLine(
-            color = riderSledColor,
-            start = Offset(-16f, 11f),
-            end = Offset(18f, 9f),
-            strokeWidth = 4.5f,
+            color = riderBodyColor,
+            start = Offset(-2f, -5f),
+            end = if (airborne) Offset(-5f, -1f) else Offset(-9f, 4f),
+            strokeWidth = 3.5f,
             cap = StrokeCap.Round,
           )
-          // Round rider body
-          drawCircle(color = riderBodyColor, radius = 12f, center = Offset(0f, -2f))
+          // Torso
+          drawLine(
+            color = riderBodyColor,
+            start = Offset(0f, -5f),
+            end = Offset(-5f, -15f),
+            strokeWidth = 8f,
+            cap = StrokeCap.Round,
+          )
+          // Arm
+          drawLine(
+            color = riderBodyColor,
+            start = Offset(-3f, -11f),
+            end = Offset(9f, -8f),
+            strokeWidth = 3f,
+            cap = StrokeCap.Round,
+          )
+          // Helmet
+          drawCircle(color = riderHelmet, radius = 6f, center = Offset(3f, -20f))
           drawCircle(
-            color = MoonNight,
-            radius = 12f,
-            center = Offset(0f, -2f),
+            color = riderBoard,
+            radius = 6f,
+            center = Offset(3f, -20f),
             style = Stroke(width = 2f),
           )
-          // White eyes
-          drawCircle(color = MoonLight, radius = 2.6f, center = Offset(2f, -4f))
-          drawCircle(color = MoonLight, radius = 2.6f, center = Offset(7.5f, -4f))
+          // Scarf
+          drawLine(
+            color = riderScarf,
+            start = Offset(-6f, -14f),
+            end = Offset(-16f, -16f),
+            strokeWidth = 4f,
+            cap = StrokeCap.Round,
+          )
+          // Eye
+          drawCircle(color = tokens.rideInk, radius = 1.4f, center = Offset(5f, -20f))
         }
       }
 
-      // Crash 12% Tongue tint flash
+      // Crash tint flash
       if (visualState.crashFlashTimer > 0f) {
-        drawRect(color = Tongue.copy(alpha = 0.12f), size = size)
+        drawRect(color = tokens.clay.copy(alpha = 0.12f), size = size)
       }
+    }
     }
 
     // HUD top bar (5 taps toggles debug overlay)
@@ -1017,130 +1147,143 @@ private fun RidePlayfield(
             }
             .testTag("ride_hud_bar"),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        IconButton(
-          onClick = onBack,
-          modifier =
-            Modifier
-              .size(44.dp)
-              .clip(CircleShape)
-              .background(MoonNight.copy(alpha = 0.72f))
-              .testTag("ride_back_button"),
-        ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "Exit ride",
-            tint = MoonLight,
-          )
-        }
-
         val price = course.binPrices.getOrNull(hudBin) ?: course.stats.startPrice
         val hudTitleSymbol = if (loaded.isMystery) "MYSTERY" else loaded.asset.symbol
 
-        Column(
-          modifier = Modifier.weight(1f),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(5.dp),
+        Box(
+          modifier =
+            Modifier
+              .size(34.dp)
+              .minTouchTarget()
+              .clip(CircleShape)
+              .background(TrailheadInvariant.signSurface)
+              .border(2.dp, TrailheadInvariant.signInk, CircleShape)
+              .clickable(
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClickLabel = "Pause ride",
+              ) { paused = true }
+              .testTag("ride_back_button"),
+          contentAlignment = Alignment.Center,
         ) {
-          Surface(
-            shape = CircleShape,
-            color = MoonNight.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, StarDust7),
-          ) {
+          Text("â†", style = TrailheadType.button, color = TrailheadInvariant.signInk)
+        }
+
+        Column(
+          modifier =
+            Modifier
+              .weight(1f)
+              .hardOffsetShadow(
+                color = TrailheadInvariant.signShadow,
+                cornerRadius = 10.dp,
+                offsetX = 2.dp,
+                offsetY = 3.dp,
+              )
+              .clip(RoundedCornerShape(10.dp))
+              .background(TrailheadInvariant.signSurface)
+              .border(2.dp, TrailheadInvariant.signInk, RoundedCornerShape(10.dp))
+              .padding(horizontal = 9.dp, vertical = 6.dp),
+          verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-              text = "$hudTitleSymbol  ${course.range.label}",
-              style = MaterialTheme.typography.labelMedium,
-              color = MoonLight,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+              "$hudTitleSymbol Â· ${course.range.label}",
+              style = TrailheadType.rideSign,
+              color = TrailheadInvariant.signInk,
+              maxLines = 1,
+            )
+            Text(
+              "${(hudProgress * 100).roundToInt()}%",
+              style = TrailheadType.rideSign,
+              color = TrailheadInvariant.signInk,
             )
           }
           RideProgressBar(
             progress = hudProgress,
             checkpointFractions = Tuning.CHECKPOINT_FRACTIONS,
-            modifier = Modifier.fillMaxWidth().height(8.dp),
+            modifier = Modifier.fillMaxWidth().height(6.dp),
           )
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
+          if (!loaded.isMystery) {
             Text(
-              text = "${(hudProgress * 100).roundToInt()}%",
-              style = MaterialTheme.typography.labelSmall.tabular,
-              color = StarDust3,
-            )
-            Text(
-              text = formatHudPrice(price),
-              style = MaterialTheme.typography.labelSmall.tabular,
-              color = StarDust3,
+              formatHudPrice(price),
+              style = TrailheadType.rideSign,
+              color = tokens.ink2,
+              maxLines = 1,
             )
           }
         }
 
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Surface(
-            shape = CircleShape,
-            color = MoonNight.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, StarDust7),
-          ) {
-            Text(
-              text = pointCountLabel(hudPoints),
-              style = MaterialTheme.typography.labelSmall.tabular,
-              color = MoonLight,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
-          }
-          if (hudCombo > 1) {
-            Surface(
-              shape = CircleShape,
-              color = BrightGreen.blendWithMoonNight(0.24f),
-              border = BorderStroke(1.dp, BrightGreen),
-              modifier = Modifier.scale(comboScale),
-            ) {
-              Text(
-                text = "x$hudCombo",
-                style = MaterialTheme.typography.labelSmall.tabular,
-                color = BrightGreen,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        Column(
+          modifier =
+            Modifier
+              .widthIn(min = 58.dp)
+              .hardOffsetShadow(
+                color = TrailheadInvariant.nearBlack,
+                cornerRadius = 10.dp,
+                offsetX = 0.dp,
+                offsetY = 2.dp,
               )
-            }
-          }
+              .clip(RoundedCornerShape(10.dp))
+              .background(tokens.forest)
+              .border(2.dp, TrailheadInvariant.nearBlack, RoundedCornerShape(10.dp))
+              .padding(horizontal = 8.dp, vertical = 5.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Text("$hudPoints", style = TrailheadType.scoreValue, color = tokens.sun)
+          Text(
+            "x$hudCombo combo",
+            style = TrailheadType.scoreMeta,
+            color = TrailheadInvariant.scoreMuted,
+            modifier = Modifier.scale(if (hudCombo > 1) comboScale else 1f),
+          )
         }
       }
 
-      // Approaching hazard callout
+      // Approaching hazard callout, styled as a trail sign
       AnimatedVisibility(
         visible = upcomingHazardLabel != null && finishedResult == null,
         enter = fadeIn(),
         exit = fadeOut(),
+        modifier = Modifier.align(Alignment.CenterHorizontally),
       ) {
         upcomingHazardLabel?.let { label ->
-          Surface(
-            shape = CircleShape,
-            color = Tongue.blendWithMoonNight(0.24f),
-            border = BorderStroke(1.dp, Tongue),
+          Box(
+            modifier =
+              Modifier
+                .rotate(-1.5f)
+                .hardOffsetShadow(
+                  color = TrailheadInvariant.woodShadow,
+                  cornerRadius = 8.dp,
+                  offsetX = 2.dp,
+                  offsetY = 3.dp,
+                )
+                .clip(RoundedCornerShape(8.dp))
+                .background(TrailheadInvariant.signSurface)
+                .border(2.dp, TrailheadInvariant.signInk, RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 5.dp),
           ) {
-            Text(
-              text = label,
-              style = MaterialTheme.typography.labelMedium,
-              color = MoonLight,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-            )
+            Text(label, style = TrailheadType.woodSign, color = TailColors.tokens.clay)
           }
         }
       }
 
-      AnimatedVisibility(visible = hudRookieSaved) {
-        Surface(
-          shape = CircleShape,
-          color = GeckoGreen.blendWithMoonNight(0.24f),
-          border = BorderStroke(1.dp, GeckoGreen),
+      AnimatedVisibility(
+        visible = hudRookieSaved,
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+      ) {
+        Row(
+          modifier =
+            Modifier
+              .clip(RoundedCornerShape(20.dp))
+              .background(TailColors.tokens.moss)
+              .padding(horizontal = 14.dp, vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-            text = "Rookie assist saved you at the last checkpoint",
-            style = MaterialTheme.typography.labelMedium,
-            color = MoonLight,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            "Rookie assist saved you at the last checkpoint",
+            style = TrailheadType.stampStatus,
+            color = TrailheadInvariant.cream,
           )
         }
       }
@@ -1154,7 +1297,7 @@ private fun RidePlayfield(
         ) {
           Text(
             text =
-              "tick=$debugTick  spd=$hudSpeed  ang=${debugAngle}°  grounded=$debugGrounded",
+              "tick=$debugTick  spd=$hudSpeed  ang=${debugAngle}Â°  grounded=$debugGrounded",
             style =
               MaterialTheme.typography.bodySmall.copy(
                 fontFamily = JetBrainsMonoFontFamily,
@@ -1166,114 +1309,196 @@ private fun RidePlayfield(
       }
     }
 
-    // Big speed and distance readout, bottom-left like the approved demo
-    Column(
-      modifier = Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 62.dp),
+    val bottomTokens = TailColors.tokens
+    Row(
+      modifier =
+        Modifier
+          .align(Alignment.BottomStart)
+          .fillMaxWidth()
+          .padding(horizontal = 14.dp)
+          .padding(bottom = 16.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.Bottom,
     ) {
-      Text(
-        text = "$hudSpeed",
-        style = MaterialTheme.typography.displaySmall.tabular,
-        color = MoonLight,
-      )
-      Text("speed", style = MaterialTheme.typography.labelSmall, color = StarDust3)
-      Spacer(modifier = Modifier.height(6.dp))
-      Text(
-        text = "$hudDistance m",
-        style = MaterialTheme.typography.labelMedium.tabular,
-        color = StarDust3,
-      )
-      Text("distance", style = MaterialTheme.typography.labelSmall, color = StarDust3)
-    }
-
-    // Bottom hint while riding
-    if (finishedResult == null) {
-      Surface(
-        shape = CircleShape,
-        color = MoonNight.copy(alpha = 0.78f),
-        border = BorderStroke(1.dp, StarDust7),
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+      Column(
+        modifier =
+          Modifier
+            .hardOffsetShadow(
+              color = TrailheadInvariant.signShadow,
+              cornerRadius = 14.dp,
+              offsetX = 2.dp,
+              offsetY = 3.dp,
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .background(TrailheadInvariant.signSurface.copy(alpha = 0.92f))
+            .border(2.dp, TrailheadInvariant.signInk, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
       ) {
         Text(
-          text = "Hold to dive, release to float",
-          style = MaterialTheme.typography.labelMedium,
-          color = StarDust3,
-          modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+          "${if (awaitingPress) 0 else hudSpeed}",
+          style = TrailheadType.speedValue.tabular,
+          color = TrailheadInvariant.signInk,
+        )
+        Text("speed", style = TrailheadType.speedLabel, color = bottomTokens.ink2)
+      }
+      Column(horizontalAlignment = Alignment.End) {
+        Text(
+          "camps ${session.nextCheckpointIdx} of ${course.checkpoints.size}",
+          style = TrailheadType.rideSide.tabular,
+          color = bottomTokens.rideInk,
+          textAlign = TextAlign.End,
+        )
+        Text(
+          "$hudDistance m travelled",
+          style = TrailheadType.rideSide.tabular,
+          color = bottomTokens.rideInk,
+          textAlign = TextAlign.End,
         )
       }
     }
 
-    // End-of-ride overlay with direct transition to Report
+    // Bottom hint while riding
+    if (hintVisible && finishedResult == null && !paused) {
+      Box(
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp),
+      ) {
+        Text(
+          "hold to dive Â· release to float",
+          style = TrailheadType.rideHint,
+          color = TailColors.tokens.rideInk,
+        )
+      }
+    }
+
     finishedResult?.let { result ->
-      Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = StarDust9,
-        border = BorderStroke(1.dp, StarDust7),
+      Column(
         modifier =
           Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .padding(16.dp)
+            .hardOffsetShadow(
+              color = bottomTokens.shadow,
+              cornerRadius = 20.dp,
+              offsetX = 0.dp,
+              offsetY = 4.dp,
+            )
+            .clip(RoundedCornerShape(20.dp))
+            .background(bottomTokens.surf)
+            .border(2.dp, bottomTokens.lineStrong, RoundedCornerShape(20.dp))
+            .padding(18.dp)
             .testTag("ride_end_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Column(
-          modifier = Modifier.padding(20.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          if (result.survivalPct < 3) {
-            Text(
-              text = "That one ended at the start. Try again.",
-              style = MaterialTheme.typography.headlineSmall,
-              color = MoonLight,
-            )
-            TailrideButton(
-              text = "Ride again",
-              onClick = onRideAgain,
-              testTag = "ride_again_after_early_end_button",
-            )
-          } else {
-            if (reduceMotion && result.endReason == EndReason.FINISHED) {
-            Surface(
-              shape = CircleShape,
-              color = GeckoGreen.blendWithMoonNight(0.24f),
-              border = BorderStroke(1.dp, GeckoGreen),
+        if (result.survivalPct < 3) {
+          Text(
+            text = "That one ended at the start. Try again.",
+            style = TrailheadType.postcardHeadline,
+            color = bottomTokens.ink,
+          )
+          TailrideButton(
+            text = "Ride again",
+            onClick = onRideAgain,
+            testTag = "ride_again_after_early_end_button",
+          )
+        } else {
+          if (reduceMotion && result.endReason == EndReason.FINISHED) {
+            Box(
+              modifier =
+                Modifier
+                  .clip(RoundedCornerShape(20.dp))
+                  .border(1.5.dp, bottomTokens.moss, RoundedCornerShape(20.dp))
+                  .padding(horizontal = 12.dp, vertical = 5.dp),
             ) {
-              Text(
-                text = "Ride complete",
-                style = MaterialTheme.typography.labelMedium,
-                color = MoonLight,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-              )
+              Text("Ride complete", style = TrailheadType.stampStatus, color = bottomTokens.moss)
             }
           }
-            Text(
-              text = result.outcomeHeadline(),
-              style = MaterialTheme.typography.headlineMedium,
-              color = if (result.endReason == EndReason.FINISHED) BrightGreen else Tongue,
-            )
-            Text(
-              text = result.verdict.title,
-              style = MaterialTheme.typography.labelLarge,
-              color = StarDust3,
-            )
-            Text(
-              text = result.endMessage ?: result.verdict.summary,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MoonLight,
-            )
-            Text(
-              text = "You rode ${result.survivalPct}% of it. ${pointCountLabel(result.points)}. ${perfectLandingLabel(result.perfectLandings)}.",
-              style = MaterialTheme.typography.labelMedium.tabular,
-              color = StarDust3,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            TailrideButton(
-              text = "See ride report",
-              onClick = { onRideCompleted(result) },
-              testTag = "ride_view_report_button",
-            )
-          }
+          Text(
+            text = result.outcomeHeadline(),
+            style = TrailheadType.postcardHeadline,
+            color = if (result.endReason == EndReason.FINISHED) bottomTokens.moss else bottomTokens.clay,
+          )
+          Text(
+            text = result.verdict.title,
+            style = TrailheadType.verdictStamp,
+            color = bottomTokens.ink2,
+          )
+          Text(
+            text = result.endMessage ?: result.verdict.summary,
+            style = TrailheadType.postcardMessage,
+            color = bottomTokens.handInk,
+          )
+          Text(
+            text = "You rode ${result.survivalPct}% of it. ${pointCountLabel(result.points)}. ${perfectLandingLabel(result.perfectLandings)}.",
+            style = TrailheadType.figureCaption.tabular,
+            color = bottomTokens.ink2,
+          )
+          Spacer(modifier = Modifier.height(4.dp))
+          TailrideButton(
+            text = "See ride report",
+            onClick = { onRideCompleted(result) },
+            testTag = "ride_view_report_button",
+          )
         }
       }
+    }
+
+    if (paused && finishedResult == null) {
+      PauseOverlay(
+        onResume = {
+          paused = false
+          awaitingPress = true
+        },
+        onQuit = onBack,
+      )
+    }
+  }
+}
+
+@Composable
+private fun PauseOverlay(onResume: () -> Unit, onQuit: () -> Unit) {
+  val tokens = TailColors.tokens
+  Box(
+    modifier =
+      Modifier
+        .fillMaxSize()
+        .background(TrailheadInvariant.nearBlack.copy(alpha = 0.55f))
+        .clickable(
+          interactionSource = remember { MutableInteractionSource() },
+          indication = null,
+        ) {},
+    contentAlignment = Alignment.Center,
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(24.dp)
+          .hardOffsetShadow(
+            color = tokens.shadow,
+            cornerRadius = 20.dp,
+            offsetX = 0.dp,
+            offsetY = 4.dp,
+          )
+          .clip(RoundedCornerShape(20.dp))
+          .background(tokens.surf)
+          .border(2.dp, tokens.lineStrong, RoundedCornerShape(20.dp))
+          .padding(20.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text("Paused", style = TrailheadType.postcardHeadline, color = tokens.ink)
+      Text("The trail waits.", style = TrailheadType.handNote, color = tokens.handInk)
+      TrailheadButton(
+        text = "Resume",
+        onClick = onResume,
+        testTag = "ride_resume_button",
+      )
+      TrailheadButton(
+        text = "Quit ride",
+        onClick = onQuit,
+        variant = TrailheadButtonVariant.GHOST,
+        testTag = "ride_quit_button",
+      )
     }
   }
 }
@@ -1284,29 +1509,30 @@ private fun RideProgressBar(
   checkpointFractions: DoubleArray,
   modifier: Modifier = Modifier,
 ) {
+  val fill = TailColors.tokens.clay
   Canvas(modifier = modifier) {
     val cy = size.height * 0.5f
     drawLine(
-      color = StarDust8,
+      color = TrailheadInvariant.progressTrack,
       start = Offset(0f, cy),
       end = Offset(size.width, cy),
-      strokeWidth = 4.dp.toPx(),
+      strokeWidth = size.height,
       cap = StrokeCap.Round,
     )
     drawLine(
-      color = BrightGreen,
+      color = fill,
       start = Offset(0f, cy),
       end = Offset(size.width * progress, cy),
-      strokeWidth = 4.dp.toPx(),
+      strokeWidth = size.height,
       cap = StrokeCap.Round,
     )
     for (frac in checkpointFractions) {
       val x = size.width * frac.toFloat()
-      val passed = progress >= frac.toFloat()
-      drawCircle(
-        color = if (passed) BrightGreen else Yellow,
-        radius = 4.dp.toPx(),
-        center = Offset(x, cy),
+      drawLine(
+        color = TrailheadInvariant.progressTick,
+        start = Offset(x, 0f),
+        end = Offset(x, size.height),
+        strokeWidth = 1.5.dp.toPx(),
       )
     }
   }
@@ -1315,23 +1541,27 @@ private fun RideProgressBar(
 private fun DrawScope.drawParallaxLayers(
   cache: CourseRenderCache,
   cameraX: Float,
-  skyColor: Color,
+  showStars: Boolean,
+  starColor: Color,
+  cloudColor: Color,
+  hillColor: Color,
 ) {
-  // Layer 1: Stars (0.6x)
-  val starShift = (cameraX * MotionTokens.ParallaxSpeedRatios[2]) % size.width
-  for (i in cache.starXNorm.indices) {
-    var sx = cache.starXNorm[i] * size.width - starShift
-    if (sx < 0f) sx += size.width
-    val sy = cache.starYNorm[i] * size.height
-    drawCircle(
-      color = MoonLight.copy(alpha = 0.35f),
-      radius = cache.starRadius[i],
-      center = Offset(sx, sy),
-    )
+  // Layer 1: Stars (0.6x), dusk only
+  if (showStars) {
+    val starShift = (cameraX * MotionTokens.ParallaxSpeedRatios[2]) % size.width
+    for (i in cache.starXNorm.indices) {
+      var sx = cache.starXNorm[i] * size.width - starShift
+      if (sx < 0f) sx += size.width
+      val sy = cache.starYNorm[i] * size.height
+      drawCircle(
+        color = starColor.copy(alpha = 0.55f),
+        radius = cache.starRadius[i],
+        center = Offset(sx, sy),
+      )
+    }
   }
 
   // Layer 2: Soft clouds (0.4x)
-  val cloudColor = lerp(skyColor, Purple, 0.20f)
   val cloudShift = (cameraX * MotionTokens.ParallaxSpeedRatios[1]) % (size.width + 200f)
   for (i in 0..3) {
     var cx = (i * size.width * 0.35f) - cloudShift
@@ -1342,13 +1572,28 @@ private fun DrawScope.drawParallaxLayers(
   }
 
   // Layer 3: Distant hills (0.2x)
-  val hillColor = lerp(skyColor, StarDust9, 0.45f)
   val hillShift = (cameraX * MotionTokens.ParallaxSpeedRatios[0]) % (size.width * 0.5f)
   for (i in cache.hillXNorm.indices) {
     val hx = cache.hillXNorm[i] * size.width * 1.4f - hillShift
     val hy = cache.hillYNorm[i] * size.height
     drawCircle(color = hillColor, radius = 150f, center = Offset(hx, hy + 110f))
   }
+}
+
+private fun DrawScope.drawBird(position: Offset, color: Color) {
+  val wing = 5.dp.toPx()
+  val path =
+    Path().apply {
+      moveTo(position.x, position.y)
+      quadraticTo(position.x + wing * 0.5f, position.y - wing * 0.6f, position.x + wing, position.y)
+      moveTo(position.x + wing, position.y)
+      quadraticTo(position.x + wing * 1.5f, position.y - wing * 0.6f, position.x + wing * 2f, position.y)
+    }
+  drawPath(
+    path,
+    color = color.copy(alpha = 0.65f),
+    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+  )
 }
 
 private fun formatHudPrice(price: Double): String =
