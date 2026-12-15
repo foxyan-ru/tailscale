@@ -286,6 +286,11 @@ fun TailrideApp(viewModel: MainViewModel) {
             assetKey = assetKey,
             initialRange = TimeRange.fromCode(rangeCode),
             isMystery = mystery,
+            dailyRangeLocked =
+              daily != null &&
+                assetKey == daily.key &&
+                TimeRange.fromCode(rangeCode) == daily.range &&
+                mystery == daily.mystery,
             rookieAssist = rookieAssist,
             onRookieAssistChanged = viewModel::setRookieAssist,
             walletState = walletState,

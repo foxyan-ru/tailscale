@@ -488,6 +488,7 @@ fun TrailheadFieldNote(
   sub: String? = null,
   background: Color = TailColors.tokens.sticky1,
   rotation: Float = 0f,
+  valueColor: Color = TailColors.tokens.ink,
 ) {
   Column(
     modifier =
@@ -499,7 +500,7 @@ fun TrailheadFieldNote(
         .padding(horizontal = 7.dp, vertical = 6.dp),
   ) {
     Text(key.uppercase(), style = TrailheadType.stickyKey, color = TailColors.tokens.ink2, maxLines = 1)
-    Text(value, style = TrailheadType.stickyValue, color = TailColors.tokens.ink, maxLines = 1)
+    Text(value, style = TrailheadType.stickyValue, color = valueColor, maxLines = 1)
     if (sub != null) {
       Text(sub, style = TrailheadType.stickySub, color = TailColors.tokens.ink2, maxLines = 1)
     }

@@ -15,8 +15,8 @@
     <string name="daily_ride_subtitle">One thumb. Hold to tuck, release to jump. Survive the drops.</string>
     <string name="featured_rides_title">Featured rides</string>
     <string name="garage_range_label">Time range</string>
-    <string name="garage_rookie_assist">Rookie assist</string>
-    <string name="garage_rookie_assist_desc">Gentler landing windows and clear drop warnings</string>
+    <string name="garage_rookie_assist">Training wheels</string>
+    <string name="garage_rookie_assist_desc">Gentler landings and longer stall grace</string>
     <string name="garage_start_ride">Start ride</string>
     <string name="garage_preview_label">Course preview</string>
     <string name="wallet_sheet_title">Connect the demo wallet</string>
