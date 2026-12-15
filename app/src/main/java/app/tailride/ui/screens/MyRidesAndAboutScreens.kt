@@ -474,8 +474,7 @@ private fun TokenRow(position: PaperPosition, onOpenExplorer: (String) -> Unit) 
             color = if (position.signature != null) tokens.sky else tokens.ink2,
           )
         }
-        if (position.explorerUrl != null) {
-          val explorerUrl = position.explorerUrl
+        position.explorerUrl?.let { explorerUrl ->
           TextButton(onClick = { onOpenExplorer(explorerUrl) }) {
             Text("View", style = TrailheadType.tokenMeta)
           }
