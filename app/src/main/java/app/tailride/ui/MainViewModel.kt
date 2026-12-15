@@ -135,6 +135,13 @@ class MainViewModel(
       initialValue = false,
     )
 
+  val soundEnabled: StateFlow<Boolean> =
+    settingsDataStore.soundEnabledFlow.stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(5000),
+      initialValue = true,
+    )
+
   /** "light" (default), "dark" or "system". */
   val appearance: StateFlow<String> =
     settingsDataStore.appearanceFlow.stateIn(
@@ -487,6 +494,12 @@ class MainViewModel(
   fun setReduceMotion(enabled: Boolean) {
     viewModelScope.launch {
       settingsDataStore.setReduceMotion(enabled)
+    }
+  }
+
+  fun setSoundEnabled(enabled: Boolean) {
+    viewModelScope.launch {
+      settingsDataStore.setSoundEnabled(enabled)
     }
   }
 

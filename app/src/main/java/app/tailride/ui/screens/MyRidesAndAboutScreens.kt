@@ -1,15 +1,13 @@
 package app.tailride.ui.screens
 
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,29 +15,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,36 +37,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailride.core.PaperPosition
 import app.tailride.core.RideResult
-import app.tailride.core.pointCountLabel
+import app.tailride.core.WalletState
 import app.tailride.core.shortOutcomeLabel
-import app.tailride.ui.components.AssetLogoAvatar
+import app.tailride.data.APPEARANCE_DARK
+import app.tailride.data.APPEARANCE_LIGHT
+import app.tailride.data.APPEARANCE_SYSTEM
 import app.tailride.ui.components.AttributionFooter
-import app.tailride.ui.components.CourseTerrainPreview
-import app.tailride.ui.components.DailyRideBackdrop
-import app.tailride.ui.components.TailrideButton
-import app.tailride.ui.components.TailrideGlyph
-import app.tailride.ui.theme.BrightGreen
-import app.tailride.ui.theme.JetBrainsMonoFontFamily
-import app.tailride.ui.theme.LocalReduceMotion
+import app.tailride.ui.components.TrailheadAppHeader
+import app.tailride.ui.components.TrailheadButton
+import app.tailride.ui.components.TrailheadRider
+import app.tailride.ui.components.TrailheadToggle
 import app.tailride.ui.theme.TailColors
-import app.tailride.ui.theme.Sky
-import app.tailride.ui.theme.Tongue
-import app.tailride.ui.theme.assetAccentForKey
-import app.tailride.ui.theme.verdictAccentFor
+import app.tailride.ui.theme.TrailheadInvariant
+import app.tailride.ui.theme.TrailheadRadii
+import app.tailride.ui.theme.TrailheadType
+import app.tailride.ui.theme.minTouchTarget
 import app.tailride.ui.theme.tabular
 import com.example.BuildConfig
-import com.example.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun MyRidesScreen(
@@ -93,8 +86,9 @@ fun MyRidesScreen(
   var sealedOnly by remember { mutableStateOf(false) }
   var bestFirst by remember { mutableStateOf(false) }
   val uriHandler = LocalUriHandler.current
+  val tokens = TailColors.tokens
 
-  androidx.compose.runtime.LaunchedEffect(selectedTab) {
+  LaunchedEffect(selectedTab) {
     if (selectedTab == 1) onRefreshPaperPositions()
   }
 
@@ -107,438 +101,9 @@ fun MyRidesScreen(
         if (bestFirst) rows.sortedWith(compareByDescending<RideResult> { it.survivalPct }.thenByDescending { it.points })
         else rows.sortedByDescending { it.completedAtMs }
       }
+  val hasOnchain = rides.any { it.onchainDataPresent } || paperPositions.any { it.assetKey.startsWith("onchain:") }
 
-  Column(
-    modifier = modifier.fillMaxSize().background(TailColors.background).padding(horizontal = 16.dp),
-  ) {
-    Spacer(modifier = Modifier.height(16.dp))
-    Text(
-      text = stringResource(R.string.nav_my_rides),
-      style = MaterialTheme.typography.headlineLarge,
-      color = TailColors.textPrimary,
-    )
-    Text(
-      text = "Everything you've ridden",
-      style = MaterialTheme.typography.bodySmall,
-      color = TailColors.textSecondary,
-      modifier = Modifier.padding(top = 2.dp),
-    )
-    Spacer(modifier = Modifier.height(12.dp))
-    TabRow(
-      selectedTabIndex = selectedTab,
-      containerColor = TailColors.background,
-      contentColor = TailColors.textPrimary,
-    ) {
-      Tab(
-        selected = selectedTab == 0,
-        onClick = { selectedTab = 0 },
-        text = { Text("Rides") },
-        modifier = Modifier.testTag("my_rides_tab"),
-      )
-      Tab(
-        selected = selectedTab == 1,
-        onClick = { selectedTab = 1 },
-        text = { Text("Paper positions") },
-        modifier = Modifier.testTag("paper_positions_tab"),
-      )
-    }
-    Spacer(modifier = Modifier.height(12.dp))
-
-    if (selectedTab == 0) {
-      if (rides.isNotEmpty()) {
-        RidesSummaryStrip(rides = rides)
-        Spacer(modifier = Modifier.height(12.dp))
-      }
-      if (rides.size >= 5) {
-        Row(
-          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          FilterChip(
-            selected = selectedAssetKey == "all",
-            onClick = { selectedAssetKey = "all" },
-            label = { Text("All assets") },
-          )
-          assets.forEach { asset ->
-            FilterChip(
-              selected = selectedAssetKey == asset.asset.assetKey,
-              onClick = { selectedAssetKey = asset.asset.assetKey },
-              label = { Text(asset.asset.symbol) },
-            )
-          }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          FilterChip(selected = sealedOnly, onClick = { sealedOnly = !sealedOnly }, label = { Text("Sealed only") })
-          FilterChip(selected = bestFirst, onClick = { bestFirst = !bestFirst }, label = { Text(if (bestFirst) "Best first" else "Newest first") })
-        }
-      }
-
-      if (filteredRides.isEmpty()) {
-        Box(
-          modifier = Modifier.weight(1f).fillMaxWidth(),
-          contentAlignment = Alignment.Center,
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-          ) {
-            Box(
-              modifier = Modifier.fillMaxWidth().height(188.dp).clip(RoundedCornerShape(28.dp)),
-            ) {
-              DailyRideBackdrop(accent = Sky, modifier = Modifier.fillMaxSize())
-              RiderEmblem(
-                bodyColor = Sky,
-                sledColor = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 10.dp).size(116.dp),
-              )
-            }
-            Text(
-              text = if (rides.isEmpty()) "Your first ride is waiting" else "No rides found",
-              style = MaterialTheme.typography.displaySmall,
-              color = TailColors.textPrimary,
-            )
-            Text(
-              text = if (rides.isEmpty()) "Pick a track on Home, find your line, and see how far you get."
-                else "Clear your filters and take another look.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = TailColors.textSecondary,
-            )
-            TailrideButton(
-              text = "Find a track",
-              onClick = onBrowseHome,
-              testTag = "my_rides_browse_button",
-            )
-          }
-        }
-      } else {
-        LazyColumn(
-          modifier = Modifier.weight(1f).fillMaxWidth().testTag("my_rides_list"),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-          contentPadding = PaddingValues(bottom = 16.dp),
-        ) {
-          items(filteredRides, key = { it.rideId }) { ride ->
-            SavedRideRow(
-              ride = ride,
-              onClick = { onRideClick(ride.rideId) },
-            )
-          }
-        }
-      }
-    } else {
-      if (paperPositions.isEmpty()) {
-        Box(
-          modifier = Modifier.weight(1f).fillMaxWidth(),
-          contentAlignment = Alignment.Center,
-        ) {
-          Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = TailColors.surface,
-            border = BorderStroke(1.dp, TailColors.outline),
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Column(
-              modifier = Modifier.padding(24.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              Text("No paper positions yet", style = MaterialTheme.typography.titleLarge, color = TailColors.textPrimary)
-              Text(
-                "Open a ride report and make a Devnet paper buy to add your first simulated position.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TailColors.textSecondary,
-              )
-            }
-          }
-        }
-      } else {
-        LazyColumn(
-          modifier = Modifier.weight(1f).fillMaxWidth().testTag("paper_positions_list"),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-          contentPadding = PaddingValues(bottom = 16.dp),
-        ) {
-          items(paperPositions, key = { it.positionId }) { position ->
-            PaperPositionRow(
-              position = position,
-              onOpenExplorer = { position.explorerUrl?.let(uriHandler::openUri) },
-            )
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun PaperPositionRow(
-  position: PaperPosition,
-  onOpenExplorer: () -> Unit,
-) {
-  val currentPrice = position.currentPriceUsd
-  val pnl = position.unrealizedPnlUsd
-  val pnlPct = position.unrealizedPnlPct
-  val pnlColor =
-    when {
-      pnl == null -> TailColors.textSecondary
-      pnl >= 0.0 -> TailColors.success
-      else -> Tongue
-    }
-
-  Surface(
-    shape = RoundedCornerShape(16.dp),
-    color = TailColors.surface,
-    border = BorderStroke(1.dp, TailColors.outline),
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    Column(
-      modifier = Modifier.padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(position.assetName, style = MaterialTheme.typography.titleMedium, color = TailColors.textPrimary)
-          Text(
-            text = "${position.assetSymbol} paper buy for $" + position.usdAmount.toInt(),
-            style = MaterialTheme.typography.bodySmall,
-            color = TailColors.textSecondary,
-          )
-        }
-        Surface(
-          shape = CircleShape,
-          color = Sky.copy(alpha = 0.14f),
-          border = BorderStroke(1.dp, Sky),
-        ) {
-          Text(
-            "Devnet",
-            style = MaterialTheme.typography.labelSmall,
-            color = Sky,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-          )
-        }
-      }
-
-      ValueLine(
-        "Entry price",
-        "$${String.format(Locale.US, "%.8f", position.entryPriceUsd)}",
-      )
-      ValueLine(
-        "Current price",
-        currentPrice?.let { "$${String.format(Locale.US, "%.8f", it)}" } ?: "Live price unavailable",
-      )
-      ValueLine(
-        "Quantity",
-        String.format(Locale.US, "%.8f %s", position.quantity, position.assetSymbol),
-      )
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text("Unrealized PnL", style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary)
-        Column(horizontalAlignment = Alignment.End) {
-          Text(
-            pnl?.let { String.format(Locale.US, "%s$%.2f", if (it >= 0) "+" else "-", kotlin.math.abs(it)) } ?: "—",
-            style = MaterialTheme.typography.labelLarge.tabular,
-            color = pnlColor,
-          )
-          Text(
-            pnlPct?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—",
-            style = MaterialTheme.typography.bodySmall.tabular,
-            color = pnlColor,
-          )
-        }
-      }
-      if (position.explorerUrl != null) {
-        TextButton(onClick = onOpenExplorer) {
-          Text("View Devnet transaction")
-        }
-      } else {
-        Text("Saved locally", style = MaterialTheme.typography.labelSmall, color = TailColors.textSecondary)
-      }
-    }
-  }
-}
-
-@Composable
-private fun ValueLine(label: String, value: String) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Text(label, style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary)
-    Text(value, style = MaterialTheme.typography.bodySmall.tabular, color = TailColors.textPrimary)
-  }
-}
-
-@Composable
-private fun RidesSummaryStrip(rides: List<RideResult>) {
-  val reduceMotion = LocalReduceMotion.current
-  val spec = tween<Int>(durationMillis = if (reduceMotion) 0 else 650)
-  val bestPct = rides.maxOfOrNull { it.survivalPct } ?: 0
-  val totalPoints = rides.sumOf { it.points }
-  val animatedRides by animateIntAsState(targetValue = rides.size, animationSpec = spec, label = "summary_rides")
-  val animatedBest by animateIntAsState(targetValue = bestPct, animationSpec = spec, label = "summary_best")
-  val animatedPoints by animateIntAsState(targetValue = totalPoints, animationSpec = spec, label = "summary_points")
-
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = TailColors.surfaceInverse,
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      SummaryCell(value = "$animatedRides", label = "rides", modifier = Modifier.weight(1f))
-      SummaryCell(value = "$animatedBest%", label = "best course", modifier = Modifier.weight(1f))
-      SummaryCell(value = compactPointsLabel(animatedPoints), label = "points", modifier = Modifier.weight(1f))
-    }
-  }
-}
-
-@Composable
-private fun SummaryCell(
-  value: String,
-  label: String,
-  modifier: Modifier = Modifier,
-) {
-  Column(
-    modifier = modifier,
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(2.dp),
-  ) {
-    Text(
-      text = value,
-      style = MaterialTheme.typography.titleLarge.tabular,
-      color = TailColors.textInverse,
-    )
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelSmall,
-      color = TailColors.textInverse.copy(alpha = 0.6f),
-    )
-  }
-}
-
-private fun compactPointsLabel(points: Int): String =
-  if (points >= 1000) String.format(Locale.US, "%.1fk", points / 1000.0) else "$points"
-
-private fun relativeDateLabel(completedAtMs: Long): String {
-  val diffDays = ((System.currentTimeMillis() - completedAtMs) / 86_400_000L).toInt()
-  return when {
-    diffDays <= 0 -> "Today"
-    diffDays == 1 -> "Yesterday"
-    diffDays < 7 -> "$diffDays days ago"
-    else -> SimpleDateFormat("MMM d", Locale.US).format(Date(completedAtMs))
-  }
-}
-
-@Composable
-private fun SavedRideRow(
-  ride: RideResult,
-  onClick: () -> Unit,
-) {
-  val dateLabel = remember(ride.completedAtMs) { relativeDateLabel(ride.completedAtMs) }
-  val accent = assetAccentForKey(ride.asset.assetKey)
-  val verdictAccent = verdictAccentFor(ride.verdict)
-  val isCrash = ride.endReason != app.tailride.core.EndReason.FINISHED
-  val outcomeColor = if (isCrash) TailColors.danger else TailColors.success
-
-  Column(modifier = Modifier.fillMaxWidth()) {
-    Row(
-      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-        .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      AssetLogoAvatar(
-        logoUrl = ride.asset.logoUrl,
-        symbol = ride.asset.symbol,
-        accent = accent,
-        size = 34.dp,
-      )
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Text(
-            text = ride.asset.name,
-            style = MaterialTheme.typography.titleSmall,
-            color = TailColors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-          )
-          OutcomeChip(text = ride.shortOutcomeLabel(), color = outcomeColor)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text(dateLabel, style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary, maxLines = 1)
-          Text(
-            text = if (ride.fullRangeStats) ride.verdict.title else "Saved ${ride.verdict.title}",
-            style = MaterialTheme.typography.labelSmall,
-            color = verdictAccent,
-            maxLines = 1,
-          )
-          if (ride.sealedSignature != null) {
-            Text("Sealed", style = MaterialTheme.typography.labelSmall, color = TailColors.success)
-          }
-        }
-      }
-      if (ride.terrainX.size >= 2 && ride.terrainY.size >= 2) {
-        CourseTerrainPreview(
-          x = ride.terrainX,
-          y = ride.terrainY,
-          accent = accent,
-          modifier = Modifier.size(48.dp, 24.dp),
-        )
-      }
-      Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-          text = "${ride.survivalPct}%",
-          style = MaterialTheme.typography.titleMedium.tabular,
-          color = outcomeColor,
-        )
-        Text(
-          text = pointCountLabel(ride.points),
-          style = MaterialTheme.typography.labelSmall,
-          color = TailColors.textSecondary,
-        )
-      }
-    }
-    androidx.compose.material3.HorizontalDivider(color = TailColors.outline, thickness = 1.dp)
-  }
-}
-
-@Composable
-private fun OutcomeChip(text: String, color: androidx.compose.ui.graphics.Color) {
-  Surface(shape = CircleShape, color = color.copy(alpha = 0.12f)) {
-    Text(
-      text = text,
-      style = MaterialTheme.typography.labelSmall,
-      color = color,
-      modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-    )
-  }
-}
-
-@Composable
-fun AboutScreen(
-  reduceMotionEnabled: Boolean,
-  onReduceMotionChanged: (Boolean) -> Unit,
-  appearance: String = app.tailride.data.APPEARANCE_LIGHT,
-  onAppearanceChanged: (String) -> Unit = {},
-  modifier: Modifier = Modifier,
-) {
-  val uriHandler = LocalUriHandler.current
-  var scoringExpanded by remember { mutableStateOf(false) }
-
-  Column(
-    modifier = modifier.fillMaxSize().background(TailColors.background),
-  ) {
+  Column(modifier = modifier.fillMaxSize().background(tokens.page)) {
     Column(
       modifier =
         Modifier
@@ -547,292 +112,826 @@ fun AboutScreen(
           .verticalScroll(rememberScrollState())
           .padding(horizontal = 16.dp),
     ) {
-      Spacer(modifier = Modifier.height(24.dp))
-      Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        Surface(
-          shape = RoundedCornerShape(18.dp),
-          color = TailColors.surfaceInverse,
-          modifier = Modifier.size(58.dp),
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            TailrideGlyph(modifier = Modifier.size(30.dp, 24.dp))
-          }
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-          text = "tailride",
-          style = MaterialTheme.typography.headlineMedium,
-          color = TailColors.textPrimary,
-        )
-        Spacer(modifier = Modifier.height(5.dp))
-        Text(
-          text = "Ride the shape of a real market. One thumb, one minute, one tiny rider.",
-          style = MaterialTheme.typography.bodySmall,
-          color = TailColors.textSecondary,
-          textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-          modifier = Modifier.padding(horizontal = 24.dp),
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        GeckoDoodle(modifier = Modifier.size(120.dp, 54.dp))
-      }
-      Spacer(modifier = Modifier.height(18.dp))
-
-      Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = TailColors.surface,
-        border = BorderStroke(1.dp, TailColors.outline),
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Column {
-          AboutLinkRow(
-            leading = {
-              androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.cg_logo),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-              )
-            },
-            title = "Data provided by CoinGecko",
-            subtitle = "Market prices, charts and coin data",
-            onClick = { uriHandler.openUri(app.tailride.core.TailrideConstants.COINGECKO_ATTRIBUTION_URL) },
-          )
-          androidx.compose.material3.HorizontalDivider(color = TailColors.outline)
-          AboutLinkRow(
-            leading = {
-              androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.gt_logo),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-              )
-            },
-            title = "On-chain data by GeckoTerminal",
-            subtitle = "Shown when a token's pools are on screen",
-            onClick = { uriHandler.openUri(app.tailride.core.TailrideConstants.GECKOTERMINAL_ATTRIBUTION_URL) },
-          )
-          androidx.compose.material3.HorizontalDivider(color = TailColors.outline)
-          AboutLinkRow(
-            leading = {
-              Icon(
-                Icons.Rounded.AccountBalanceWallet,
-                contentDescription = null,
-                tint = TailColors.textSecondary,
-                modifier = Modifier.size(16.dp),
-              )
-            },
-            title = "Built on Solana Devnet",
-            subtitle = "Wallet signing through Mobile Wallet Adapter",
-            onClick = null,
-          )
-          androidx.compose.material3.HorizontalDivider(color = TailColors.outline)
-          AboutLinkRow(
-            leading = {
-              Icon(
-                Icons.AutoMirrored.Rounded.HelpOutline,
-                contentDescription = null,
-                tint = TailColors.textSecondary,
-                modifier = Modifier.size(16.dp),
-              )
-            },
-            title = "How scoring works",
-            subtitle = "Course, hazards and points",
-            onClick = { scoringExpanded = !scoringExpanded },
-            expanded = scoringExpanded,
-          )
-        }
-      }
-      if (scoringExpanded) {
-        Text(
-          text =
-            "Your course is built from real price candles. Staying on the track earns distance points, and clean landings and hazards add more. A crash, a chasm or a stall ends the ride, and your report shows how much of the course you covered.",
-          style = MaterialTheme.typography.bodySmall,
-          color = TailColors.textSecondary,
-          modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-        )
-      }
-      Spacer(modifier = Modifier.height(16.dp))
-
-      Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = TailColors.surface,
-        border = BorderStroke(1.dp, TailColors.outline),
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-          modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-          Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-              text = "Reduce motion",
-              style = MaterialTheme.typography.titleSmall,
-              color = TailColors.textPrimary,
-            )
-            Text(
-              text = "Use gentle fades, freeze parallax, and replace confetti with a calm banner.",
-              style = MaterialTheme.typography.bodySmall,
-              color = TailColors.textSecondary,
-            )
-          }
-          Switch(
-            checked = reduceMotionEnabled,
-            onCheckedChange = onReduceMotionChanged,
-            colors =
-              SwitchDefaults.colors(
-                checkedThumbColor = TailColors.background,
-                checkedTrackColor = Sky,
-                uncheckedThumbColor = TailColors.textSecondary,
-                uncheckedTrackColor = TailColors.surfaceAlt,
-                uncheckedBorderColor = TailColors.outline,
-              ),
-            modifier = Modifier.testTag("reduce_motion_switch"),
-          )
-        }
-      }
-      Spacer(modifier = Modifier.height(16.dp))
-
-      Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = TailColors.surface,
-        border = BorderStroke(1.dp, TailColors.outline),
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Column(
-          modifier = Modifier.padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-              text = "Appearance",
-              style = MaterialTheme.typography.titleSmall,
-              color = TailColors.textPrimary,
-            )
-            Text(
-              text = "Light is the default. Dark uses the x.com night palette.",
-              style = MaterialTheme.typography.bodySmall,
-              color = TailColors.textSecondary,
-            )
-          }
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            listOf(
-              app.tailride.data.APPEARANCE_LIGHT to "Light",
-              app.tailride.data.APPEARANCE_DARK to "Dark",
-              app.tailride.data.APPEARANCE_SYSTEM to "System",
-            ).forEach { (value, label) ->
-              FilterChip(
-                selected = appearance == value,
-                onClick = { onAppearanceChanged(value) },
-                label = { Text(label) },
-                modifier = Modifier.testTag("appearance_$value"),
-              )
-            }
-          }
-        }
-      }
-      Spacer(modifier = Modifier.height(16.dp))
-
-      Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = TailColors.surface,
-        border = BorderStroke(1.dp, TailColors.outline),
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Text(
-          text = stringResource(R.string.disclaimer_nfa),
-          style = MaterialTheme.typography.bodyMedium,
-          color = TailColors.textSecondary,
-          modifier = Modifier.padding(16.dp),
-        )
-      }
-      Spacer(modifier = Modifier.height(16.dp))
-      Text(
-        text = "v${BuildConfig.VERSION_NAME}",
-        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-        color = TailColors.textTertiary,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-      )
       Spacer(modifier = Modifier.height(12.dp))
-    }
+      TrailheadAppHeader(
+        brand = "Journal",
+        tagline = "Every trail you've taken",
+        markTone = tokens.clay,
+      )
+      Spacer(modifier = Modifier.height(13.dp))
+      JournalTabs(
+        selectedTab = selectedTab,
+        onSelected = { selectedTab = it },
+      )
+      Spacer(modifier = Modifier.height(13.dp))
 
-    AttributionFooter(showGeckoTerminal = true)
+      if (selectedTab == 0) {
+        if (rides.isNotEmpty()) {
+          RidesSummaryStrip(rides = rides)
+          Spacer(modifier = Modifier.height(13.dp))
+        }
+        if (rides.size >= 5) {
+          JournalFilters(
+            assets = assets.map { it.asset },
+            selectedAssetKey = selectedAssetKey,
+            onAssetSelected = { selectedAssetKey = it },
+            sealedOnly = sealedOnly,
+            onSealedOnlyChanged = { sealedOnly = it },
+            bestFirst = bestFirst,
+            onBestFirstChanged = { bestFirst = it },
+          )
+          Spacer(modifier = Modifier.height(13.dp))
+        }
+        if (filteredRides.isEmpty()) {
+          JournalEmptyState(noRidesAtAll = rides.isEmpty(), onBrowseHome = onBrowseHome)
+        } else {
+          PassportCard(rides = filteredRides, onRideClick = onRideClick)
+        }
+      } else {
+        if (paperPositions.isEmpty()) {
+          PaperEmptyState()
+        } else {
+          PocketTokensCard(positions = paperPositions, onOpenExplorer = { uriHandler.openUri(it) })
+        }
+      }
+      Spacer(modifier = Modifier.height(16.dp))
+    }
+    AttributionFooter(showGeckoTerminal = hasOnchain)
   }
 }
 
 @Composable
-private fun AboutLinkRow(
-  leading: @Composable () -> Unit,
-  title: String,
-  subtitle: String,
-  onClick: (() -> Unit)?,
-  expanded: Boolean = false,
-) {
+private fun JournalTabs(selectedTab: Int, onSelected: (Int) -> Unit) {
+  val tokens = TailColors.tokens
   Row(
+    modifier = Modifier.fillMaxWidth().selectableGroup(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    listOf("Rides", "Paper positions").forEachIndexed { index, label ->
+      val selected = selectedTab == index
+      Box(
+        modifier =
+          Modifier
+            .weight(1f)
+            .minTouchTarget()
+            .clip(RoundedCornerShape(TrailheadRadii.control))
+            .background(if (selected) tokens.chipOnBg else tokens.surf)
+            .border(1.5.dp, tokens.lineStrong, RoundedCornerShape(TrailheadRadii.control))
+            .selectable(selected = selected, role = Role.Tab, onClick = { onSelected(index) })
+            .padding(vertical = 9.dp)
+            .testTag(if (index == 0) "my_rides_tab" else "paper_positions_tab"),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          label,
+          style = TrailheadType.routeChip,
+          color = if (selected) tokens.chipOnInk else tokens.ink,
+          maxLines = 1,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun RidesSummaryStrip(rides: List<RideResult>) {
+  val tokens = TailColors.tokens
+  val bestPct = rides.maxOfOrNull { it.survivalPct } ?: 0
+  val totalPoints = rides.sumOf { it.points }
+  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    SummaryPill(value = "${rides.size}", label = "Rides", valueColor = tokens.ink, modifier = Modifier.weight(1f))
+    SummaryPill(value = "$bestPct%", label = "Best", valueColor = tokens.moss, modifier = Modifier.weight(1f))
+    SummaryPill(value = compactPoints(totalPoints), label = "Points", valueColor = tokens.clay, modifier = Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun SummaryPill(
+  value: String,
+  label: String,
+  valueColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  val tokens = TailColors.tokens
+  Column(
+    modifier =
+      modifier
+        .background(tokens.surf, RoundedCornerShape(12.dp))
+        .border(2.dp, tokens.lineStrong, RoundedCornerShape(12.dp))
+        .padding(8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Text(value, style = TrailheadType.summaryValue.tabular, color = valueColor)
+    Text(label.uppercase(), style = TrailheadType.summaryKey, color = tokens.ink2)
+  }
+}
+
+private fun compactPoints(points: Int): String =
+  if (points >= 1000) String.format(Locale.US, "%.1fk", points / 1000.0) else "$points"
+
+@Composable
+private fun JournalFilters(
+  assets: List<app.tailride.core.AssetRef>,
+  selectedAssetKey: String,
+  onAssetSelected: (String) -> Unit,
+  sealedOnly: Boolean,
+  onSealedOnlyChanged: (Boolean) -> Unit,
+  bestFirst: Boolean,
+  onBestFirstChanged: (Boolean) -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      JournalChip("All assets", selectedAssetKey == "all") { onAssetSelected("all") }
+      assets.forEach { asset ->
+        JournalChip(asset.symbol, selectedAssetKey == asset.assetKey) { onAssetSelected(asset.assetKey) }
+      }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      JournalChip("Sealed only", sealedOnly) { onSealedOnlyChanged(!sealedOnly) }
+      JournalChip(if (bestFirst) "Best first" else "Newest first", bestFirst) { onBestFirstChanged(!bestFirst) }
+    }
+  }
+}
+
+@Composable
+private fun JournalChip(label: String, selected: Boolean, onClick: () -> Unit) {
+  val tokens = TailColors.tokens
+  Box(
+    modifier =
+      Modifier
+        .minTouchTarget()
+        .clip(RoundedCornerShape(10.dp))
+        .background(if (selected) tokens.chipOnBg else tokens.surf)
+        .border(1.5.dp, tokens.lineStrong, RoundedCornerShape(10.dp))
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 10.dp, vertical = 7.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      label,
+      style = TrailheadType.routeChip,
+      color = if (selected) tokens.chipOnInk else tokens.ink,
+      maxLines = 1,
+    )
+  }
+}
+
+@Composable
+private fun PassportCard(rides: List<RideResult>, onRideClick: (String) -> Unit) {
+  val tokens = TailColors.tokens
+  Column(
     modifier =
       Modifier
         .fillMaxWidth()
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-        .padding(horizontal = 14.dp, vertical = 13.dp),
+        .clip(RoundedCornerShape(TrailheadRadii.passport))
+        .background(tokens.passport)
+        .border(2.dp, TrailheadInvariant.nearBlack, RoundedCornerShape(TrailheadRadii.passport))
+        .padding(12.dp),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text("Trail passport", style = TrailheadType.passportTitle, color = tokens.passportInk)
+      Text("STAMPED RUNS", style = TrailheadType.passportSub, color = tokens.passportMut)
+    }
+    DashedRule(color = tokens.passportLine)
+    rides.chunked(2).forEach { pair ->
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+      ) {
+        pair.forEach { ride ->
+          StampCard(ride = ride, onClick = { onRideClick(ride.rideId) }, modifier = Modifier.weight(1f))
+        }
+        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+      }
+    }
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
+      horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .weight(1f)
+            .height(62.dp)
+            .border(1.5.dp, tokens.passportLine, RoundedCornerShape(9.dp)),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text("next trail?", style = TrailheadType.handNote, color = tokens.passportMut)
+      }
+      Spacer(modifier = Modifier.weight(1f))
+    }
+  }
+}
+
+@Composable
+private fun StampCard(ride: RideResult, onClick: () -> Unit, modifier: Modifier = Modifier) {
+  val tokens = TailColors.tokens
+  val dateLabel = remember(ride.completedAtMs) {
+    SimpleDateFormat("MMM d", Locale.US).format(Date(ride.completedAtMs))
+  }
+  Box(
+    modifier =
+      modifier
+        .minTouchTarget()
+        .clip(RoundedCornerShape(9.dp))
+        .border(1.5.dp, tokens.passportLine, RoundedCornerShape(9.dp))
+        .clickable(role = Role.Button, onClickLabel = "Open ride report", onClick = onClick)
+        .padding(horizontal = 8.dp, vertical = 7.dp)
+        .testTag("journal_stamp_${ride.rideId}"),
+  ) {
+    Column {
+      Text(
+        ride.asset.name,
+        style = TrailheadType.stampTitle,
+        color = tokens.sun,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        if (ride.fullRangeStats) ride.shortOutcomeLabel() else "Saved stats",
+        style = TrailheadType.stampStatus,
+        color = tokens.passportMut,
+        maxLines = 1,
+      )
+      Text(
+        "${ride.survivalPct}%",
+        style = TrailheadType.stampPercent,
+        color = if (ride.fullRangeStats) tokens.passportInk else tokens.passportMut,
+        modifier = Modifier.padding(top = 2.dp),
+      )
+      Text(
+        "$dateLabel · ${ride.points} pts",
+        style = TrailheadType.stampDate,
+        color = tokens.passportDim,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+    if (ride.sealedSignature != null) {
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopEnd)
+            .background(tokens.sun, RoundedCornerShape(3.dp))
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+      ) {
+        Text("SEALED", style = TrailheadType.sealedBadge, color = tokens.passport)
+      }
+    }
+  }
+}
+
+@Composable
+private fun PocketTokensCard(positions: List<PaperPosition>, onOpenExplorer: (String) -> Unit) {
+  val tokens = TailColors.tokens
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .background(tokens.surf, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .border(2.dp, tokens.lineStrong, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .padding(horizontal = 10.dp, vertical = 8.dp)
+        .testTag("paper_positions_list"),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text("Pocket tokens", style = TrailheadType.guideRowTitle, color = tokens.ink)
+      Text("${positions.size}", style = TrailheadType.stampStatus, color = tokens.ink2)
+    }
+    positions.forEachIndexed { index, position ->
+      if (index > 0) DashedRule(color = tokens.line)
+      TokenRow(position = position, onOpenExplorer = onOpenExplorer)
+    }
+  }
+}
+
+@Composable
+private fun TokenRow(position: PaperPosition, onOpenExplorer: (String) -> Unit) {
+  val tokens = TailColors.tokens
+  val pnl = position.unrealizedPnlUsd
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(11.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Box(
       modifier =
         Modifier
-          .size(30.dp)
-          .clip(RoundedCornerShape(9.dp))
-          .background(TailColors.surfaceAlt),
+          .size(26.dp)
+          .clip(CircleShape)
+          .background(tokens.sun)
+          .border(1.5.dp, tokens.lineStrong, CircleShape),
       contentAlignment = Alignment.Center,
     ) {
-      leading()
+      Text(
+        position.assetSymbol.take(2).uppercase(),
+        style = TrailheadType.sealedBadge,
+        color = TrailheadInvariant.sunButtonInk,
+      )
     }
     Column(modifier = Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.bodyMedium, color = TailColors.textPrimary)
-      Text(subtitle, style = MaterialTheme.typography.labelSmall, color = TailColors.textTertiary)
+      Text(position.assetName, style = TrailheadType.tokenName, color = tokens.ink, maxLines = 1)
+      Text(
+        "$${position.usdAmount.toInt()} paper · ${if (position.signature != null) "Devnet memo" else "saved locally"}",
+        style = TrailheadType.tokenMeta,
+        color = tokens.ink2,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+          modifier =
+            Modifier
+              .background(
+                if (position.signature != null) tokens.sky.copy(alpha = 0.16f) else tokens.surf2,
+                CircleShape,
+              )
+              .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+          Text(
+            if (position.signature != null) "Devnet" else "Local",
+            style = TrailheadType.tokenMeta,
+            color = if (position.signature != null) tokens.sky else tokens.ink2,
+          )
+        }
+        if (position.explorerUrl != null) {
+          val explorerUrl = position.explorerUrl
+          TextButton(onClick = { onOpenExplorer(explorerUrl) }) {
+            Text("View", style = TrailheadType.tokenMeta)
+          }
+        }
+      }
     }
-    if (onClick != null) {
-      Icon(
-        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-        contentDescription = null,
-        tint = TailColors.textTertiary,
-        modifier = Modifier.size(16.dp),
+    Text(
+      pnl?.let { String.format(Locale.US, "%s$%.2f", if (it >= 0) "+" else "-", kotlin.math.abs(it)) } ?: "—",
+      style = TrailheadType.tokenPnl.tabular,
+      color = if (pnl != null && pnl >= 0) tokens.moss else tokens.clay,
+    )
+  }
+}
+
+@Composable
+private fun JournalEmptyState(noRidesAtAll: Boolean, onBrowseHome: () -> Unit) {
+  val tokens = TailColors.tokens
+  Column(
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .height(170.dp)
+          .clip(RoundedCornerShape(TrailheadRadii.card))
+          .background(tokens.sticky1)
+          .border(2.dp, tokens.lineStrong, RoundedCornerShape(TrailheadRadii.card)),
+      contentAlignment = Alignment.Center,
+    ) {
+      TrailheadRider(modifier = Modifier.size(width = 116.dp, height = 92.dp))
+    }
+    Text(
+      if (noRidesAtAll) "Your first ride is waiting" else "No rides found",
+      style = TrailheadType.guideHeadline,
+      color = tokens.ink,
+      textAlign = TextAlign.Center,
+    )
+    Text(
+      if (noRidesAtAll) "Pick a track on Home, find your line, and see how far you get."
+      else "Clear your filters and take another look.",
+      style = TrailheadType.guideRowSub,
+      color = tokens.ink2,
+      textAlign = TextAlign.Center,
+    )
+    TrailheadButton(
+      text = "Find a track",
+      onClick = onBrowseHome,
+      testTag = "my_rides_browse_button",
+    )
+  }
+}
+
+@Composable
+private fun PaperEmptyState() {
+  val tokens = TailColors.tokens
+  Box(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .background(tokens.surf, RoundedCornerShape(TrailheadRadii.card))
+        .border(2.dp, tokens.lineStrong, RoundedCornerShape(TrailheadRadii.card))
+        .padding(24.dp),
+  ) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text("No paper positions yet", style = TrailheadType.guideHeadline, color = tokens.ink)
+      Text(
+        "Open a ride report and make a Devnet paper buy to add your first simulated position.",
+        style = TrailheadType.guideRowSub,
+        color = tokens.ink2,
       )
     }
   }
 }
 
 @Composable
-private fun GeckoDoodle(modifier: Modifier = Modifier) {
-  val green = TailColors.primary
-  val light = BrightGreen
-  val ink = TailColors.textPrimary
-  Canvas(modifier = modifier) {
-    val sx = size.width / 120f
-    val sy = size.height / 54f
-    val body =
-      Path().apply {
-        moveTo(14f * sx, 34f * sy)
-        cubicTo(24f * sx, 32f * sy, 28f * sx, 20f * sy, 38f * sx, 20f * sy)
-        cubicTo(48f * sx, 20f * sy, 48f * sx, 28f * sy, 56f * sx, 28f * sy)
-        cubicTo(64f * sx, 28f * sy, 64f * sx, 22f * sy, 68f * sx, 22f * sy)
+private fun DashedRule(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier.fillMaxWidth().height(1.5.dp)) {
+    drawLine(
+      color = color,
+      start = Offset(0f, size.height / 2f),
+      end = Offset(size.width, size.height / 2f),
+      strokeWidth = size.height,
+      pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+    )
+  }
+}
+
+@Composable
+fun AboutScreen(
+  reduceMotionEnabled: Boolean,
+  onReduceMotionChanged: (Boolean) -> Unit,
+  appearance: String = APPEARANCE_LIGHT,
+  onAppearanceChanged: (String) -> Unit = {},
+  soundEnabled: Boolean = true,
+  onSoundEnabledChanged: (Boolean) -> Unit = {},
+  walletState: WalletState = WalletState.Disconnected,
+  onWalletClick: () -> Unit = {},
+  modifier: Modifier = Modifier,
+) {
+  val tokens = TailColors.tokens
+  val uriHandler = LocalUriHandler.current
+  var howToPlayExpanded by remember { mutableStateOf(false) }
+  val connected = walletState is WalletState.Connected
+
+  Column(modifier = modifier.fillMaxSize().background(tokens.page)) {
+    Column(
+      modifier =
+        Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 16.dp),
+    ) {
+      Spacer(modifier = Modifier.height(16.dp))
+      GuideHero()
+      Spacer(modifier = Modifier.height(13.dp))
+
+      GuideCard(
+        rows =
+          listOf(
+            GuideRowData(
+              title = "CoinGecko",
+              sub = "Market data for every course",
+              right = "Open ↗",
+              onClick = { uriHandler.openUri(app.tailride.core.TailrideConstants.COINGECKO_ATTRIBUTION_URL) },
+            ),
+            GuideRowData(
+              title = "GeckoTerminal",
+              sub = "On-chain Solana data",
+              right = "Open ↗",
+              onClick = { uriHandler.openUri(app.tailride.core.TailrideConstants.GECKOTERMINAL_ATTRIBUTION_URL) },
+            ),
+            GuideRowData(
+              title = "Solana Devnet",
+              sub = "Wallet, seals and paper tokens",
+              right = if (connected) "Connected" else "Devnet",
+              rightColor = if (connected) tokens.moss else tokens.clay,
+              onClick = onWalletClick,
+            ),
+            GuideRowData(
+              title = "How to play",
+              sub = "Controls, hazards, what a seal means",
+              right = if (howToPlayExpanded) "Close ⌃" else "Read ⌄",
+              onClick = { howToPlayExpanded = !howToPlayExpanded },
+              last = true,
+            ),
+          ),
+      )
+      if (howToPlayExpanded) {
+        Text(
+          "Hold anywhere on the trail to dive; release to float over gaps. Rising ground is green and falling ground is clay, with ticks showing direction. Cliffs, launch ramps, mud, boosts and liquidity chasms are hazards; flags mark the four camps (checkpoints). A crash, a chasm fall or lost momentum ends the ride. On the report, sealing the ride is a free wallet signature that joins this trail's leaderboard - no SOL needed - and a paper buy is a simulated position with no real money.",
+          style = TrailheadType.guideRowSub,
+          color = tokens.ink2,
+          modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+        )
       }
-    drawPath(body, green, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f * sx, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-    drawCircle(green, radius = 5f * sx, center = Offset(20f * sx, 40f * sy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.4f * sx))
-    drawCircle(green, radius = 4f * sx, center = Offset(34f * sx, 44f * sy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.2f * sx))
-    drawCircle(ink, radius = 3f * sx, center = Offset(84f * sx, 18f * sy))
-    val belly =
-      Path().apply {
-        moveTo(70f * sx, 22f * sy)
-        cubicTo(67f * sx, 25f * sy, 67f * sx, 29f * sy, 69f * sx, 32f * sy)
+
+      Spacer(modifier = Modifier.height(13.dp))
+      SettingsCard(
+        soundEnabled = soundEnabled,
+        onSoundEnabledChanged = onSoundEnabledChanged,
+        reduceMotionEnabled = reduceMotionEnabled,
+        onReduceMotionChanged = onReduceMotionChanged,
+        appearance = appearance,
+        onAppearanceChanged = onAppearanceChanged,
+      )
+      Spacer(modifier = Modifier.height(13.dp))
+      WalletCard(walletState = walletState, onWalletClick = onWalletClick)
+      Spacer(modifier = Modifier.height(13.dp))
+      Text(
+        "Not financial advice. Past rides do not predict future prices.",
+        style = TrailheadType.finePrint,
+        color = tokens.ink2,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      Text(
+        "Tailride v${BuildConfig.VERSION_NAME} · made for Seeker",
+        style = TrailheadType.finePrint,
+        color = tokens.ink2,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+      )
+      Spacer(modifier = Modifier.height(16.dp))
+    }
+    AttributionFooter(showGeckoTerminal = true, rightLabel = null)
+  }
+}
+
+@Composable
+private fun GuideHero() {
+  val tokens = TailColors.tokens
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Box(contentAlignment = Alignment.Center) {
+      Canvas(modifier = Modifier.size(58.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension / 2f - 1.dp.toPx()
+        drawCircle(tokens.lineStrong, radius, center, style = Stroke(2.dp.toPx()))
+        drawCircle(
+          tokens.dashSoft,
+          radius - 6.dp.toPx(),
+          center,
+          style =
+            Stroke(
+              1.5.dp.toPx(),
+              pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
+            ),
+        )
+        rotate(20f, center) {
+          val up =
+            Path().apply {
+              moveTo(center.x, center.y - 14.dp.toPx())
+              lineTo(center.x - 5.dp.toPx(), center.y)
+              lineTo(center.x + 5.dp.toPx(), center.y)
+              close()
+            }
+          drawPath(up, tokens.clay)
+          val down =
+            Path().apply {
+              moveTo(center.x, center.y + 14.dp.toPx())
+              lineTo(center.x - 5.dp.toPx(), center.y)
+              lineTo(center.x + 5.dp.toPx(), center.y)
+              close()
+            }
+          drawPath(down, tokens.lineStrong)
+        }
       }
-    drawPath(belly, light, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * sx, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-    drawCircle(light, radius = 2f * sx, center = Offset(52f * sx, 26f * sy))
-    drawCircle(light, radius = 1.6f * sx, center = Offset(60f * sx, 30f * sy))
+      Text(
+        "N",
+        style = TrailheadType.compassNorth,
+        color = tokens.clay,
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 3.dp),
+      )
+    }
+    Text(
+      "Field guide",
+      style = TrailheadType.guideHeadline,
+      color = tokens.ink,
+      modifier = Modifier.padding(top = 8.dp),
+    )
+    Text("ride the shape of a real market", style = TrailheadType.guideTagline, color = tokens.handInk)
+  }
+}
+
+private data class GuideRowData(
+  val title: String,
+  val sub: String,
+  val right: String,
+  val rightColor: Color? = null,
+  val onClick: (() -> Unit)? = null,
+  val last: Boolean = false,
+)
+
+@Composable
+private fun GuideCard(rows: List<GuideRowData>) {
+  val tokens = TailColors.tokens
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .background(tokens.surf, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .border(2.dp, tokens.lineStrong, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .padding(horizontal = 12.dp, vertical = 2.dp),
+  ) {
+    rows.forEach { row ->
+      GuideRow(row = row)
+      if (!row.last) DashedRule(color = tokens.line)
+    }
+  }
+}
+
+@Composable
+private fun GuideRow(row: GuideRowData) {
+  val tokens = TailColors.tokens
+  val action = row.onClick
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .minTouchTarget()
+        .then(
+          if (action != null) {
+            Modifier.clickable(role = Role.Button, onClickLabel = row.title, onClick = action)
+          } else {
+            Modifier
+          },
+        )
+        .padding(horizontal = 2.dp, vertical = 9.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Column(modifier = Modifier.weight(1f)) {
+      Text(row.title, style = TrailheadType.guideRowTitle, color = tokens.ink)
+      Text(row.sub, style = TrailheadType.guideRowSub, color = tokens.ink2)
+    }
+    Text(
+      row.right,
+      style = TrailheadType.guideRowAction,
+      color = row.rightColor ?: tokens.clay,
+      maxLines = 1,
+    )
+  }
+}
+
+@Composable
+private fun SettingsCard(
+  soundEnabled: Boolean,
+  onSoundEnabledChanged: (Boolean) -> Unit,
+  reduceMotionEnabled: Boolean,
+  onReduceMotionChanged: (Boolean) -> Unit,
+  appearance: String,
+  onAppearanceChanged: (String) -> Unit,
+) {
+  val tokens = TailColors.tokens
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .background(tokens.surf, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .border(2.dp, tokens.lineStrong, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .padding(horizontal = 12.dp, vertical = 2.dp),
+  ) {
+    SettingToggleRow(
+      title = "Sound",
+      sub = "Chimes, stamps and trail ambience",
+      checked = soundEnabled,
+      onCheckedChange = onSoundEnabledChanged,
+      testTag = "sound_switch",
+    )
+    DashedRule(color = tokens.line)
+    SettingToggleRow(
+      title = "Reduce motion",
+      sub = "Calmer particles and transitions",
+      checked = reduceMotionEnabled,
+      onCheckedChange = onReduceMotionChanged,
+      testTag = "reduce_motion_switch",
+    )
+    DashedRule(color = tokens.line)
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+      Text("Appearance", style = TrailheadType.guideRowTitle, color = tokens.ink)
+      Text("How the trail looks", style = TrailheadType.guideRowSub, color = tokens.ink2)
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+      ) {
+        listOf(
+          APPEARANCE_LIGHT to "Day",
+          APPEARANCE_DARK to "Dusk",
+          APPEARANCE_SYSTEM to "System",
+        ).forEach { (value, label) ->
+          AppearanceChip(
+            value = value,
+            label = label,
+            selected = appearance == value,
+            onClick = { onAppearanceChanged(value) },
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SettingToggleRow(
+  title: String,
+  sub: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  testTag: String,
+) {
+  val tokens = TailColors.tokens
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+      Text(title, style = TrailheadType.guideRowTitle, color = tokens.ink)
+      Text(sub, style = TrailheadType.guideRowSub, color = tokens.ink2)
+    }
+    TrailheadToggle(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+      label = title,
+      modifier = Modifier.testTag(testTag),
+    )
+  }
+}
+
+@Composable
+private fun AppearanceChip(
+  value: String,
+  label: String,
+  selected: Boolean,
+  onClick: () -> Unit,
+) {
+  val tokens = TailColors.tokens
+  Box(
+    modifier =
+      Modifier
+        .minTouchTarget()
+        .clip(RoundedCornerShape(10.dp))
+        .background(if (selected) tokens.chipOnBg else tokens.surf)
+        .border(1.5.dp, tokens.lineStrong, RoundedCornerShape(10.dp))
+        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        .padding(horizontal = 8.dp, vertical = 5.dp)
+        .testTag("appearance_$value"),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      label,
+      style = TrailheadType.appearanceChip,
+      color = if (selected) tokens.chipOnInk else tokens.ink2,
+    )
+  }
+}
+
+@Composable
+private fun WalletCard(walletState: WalletState, onWalletClick: () -> Unit) {
+  val tokens = TailColors.tokens
+  val connected = walletState as? WalletState.Connected
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .background(tokens.surf, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .border(2.dp, tokens.lineStrong, RoundedCornerShape(TrailheadRadii.cardCompact))
+        .clickable(role = Role.Button, onClickLabel = "Wallet", onClick = onWalletClick)
+        .padding(horizontal = 12.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Column {
+      Text("WALLET", style = TrailheadType.summaryKey, color = tokens.ink2)
+      Text(
+        connected?.shortAddress ?: "Not connected",
+        style = TrailheadType.guideRowTitle,
+        color = tokens.ink,
+        modifier = Modifier.padding(top = 3.dp),
+      )
+    }
+    Column(horizontalAlignment = Alignment.End) {
+      Text("NETWORK", style = TrailheadType.summaryKey, color = tokens.ink2)
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.padding(top = 3.dp),
+      ) {
+        Box(
+          modifier =
+            Modifier
+              .size(7.dp)
+              .clip(CircleShape)
+              .background(if (connected != null) tokens.moss else tokens.ink2),
+        )
+        Text(
+          if (connected != null) "Devnet" else "Connect",
+          style = TrailheadType.guideRowTitle,
+          color = if (connected != null) tokens.moss else tokens.clay,
+        )
+      }
+    }
   }
 }

@@ -28,6 +28,7 @@ class SettingsDataStore(private val context: Context) {
   private object Keys {
     val ROOKIE_ASSIST = booleanPreferencesKey("rookie_assist")
     val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+    val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
     val APPEARANCE = stringPreferencesKey("appearance")
     val DAILY_STREAK_COUNT = intPreferencesKey("daily_streak_count")
     val DAILY_LAST_COMPLETED = stringPreferencesKey("daily_last_completed")
@@ -38,6 +39,9 @@ class SettingsDataStore(private val context: Context) {
 
   val reduceMotionFlow: Flow<Boolean> =
     context.tailrideSettingsStore.data.map { prefs -> prefs[Keys.REDUCE_MOTION] ?: false }
+
+  val soundEnabledFlow: Flow<Boolean> =
+    context.tailrideSettingsStore.data.map { prefs -> prefs[Keys.SOUND_ENABLED] ?: true }
 
   /** "light" (default), "dark" or "system". */
   val appearanceFlow: Flow<String> =
@@ -61,6 +65,10 @@ class SettingsDataStore(private val context: Context) {
 
   suspend fun setReduceMotion(enabled: Boolean) {
     context.tailrideSettingsStore.edit { prefs -> prefs[Keys.REDUCE_MOTION] = enabled }
+  }
+
+  suspend fun setSoundEnabled(enabled: Boolean) {
+    context.tailrideSettingsStore.edit { prefs -> prefs[Keys.SOUND_ENABLED] = enabled }
   }
 
   /** Records one completion per UTC daily course date. Replaying the same date never increments twice. */

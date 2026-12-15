@@ -83,6 +83,7 @@ fun TailrideApp(viewModel: MainViewModel) {
   val walletState by viewModel.walletState.collectAsStateWithLifecycle()
   val rookieAssist by viewModel.rookieAssist.collectAsStateWithLifecycle()
   val reduceMotionPref by viewModel.reduceMotionEnabled.collectAsStateWithLifecycle()
+  val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
   val appearance by viewModel.appearance.collectAsStateWithLifecycle()
   val rideHistory by viewModel.rideHistory.collectAsStateWithLifecycle()
   val paperPositions by viewModel.paperPositions.collectAsStateWithLifecycle()
@@ -401,6 +402,10 @@ fun TailrideApp(viewModel: MainViewModel) {
             onReduceMotionChanged = viewModel::setReduceMotion,
             appearance = appearance,
             onAppearanceChanged = viewModel::setAppearance,
+            soundEnabled = soundEnabled,
+            onSoundEnabledChanged = viewModel::setSoundEnabled,
+            walletState = walletState,
+            onWalletClick = handleWalletClick,
           )
         }
       }
