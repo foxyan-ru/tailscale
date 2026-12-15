@@ -1,15 +1,17 @@
 package app.tailride.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,9 +20,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailride.core.LeaderboardEntry
 import app.tailride.data.RemoteState
-import app.tailride.ui.theme.TailColors.success
 import app.tailride.ui.theme.TailColors
-import app.tailride.ui.theme.Lambo
+import app.tailride.ui.theme.TrailheadRadii
+import app.tailride.ui.theme.TrailheadType
 import app.tailride.ui.theme.tabular
 
 @Composable
@@ -30,91 +32,108 @@ fun LeaderboardPanel(
   hasGoldenRiderUnlocked: Boolean,
   modifier: Modifier = Modifier,
 ) {
+  val tokens = TailColors.tokens
+  val shape = RoundedCornerShape(TrailheadRadii.cardCompact)
   Column(
-    modifier = modifier.fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .background(tokens.surf, shape)
+        .border(2.dp, tokens.lineStrong, shape)
+        .padding(horizontal = 11.dp, vertical = 5.dp),
+    verticalArrangement = Arrangement.spacedBy(2.dp),
   ) {
-    Text(
-      text = "Course leaderboard",
-      style = MaterialTheme.typography.titleLarge,
-      color = TailColors.textPrimary,
-    )
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text("OTHER TRAVELLERS", style = TrailheadType.label, color = tokens.ink2)
+      Text("this trail", style = TrailheadType.handNote, color = tokens.ink2)
+    }
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(tokens.line))
+
     when (state) {
-      RemoteState.Loading -> Text("Loading the top 50 rides…", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-      RemoteState.Empty -> Text("No sealed rides are ranked for this course yet.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-      RemoteState.Offline -> Text("Leaderboard unavailable while offline.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-      RemoteState.RateLimited -> Text("Leaderboard is busy. Try again shortly.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-      RemoteState.ServerError -> Text("Leaderboard could not be loaded.", color = TailColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+      RemoteState.Loading -> LeaderboardMessage("Loading the top 50 rides…")
+      RemoteState.Empty -> LeaderboardMessage("No sealed rides are ranked for this course yet.")
+      RemoteState.Offline -> LeaderboardMessage("Leaderboard unavailable while offline.")
+      RemoteState.RateLimited -> LeaderboardMessage("Leaderboard is busy. Try again shortly.")
+      RemoteState.ServerError -> LeaderboardMessage("Leaderboard could not be loaded.")
       is RemoteState.Success -> {
         state.data.take(50).forEach { entry ->
-          val isUser = !userAddress.isNullOrBlank() && entry.address.equals(userAddress, ignoreCase = true)
+          val isUser =
+            !userAddress.isNullOrBlank() && entry.address.equals(userAddress, ignoreCase = true)
           val isGolden = entry.isGoldenRider || (isUser && hasGoldenRiderUnlocked)
-          Surface(
-            shape = RoundedCornerShape(13.dp),
-            color = if (isUser) TailColors.success.copy(alpha = 0.14f) else TailColors.surface,
-            border = BorderStroke(1.dp, if (isUser) TailColors.success.copy(alpha = 0.60f) else TailColors.outline),
-            modifier = Modifier.fillMaxWidth(),
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .background(
+                  if (isUser) tokens.surf2 else tokens.surf,
+                  RoundedCornerShape(6.dp),
+                )
+                .padding(horizontal = if (isUser) 5.dp else 0.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Text(
+              "#${entry.rank}",
+              style = TrailheadType.leaderboardRank.tabular,
+              color = if (entry.rank <= 3) tokens.sun else tokens.clay,
+              modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = "#${entry.rank}",
-                style = MaterialTheme.typography.labelLarge.tabular,
-                color = if (entry.rank <= 3) Lambo else TailColors.textSecondary,
+                shortWalletAddress(entry.address),
+                style = TrailheadType.leaderboardAddress,
+                color = if (isUser) tokens.moss else tokens.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = shortWalletAddress(entry.address),
-                  style = MaterialTheme.typography.labelLarge,
-                  color = if (isUser) TailColors.success else TailColors.textPrimary,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                  text = "${entry.survivalPct}% survival",
-                  style = MaterialTheme.typography.bodySmall.tabular,
-                  color = TailColors.textSecondary,
-                )
-              }
-              Column(horizontalAlignment = Alignment.End) {
-                Text(
-                  text = "${entry.points} pts",
-                  style = MaterialTheme.typography.labelLarge.tabular,
-                  color = TailColors.textPrimary,
-                )
-                if (isGolden) {
-                  Surface(
-                    shape = CircleShape,
-                    color = Lambo.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, Lambo),
-                  ) {
-                    Text(
-                      text = "Golden rider",
-                      style = MaterialTheme.typography.labelSmall,
-                      color = Lambo,
-                      modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                    )
-                  }
-                } else if (isUser) {
-                  Text("You", style = MaterialTheme.typography.labelSmall, color = TailColors.success)
+              Text(
+                "${entry.survivalPct}% survival",
+                style = TrailheadType.tokenMeta.tabular,
+                color = tokens.ink2,
+              )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+              Text(
+                "${entry.points} pts",
+                style = TrailheadType.leaderboardPoints.tabular,
+                color = tokens.ink,
+              )
+              if (isGolden) {
+                Box(
+                  modifier =
+                    Modifier
+                      .background(tokens.sun.copy(alpha = 0.24f), CircleShape)
+                      .border(1.dp, tokens.sun, CircleShape)
+                      .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                  Text("Golden rider", style = TrailheadType.sealedBadge, color = tokens.ink)
                 }
+              } else if (isUser) {
+                Text("You", style = TrailheadType.sealedBadge, color = tokens.moss)
               }
             }
           }
         }
         if (userAddress != null && state.data.none { it.address.equals(userAddress, ignoreCase = true) }) {
-          Text(
-            text = "Your ride is not in this course’s top 50 yet.",
-            style = MaterialTheme.typography.bodySmall,
-            color = TailColors.textSecondary,
-          )
+          LeaderboardMessage("Your ride is not in this course's top 50 yet.")
         }
       }
     }
   }
+}
+
+@Composable
+private fun LeaderboardMessage(text: String) {
+  Text(
+    text,
+    style = TrailheadType.guideRowSub,
+    color = TailColors.tokens.ink2,
+    modifier = Modifier.padding(vertical = 7.dp),
+  )
 }
 
 fun shortWalletAddress(address: String): String =
