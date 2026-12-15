@@ -243,6 +243,19 @@ object ShareCardRenderer {
       logoDrawable.draw(canvas)
     }
 
+    var attributionX = 148f
+    if (result.onchainDataPresent) {
+      val gtDrawable = ContextCompat.getDrawable(context, R.drawable.gt_logo)
+      if (gtDrawable != null) {
+        val logoSize = 56
+        val gx = 72 + logoSize + 16
+        val gy = (HEIGHT - FOOTER_HEIGHT / 2f - logoSize / 2f).roundToInt()
+        gtDrawable.setBounds(gx, gy, gx + logoSize, gy + logoSize)
+        gtDrawable.draw(canvas)
+        attributionX = (gx + logoSize + 20).toFloat()
+      }
+    }
+
     val attrPaint =
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = starDust3
@@ -250,8 +263,8 @@ object ShareCardRenderer {
         textSize = 30f
       }
     canvas.drawText(
-      "Powered by CoinGecko API",
-      148f,
+      if (result.onchainDataPresent) "CoinGecko · GeckoTerminal" else "Powered by CoinGecko API",
+      attributionX,
       HEIGHT - FOOTER_HEIGHT / 2f + 11f,
       attrPaint,
     )
