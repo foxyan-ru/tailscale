@@ -1,0 +1,66 @@
+{
+  "sampleRate": 44100,
+  "channels": 1,
+  "bitDepth": 16,
+  "source": "Rendered from audio-kit.js recipes (Web Audio semantics: exponential envelopes, per-voice master gain 0.5, Q in dB for LP/HP). Noise seeded for reproducibility.",
+  "verification": "NOT AUDITIONED BY EAR. Compare against the demo before shipping.",
+  "sounds": {
+    "blip": {
+      "file": "trailhead_blip.wav",
+      "android_res": "res/raw/trailhead_blip.wav",
+      "durationMs": 140,
+      "peakDbFS": -28.1,
+      "rmsDbFS": -43.0,
+      "sha256": "8a0a8ebf31f022a0"
+    },
+    "tear": {
+      "file": "trailhead_tear.wav",
+      "android_res": "res/raw/trailhead_tear.wav",
+      "durationMs": 326,
+      "peakDbFS": -18.5,
+      "rmsDbFS": -36.8,
+      "sha256": "8612045542029724"
+    },
+    "chime": {
+      "file": "trailhead_chime.wav",
+      "android_res": "res/raw/trailhead_chime.wav",
+      "durationMs": 430,
+      "peakDbFS": -22.0,
+      "rmsDbFS": -37.0,
+      "sha256": "ec36f892593fe73c"
+    },
+    "coin": {
+      "file": "trailhead_coin.wav",
+      "android_res": "res/raw/trailhead_coin.wav",
+      "durationMs": 300,
+      "peakDbFS": -24.9,
+      "rmsDbFS": -42.2,
+      "sha256": "db6f0a3a9825bf98"
+    },
+    "thud": {
+      "file": "trailhead_thud.wav",
+      "android_res": "res/raw/trailhead_thud.wav",
+      "durationMs": 370,
+      "peakDbFS": -19.1,
+      "rmsDbFS": -34.7,
+      "sha256": "14d797cb2d3e9614"
+    },
+    "stamp": {
+      "file": "trailhead_stamp.wav",
+      "android_res": "res/raw/trailhead_stamp.wav",
+      "durationMs": 230,
+      "peakDbFS": -18.9,
+      "rmsDbFS": -35.1,
+      "sha256": "bb41172eab946a48"
+    },
+    "whoosh": {
+      "file": "trailhead_whoosh.wav",
+      "android_res": "res/raw/trailhead_whoosh.wav",
+      "durationMs": 476,
+      "peakDbFS": -35.4,
+      "rmsDbFS": -54.0,
+      "sha256": "ffff6a3289f6d788"
+    }
+  },
+  "playbackNote": "Quiet by design (matches demo peaks). Apply a single shared SoundPool volume; do not boost individual sounds."
+}

@@ -1,0 +1,1521 @@
+{
+  "$meta": {
+    "name": "Tailride Trailhead (Direction C)",
+    "version": "2.0.0",
+    "source": ".artifacts/ui-demos/directions/c-trailhead.html",
+    "sourceTitle": "Tailride · C · Trailhead v2",
+    "sourceHash": "1D1AA89A754CE818A5E416DA2DB53386C3F3A36505A22BC91738BEECAFB62DD3",
+    "artboard": "390x844 CSS px per phone; the 2px frame border makes the phone content box 386x840",
+    "mapping": "At a 390 dp implementation width, 1 CSS px = 1 dp. Keys mirror the source CSS custom properties (camelCase where needed). The 2px frame border and the 32px mock status bar are review chrome; implement a full-width edge-to-edge app and use real system insets.",
+    "themes": [
+      "day",
+      "dusk"
+    ],
+    "cleaningLog": [
+      "Removed forecast/fog tokens (/themes/day/fog, /themes/dusk/fog, /typography/scale/forecastKicker, /typography/scale/forecastRange, /typography/scale/forecastQuestion, /typography/scale/forecastButton, /typography/scale/forecastResultTitle, /typography/scale/forecastResultDetail, /typography/scale/forecastStamp, /shadow/forecast, /layout/ride/forecastBottom, /layout/ride/forecastInsetX, /layout/ride/forecastRadius, /motion/durationsMs/forecastIn, /motion/easings/forecastBackOut, /motion/transitions/forecast, /motion/transitions/forecastFog, /zIndex/forecastFog, /zIndex/forecast, /components/forecastCard): trail calls are not part of the product.",
+      "See ../GAMEPLAY-GUARDRAILS.md"
+    ]
+  },
+  "artboard": {
+    "width": 390,
+    "height": 844,
+    "statusBarHeight": 32,
+    "screenPaddingTop": 4,
+    "screenPaddingX": 16,
+    "screenPaddingBottom": 0,
+    "screenGap": 13,
+    "phoneRadius": 34,
+    "phoneBorderWidth": 2,
+    "boardMaxWidth": 1080,
+    "frameGap": 40,
+    "recommendedTouchTarget": 44
+  },
+  "themes": {
+    "day": {
+      "name": "Day",
+      "page": "#efe4cf",
+      "pageGlow1": "#fff9ec",
+      "pageGlow2": "rgba(242,184,75,.18)",
+      "surf": "#fffaf0",
+      "surf2": "#f7efdf",
+      "surf3": "#fbf4e4",
+      "ink": "#24312a",
+      "ink2": "#6f7767",
+      "line": "#d8c8aa",
+      "lineStrong": "#1f3b2c",
+      "forest": "#1f3b2c",
+      "forest2": "#2e5540",
+      "sun": "#f2b84b",
+      "clay": "#c45a38",
+      "moss": "#7e8f5b",
+      "sky": "#7fb7c9",
+      "shadow": "rgba(31,59,44,.14)",
+      "shadow2": "rgba(31,59,44,.25)",
+      "grain": "rgba(31,59,44,.10)",
+      "dashSoft": "rgba(31,59,44,.35)",
+      "ticket1": "#fdf4e2",
+      "ticket2": "#f6e4c0",
+      "ticketHill": "#2e5540",
+      "mapInk": "#2e5540",
+      "handInk": "#2e5540",
+      "gridLine": "rgba(31,59,44,.16)",
+      "trailLine": "#fff4ea",
+      "trailGlow": "rgba(255,244,234,.45)",
+      "dock": "#1f3b2c",
+      "dockInk": "#b9cbb9",
+      "dockOn": "#f2b84b",
+      "btnDarkBg": "#1f3b2c",
+      "btnDarkInk": "#fffaf0",
+      "btnClayInk": "#fff4ea",
+      "chipOnBg": "#1f3b2c",
+      "chipOnInk": "#fffaf0",
+      "sticky1": "#f9e9b8",
+      "sticky2": "#dce8cf",
+      "sticky3": "#f6d9c8",
+      "sticky4": "#d9e6ea",
+      "passport": "#2f4a38",
+      "passportInk": "#f7efdf",
+      "passportLine": "rgba(247,239,223,.35)",
+      "passportMut": "#c4d4c2",
+      "passportDim": "#a9bca7",
+      "rideSky1": "#f8d9a0",
+      "rideSky2": "#f0b874",
+      "rideSky3": "#d98a5a",
+      "rideSky4": "#8a5a43",
+      "rideSun": "#fff1c9",
+      "rideSunGlow": "rgba(255,241,201,.8)",
+      "hills": "#1f3b2c",
+      "hillsBack": "#4c6b4f",
+      "rideInk": "#fff4ea"
+    },
+    "dusk": {
+      "name": "Dusk",
+      "page": "#0f1913",
+      "pageGlow1": "#17251b",
+      "pageGlow2": "rgba(242,184,75,.08)",
+      "surf": "#1b2a20",
+      "surf2": "#16231a",
+      "surf3": "#1f3024",
+      "ink": "#f3ead6",
+      "ink2": "#9fae97",
+      "line": "#35473a",
+      "lineStrong": "#e9dcc0",
+      "forest": "#0c1611",
+      "forest2": "#24382a",
+      "sun": "#f2b84b",
+      "clay": "#e0784f",
+      "moss": "#a3b87c",
+      "sky": "#8fc3d4",
+      "shadow": "rgba(0,0,0,.4)",
+      "shadow2": "rgba(0,0,0,.55)",
+      "grain": "rgba(233,220,192,.10)",
+      "dashSoft": "rgba(233,220,192,.28)",
+      "ticket1": "#223227",
+      "ticket2": "#1a271f",
+      "ticketHill": "#4c6b4f",
+      "mapInk": "#a3b87c",
+      "handInk": "#cfd9b4",
+      "gridLine": "rgba(243,234,214,.14)",
+      "trailLine": "#f3ead6",
+      "trailGlow": "rgba(243,234,214,.35)",
+      "dock": "#0a130e",
+      "dockInk": "#93a48f",
+      "dockOn": "#f2b84b",
+      "btnDarkBg": "#e9dcc0",
+      "btnDarkInk": "#16231b",
+      "btnClayInk": "#241410",
+      "chipOnBg": "#e9dcc0",
+      "chipOnInk": "#16231b",
+      "sticky1": "#3a3524",
+      "sticky2": "#2a3a2b",
+      "sticky3": "#3d2a24",
+      "sticky4": "#24343a",
+      "passport": "#0c1611",
+      "passportInk": "#f3ead6",
+      "passportLine": "rgba(243,234,214,.28)",
+      "passportMut": "#a9bca7",
+      "passportDim": "#7f927e",
+      "rideSky1": "#101c33",
+      "rideSky2": "#2a2547",
+      "rideSky3": "#5d3049",
+      "rideSky4": "#241626",
+      "rideSun": "#f4ecd2",
+      "rideSunGlow": "rgba(244,236,210,.5)",
+      "hills": "#0a1410",
+      "hillsBack": "#1c2e26",
+      "rideInk": "#f3ead6"
+    }
+  },
+  "invariants": {
+    "actionInk": "#1f3b2c",
+    "nearBlack": "#10241a",
+    "cream": "#fff4ea",
+    "paperWhite": "#fffaf0",
+    "signSurface": "#fdf4e2",
+    "signInk": "#1f3b2c",
+    "signShadow": "rgba(31,59,44,.35)",
+    "woodShadow": "rgba(31,59,44,.25)",
+    "progressTrack": "#e6d4b4",
+    "progressTick": "rgba(31,59,44,.5)",
+    "scoreMuted": "#b9cbb9",
+    "star": "#f3ead6",
+    "cloudDay": "rgba(255,250,240,.55)",
+    "cloudDayShadow": "rgba(255,250,240,.45)",
+    "cloudDusk": "rgba(243,234,214,.12)",
+    "cloudDuskShadow": "rgba(243,234,214,.08)",
+    "birdInk": "rgba(31,59,44,.65)",
+    "rideFooterBg": "rgba(31,59,44,.9)",
+    "rideFooterInk": "#d7e3d4",
+    "postcardStampWash": "rgba(196,90,56,.06)",
+    "toastShadow": "rgba(31,59,44,.3)",
+    "sunButtonInk": "#1f3b2c",
+    "clayButtonShadow": "#7c3320",
+    "duskForestButtonShadow": "#5d6a52",
+    "duskActiveInk": "#16231b",
+    "duskStampInk": "#241410",
+    "duskChartLabel": "#b9cbb9",
+    "dayChartLabel": "#6f7767"
+  },
+  "semantic": {
+    "background": "page",
+    "surface": "surf",
+    "surfaceRecessed": "surf2",
+    "surfaceInset": "surf3",
+    "textPrimary": "ink",
+    "textSecondary": "ink2",
+    "borderSubtle": "line",
+    "borderStrong": "lineStrong",
+    "identity": "forest",
+    "identitySecondary": "forest2",
+    "actionPrimary": "sun",
+    "actionPrimaryInk": "invariant.sunButtonInk",
+    "stampAccent": "clay",
+    "negative": "clay",
+    "positive": "moss",
+    "info": "sky",
+    "onDark": "dockInk",
+    "selectedNav": "dockOn",
+    "chartTerrain": "hills",
+    "chartTrail": "trailLine",
+    "annotations": "handInk",
+    "focus": "clay",
+    "usageNotes": [
+      "Sun is the primary action and highlight colour; it is never a success/verdict colour.",
+      "Clay is the stamp/hazard/negative accent; it carries market-loss and crash meaning, but also identity stamps.",
+      "Moss means positive, connected or correct.",
+      "Sky is secondary/information and the GO accent on the Guide screen.",
+      "Forest is the core ink/identity colour; in dusk it becomes nearly black while the strong border becomes cream."
+    ]
+  },
+  "typography": {
+    "families": {
+      "display": "\"Bricolage Grotesque\", \"Segoe UI\", sans-serif",
+      "body": "\"Inter\", \"Segoe UI\", sans-serif",
+      "hand": "\"Caveat\", cursive"
+    },
+    "weights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700,
+      "extrabold": 800
+    },
+    "scale": {
+      "harnessTag": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 600,
+        "letterSpacingEm": 0.18,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "harnessH1": {
+        "family": "display",
+        "sizePx": 32,
+        "weight": 800,
+        "letterSpacingEm": -0.02,
+        "lineHeight": 1.1,
+        "textTransform": "none"
+      },
+      "harnessH1Accent": {
+        "family": "hand",
+        "sizePx": 22,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.1,
+        "textTransform": "none"
+      },
+      "harnessBody": {
+        "family": "body",
+        "sizePx": 13,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.6,
+        "textTransform": "none"
+      },
+      "harnessNav": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 600,
+        "letterSpacingEm": 0.1,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "harnessTool": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 700,
+        "letterSpacingEm": 0.06,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "harnessKitLabel": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 700,
+        "letterSpacingEm": 0.14,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "harnessKit": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "frameLabel": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 600,
+        "letterSpacingEm": 0.14,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "status": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1,
+        "textTransform": "none"
+      },
+      "brand": {
+        "family": "display",
+        "sizePx": 20,
+        "weight": 800,
+        "letterSpacingEm": -0.02,
+        "lineHeight": 1.05,
+        "textTransform": "none"
+      },
+      "brandSub": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 600,
+        "letterSpacingEm": 0.14,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "walletChip": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "label": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 700,
+        "letterSpacingEm": 0.16,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "ticketBadge": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 800,
+        "letterSpacingEm": 0.14,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "ticketHeadline": {
+        "family": "display",
+        "sizePx": 29,
+        "weight": 800,
+        "letterSpacingEm": -0.03,
+        "lineHeight": 1,
+        "textTransform": "none"
+      },
+      "ticketSub": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "streakValue": {
+        "family": "hand",
+        "sizePx": 16,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1,
+        "textTransform": "none"
+      },
+      "streakLabel": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 700,
+        "letterSpacingEm": 0.1,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "revealStamp": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 800,
+        "letterSpacingEm": 0.14,
+        "lineHeight": 1.2,
+        "textTransform": "uppercase"
+      },
+      "search": {
+        "family": "body",
+        "sizePx": 11,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "handNote": {
+        "family": "hand",
+        "sizePx": 17,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.1,
+        "textTransform": "none"
+      },
+      "trailCardTitle": {
+        "family": "display",
+        "sizePx": 12,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "trailCardMeta": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 600,
+        "letterSpacingEm": 0.05,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "trailCardAction": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "dockLabel": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 600,
+        "letterSpacingEm": 0.06,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "attribution": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 600,
+        "letterSpacingEm": 0.06,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "pageTitle": {
+        "family": "display",
+        "sizePx": 19,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.1,
+        "textTransform": "none"
+      },
+      "pageSub": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 600,
+        "letterSpacingEm": 0.14,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "campName": {
+        "family": "display",
+        "sizePx": 15,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "campSub": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 600,
+        "letterSpacingEm": 0.08,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "avatarLabel": {
+        "family": "display",
+        "sizePx": 14,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1,
+        "textTransform": "none"
+      },
+      "fieldNoteKey": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 700,
+        "letterSpacingEm": 0.1,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "fieldNoteValue": {
+        "family": "display",
+        "sizePx": 15,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "routeChip": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "toggleTitle": {
+        "family": "display",
+        "sizePx": 13,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "toggleSub": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "button": {
+        "family": "body",
+        "sizePx": 12,
+        "weight": 700,
+        "letterSpacingEm": 0.02,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "fieldTip": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.5,
+        "textTransform": "none"
+      },
+      "rideSign": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 700,
+        "letterSpacingEm": 0.08,
+        "lineHeight": 1.3,
+        "textTransform": "uppercase"
+      },
+      "woodSign": {
+        "family": "hand",
+        "sizePx": 18,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.1,
+        "textTransform": "none"
+      },
+      "scoreValue": {
+        "family": "display",
+        "sizePx": 14,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1,
+        "textTransform": "none"
+      },
+      "scoreMeta": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 700,
+        "letterSpacingEm": 0.08,
+        "lineHeight": 1.3,
+        "textTransform": "none"
+      },
+      "scoreCalls": {
+        "family": "body",
+        "sizePx": 6,
+        "weight": 700,
+        "letterSpacingEm": 0.06,
+        "lineHeight": 1.3,
+        "textTransform": "none"
+      },
+      "speedValue": {
+        "family": "display",
+        "sizePx": 34,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 0.9,
+        "textTransform": "none",
+        "fontVariantNumeric": "tabular-nums"
+      },
+      "speedLabel": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 700,
+        "letterSpacingEm": 0.12,
+        "lineHeight": 1.3,
+        "textTransform": "uppercase"
+      },
+      "rideSide": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.7,
+        "textTransform": "none",
+        "fontVariantNumeric": "tabular-nums"
+      },
+      "rideHint": {
+        "family": "hand",
+        "sizePx": 17,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "rideFooter": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 600,
+        "letterSpacingEm": 0.08,
+        "lineHeight": 1.3,
+        "textTransform": "uppercase"
+      },
+      "rideToastTitle": {
+        "family": "display",
+        "sizePx": 16,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.15,
+        "textTransform": "none"
+      },
+      "rideToastSub": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 700,
+        "letterSpacingEm": 0.12,
+        "lineHeight": 1.3,
+        "textTransform": "uppercase"
+      },
+      "toastButton": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 800,
+        "letterSpacingEm": 0.1,
+        "lineHeight": 1.2,
+        "textTransform": "uppercase"
+      },
+      "postcardKicker": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 700,
+        "letterSpacingEm": 0.16,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "postcardHeadline": {
+        "family": "display",
+        "sizePx": 27,
+        "weight": 800,
+        "letterSpacingEm": -0.03,
+        "lineHeight": 1.02,
+        "textTransform": "none"
+      },
+      "postcardMessage": {
+        "family": "hand",
+        "sizePx": 18,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.15,
+        "textTransform": "none"
+      },
+      "postcardSignature": {
+        "family": "hand",
+        "sizePx": 17,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.15,
+        "textTransform": "none"
+      },
+      "postcardStampNumber": {
+        "family": "display",
+        "sizePx": 20,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1,
+        "textTransform": "none"
+      },
+      "postcardStampLabel": {
+        "family": "body",
+        "sizePx": 6,
+        "weight": 700,
+        "letterSpacingEm": 0.12,
+        "lineHeight": 1.3,
+        "textTransform": "uppercase"
+      },
+      "figureCaption": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.5,
+        "textTransform": "none"
+      },
+      "stickyKey": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 700,
+        "letterSpacingEm": 0.1,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "stickyValue": {
+        "family": "display",
+        "sizePx": 18,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "stickySub": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "verdictStamp": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 800,
+        "letterSpacingEm": 0.1,
+        "lineHeight": 1.2,
+        "textTransform": "uppercase"
+      },
+      "leaderboardRank": {
+        "family": "display",
+        "sizePx": 11,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "leaderboardAddress": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "leaderboardPoints": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "pocketChip": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "passportTitle": {
+        "family": "display",
+        "sizePx": 15,
+        "weight": 700,
+        "letterSpacingEm": 0.04,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "passportSub": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 400,
+        "letterSpacingEm": 0.18,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "stampTitle": {
+        "family": "display",
+        "sizePx": 11,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "stampStatus": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 600,
+        "letterSpacingEm": 0.08,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "stampPercent": {
+        "family": "display",
+        "sizePx": 16,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "stampDate": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "sealedBadge": {
+        "family": "body",
+        "sizePx": 6,
+        "weight": 800,
+        "letterSpacingEm": 0.08,
+        "lineHeight": 1.2,
+        "textTransform": "uppercase"
+      },
+      "summaryValue": {
+        "family": "display",
+        "sizePx": 18,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "summaryKey": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 700,
+        "letterSpacingEm": 0.1,
+        "lineHeight": 1.4,
+        "textTransform": "uppercase"
+      },
+      "tokenName": {
+        "family": "display",
+        "sizePx": 11,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "tokenMeta": {
+        "family": "body",
+        "sizePx": 7,
+        "weight": 600,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "tokenPnl": {
+        "family": "body",
+        "sizePx": 10,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "guideHeadline": {
+        "family": "display",
+        "sizePx": 24,
+        "weight": 800,
+        "letterSpacingEm": -0.02,
+        "lineHeight": 1.15,
+        "textTransform": "none"
+      },
+      "guideTagline": {
+        "family": "hand",
+        "sizePx": 18,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.15,
+        "textTransform": "none"
+      },
+      "guideRowTitle": {
+        "family": "display",
+        "sizePx": 13,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "guideRowSub": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.4,
+        "textTransform": "none"
+      },
+      "guideRowAction": {
+        "family": "body",
+        "sizePx": 9,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "appearanceChip": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 700,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.2,
+        "textTransform": "none"
+      },
+      "compassNorth": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 800,
+        "letterSpacingEm": 0,
+        "lineHeight": 1,
+        "textTransform": "none"
+      },
+      "finePrint": {
+        "family": "body",
+        "sizePx": 8,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "lineHeight": 1.6,
+        "textTransform": "none"
+      }
+    },
+    "accessibilityNote": "Several source labels are 6–8 px. Preserve hierarchy, but verify on a 390 dp device; prefer a 9–10 sp floor for essential micro-labels where the composition allows, and never reduce body copy to micro size."
+  },
+  "spacing": {
+    "scalePx": [
+      0,
+      1.5,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      16,
+      18,
+      20,
+      22,
+      24,
+      26,
+      30,
+      34,
+      36,
+      40,
+      52,
+      58,
+      64,
+      84,
+      90,
+      100,
+      128
+    ],
+    "screen": {
+      "top": 4,
+      "x": 16,
+      "bottom": 0,
+      "gap": 13
+    },
+    "page": {
+      "top": 40,
+      "x": 24,
+      "bottom": 90
+    },
+    "board": {
+      "harnessBottom": 30,
+      "frameGap": 40,
+      "frameLabelBottom": 10
+    },
+    "statusBar": {
+      "x": 22
+    },
+    "dock": {
+      "top": 9,
+      "x": 14,
+      "bottom": 14
+    },
+    "card": {
+      "defaultPadding": 12,
+      "compactPadding": 10,
+      "tightPadding": 8
+    },
+    "control": {
+      "chipX": 8,
+      "chipY": 5,
+      "buttonPadding": 14,
+      "buttonCompactPadding": 11,
+      "searchPaddingX": 13,
+      "searchPaddingY": 11
+    },
+    "gaps": {
+      "xs": 5,
+      "sm": 7,
+      "md": 8,
+      "lg": 10,
+      "xl": 13
+    }
+  },
+  "radii": {
+    "scalePx": [
+      0,
+      2,
+      3,
+      4,
+      6,
+      8,
+      9,
+      10,
+      12,
+      13,
+      14,
+      16,
+      18,
+      20,
+      22,
+      34,
+      999
+    ],
+    "phone": 34,
+    "card": 20,
+    "cardCompact": 16,
+    "passport": 18,
+    "map": 14,
+    "button": 16,
+    "pill": 20,
+    "dockTop": "22px 22px 0 0",
+    "control": 10,
+    "stamp": 4,
+    "postcardStamp": 3,
+    "stickyNote": "4px 12px 4px 12px",
+    "goButton": "50%",
+    "circle": "50%"
+  },
+  "border": {
+    "widthsPx": {
+      "hairline": 1.5,
+      "standard": 2,
+      "marker": 2.5,
+      "dockTop": 3
+    },
+    "styles": {
+      "card": "2px solid var(--line-strong)",
+      "map": "2px dashed var(--dash-soft)",
+      "stamp": "2px solid var(--clay)",
+      "dashedRule": "1.5px dashed var(--line)",
+      "passportRule": "1.5px dashed var(--passport-line)",
+      "pocketDashed": "1.5px dashed var(--dash-soft)",
+      "search": "2px solid var(--line-strong)",
+      "walletChip": "1.5px solid var(--line-strong)",
+      "routeChip": "1.5px solid var(--line-strong)",
+      "fieldNote": "1.5px solid var(--line-strong)",
+      "ghostButton": "2px dashed var(--line-strong)"
+    }
+  },
+  "shadow": {
+    "phone": "0 30px 70px var(--shadow-2), 6px 6px 0 var(--shadow)",
+    "card": "3px 4px 0 var(--shadow)",
+    "search": "2px 3px 0 var(--shadow)",
+    "button": "0 4px 0 var(--line-strong)",
+    "buttonForestDay": "0 4px 0 var(--forest)",
+    "buttonForestDusk": "0 4px 0 #5d6a52",
+    "buttonClay": "0 4px 0 #7c3320",
+    "buttonActive": "0 1px 0 var(--line-strong)",
+    "goButton": "0 3px 0 #10241a",
+    "rideSign": "2px 3px 0 rgba(31,59,44,.35)",
+    "woodSign": "2px 3px 0 rgba(31,59,44,.25)",
+    "rideToast": "4px 5px 0 rgba(31,59,44,.3)",
+    "rideSun": "0 0 40px var(--ride-sun-glow)",
+    "focusRing": "0 0 0 2px var(--surf), 0 0 0 4px var(--clay)"
+  },
+  "layout": {
+    "phone": {
+      "width": 390,
+      "height": 844,
+      "radius": 34,
+      "border": 2
+    },
+    "statusBar": {
+      "height": 32,
+      "sidePadding": 22,
+      "fontSize": 10
+    },
+    "screen": {
+      "scroll": true,
+      "scrollbarHidden": true,
+      "topPadding": 4,
+      "sidePadding": 16,
+      "gap": 13
+    },
+    "brandMark": {
+      "size": 34,
+      "border": 2,
+      "glyphSize": 12
+    },
+    "walletChip": {
+      "radius": 20,
+      "paddingX": 9,
+      "paddingY": 6,
+      "dot": 6
+    },
+    "ticket": {
+      "radius": 20,
+      "artHeight": 100,
+      "sunSize": 30,
+      "sunTop": 10,
+      "sunRight": 26,
+      "ridgeHeight": 62,
+      "riderLeftPercent": 32,
+      "riderBottom": 16,
+      "riderScale": 0.9,
+      "perfNotch": 16,
+      "barcodeHeight": 16
+    },
+    "dock": {
+      "topRadius": 22,
+      "itemWidth": 64,
+      "icon": 24,
+      "iconRadius": 8,
+      "goSize": 52,
+      "goOffsetTop": -26,
+      "labelSize": 8
+    },
+    "garage": {
+      "backButton": 36,
+      "avatar": 40,
+      "avatarRadius": 13,
+      "mapHeight": 128,
+      "mapRadius": 14,
+      "fieldNoteColumns": 3,
+      "fieldNoteGap": 7
+    },
+    "ride": {
+      "height": 808,
+      "terrainHeight": 320,
+      "terrainWidth": 3600,
+      "hillsBackHeight": 390,
+      "riderWidth": 58,
+      "riderHeight": 46,
+      "riderLeftPercent": 30,
+      "hudPaddingTop": 10,
+      "hudPaddingX": 14,
+      "hudPaddingBottom": 14,
+      "exitButton": 34,
+      "signRadius": 10,
+      "progressHeight": 6,
+      "scoreMinWidth": 58,
+      "speedValue": 34,
+      "footerPadding": "7px 14px 11px",
+      "footerHeightApprox": 27,
+      "toastTopPercent": 44
+    },
+    "postcard": {
+      "stampWidth": 58,
+      "stampHeight": 68,
+      "stampTop": 12,
+      "stampRight": 12,
+      "headlineMaxWidth": 250,
+      "messageMaxWidth": 260,
+      "mapHeight": 84
+    },
+    "passport": {
+      "radius": 18,
+      "padding": 12,
+      "gridGap": 9,
+      "cardRadius": 9,
+      "cardPaddingX": 8,
+      "cardPaddingY": 7
+    },
+    "guide": {
+      "compass": 58,
+      "heroBottom": 2,
+      "rowPaddingY": 9
+    }
+  },
+  "motion": {
+    "durationsMs": {
+      "instant": 80,
+      "fast": 120,
+      "short": 150,
+      "base": 180,
+      "medium": 200,
+      "toast": 250,
+      "stamp": 300,
+      "fade": 400,
+      "ticket": 500,
+      "theme": 350
+    },
+    "easings": {
+      "standard": "ease",
+      "linear": "linear",
+      "easeInOut": "ease-in-out",
+      "easeOut": "ease-out",
+      "backOut": "cubic-bezier(.34,1.56,.64,1)",
+      "press": "ease"
+    },
+    "keyframes": {
+      "flicker": {
+        "durationMs": 1100,
+        "timing": "ease-in-out",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "scaleY(1) rotate(-2deg)",
+          "50%": "scaleY(.82) rotate(3deg)",
+          "100%": "scaleY(1) rotate(-2deg)"
+        }
+      },
+      "bob": {
+        "durationMs": 1600,
+        "timing": "ease-in-out",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "translateY(0)",
+          "50%": "translateY(-2.5px)",
+          "100%": "translateY(0)"
+        }
+      },
+      "flutter": {
+        "durationMs": 700,
+        "timing": "ease-in-out",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "rotate(0deg) scaleX(1)",
+          "50%": "rotate(-14deg) scaleX(.85)",
+          "100%": "rotate(0deg) scaleX(1)"
+        }
+      },
+      "pulse": {
+        "durationMs": 1800,
+        "timing": "ease-out",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "scale(.6); opacity:.6",
+          "100%": "scale(1.6); opacity:0"
+        }
+      },
+      "drift": {
+        "durationMs": 26000,
+        "timing": "linear",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "translateX(-60px)",
+          "100%": "translateX(440px)"
+        },
+        "variantsMs": [
+          26000,
+          34000,
+          40000
+        ]
+      },
+      "birdfly": {
+        "durationMs": 9000,
+        "timing": "ease-in-out",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "translate(0,0)",
+          "50%": "translate(10px,-8px)",
+          "100%": "translate(0,0)"
+        }
+      },
+      "twinkle": {
+        "durationMs": 2600,
+        "timing": "ease-in-out",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "opacity:.25",
+          "50%": "opacity:.9",
+          "100%": "opacity:.25"
+        }
+      },
+      "hintpulse": {
+        "durationMs": 2000,
+        "timing": "ease-in-out",
+        "iterations": "infinite",
+        "frames": {
+          "0%": "opacity:.65",
+          "50%": "opacity:1",
+          "100%": "opacity:.65"
+        }
+      },
+      "pop": {
+        "durationMs": 300,
+        "timing": "ease",
+        "iterations": 1,
+        "frames": {
+          "0%": "scale(1)",
+          "40%": "scale(1.25)",
+          "100%": "scale(1)"
+        }
+      },
+      "stampin": {
+        "durationMs": 300,
+        "timing": "cubic-bezier(.34,1.56,.64,1)",
+        "iterations": 1,
+        "frames": {
+          "0%": "scale(1)",
+          "45%": "scale(.94)",
+          "100%": "scale(1)"
+        }
+      }
+    },
+    "transitions": {
+      "theme": {
+        "property": "background-color, color",
+        "durationMs": 350,
+        "easing": "ease"
+      },
+      "ticketTop": {
+        "property": "transform",
+        "durationMs": 500,
+        "easing": "cubic-bezier(.34,1.56,.64,1)"
+      },
+      "revealStamp": {
+        "property": "transform",
+        "durationMs": 350,
+        "easing": "cubic-bezier(.34,1.56,.64,1)"
+      },
+      "perforation": {
+        "property": "border-color",
+        "durationMs": 300,
+        "easing": "ease"
+      },
+      "trailCardPress": {
+        "property": "transform",
+        "durationMs": 120,
+        "easing": "ease"
+      },
+      "routeChip": {
+        "property": "background, color",
+        "durationMs": 150,
+        "easing": "ease"
+      },
+      "toggle": {
+        "property": "background, right, transform",
+        "durationMs": 200,
+        "easing": "ease"
+      },
+      "buttonPress": {
+        "property": "transform, box-shadow",
+        "durationMs": 80,
+        "easing": "ease"
+      },
+      "riderDive": {
+        "property": "transform",
+        "durationMs": 150,
+        "easing": "ease"
+      },
+      "riderWrap": {
+        "property": "transform",
+        "durationMs": 180,
+        "easing": "ease"
+      },
+      "hintFade": {
+        "property": "opacity",
+        "durationMs": 400,
+        "easing": "ease"
+      },
+      "toast": {
+        "property": "opacity, transform",
+        "durationMs": 300,
+        "easing": "ease"
+      },
+      "fcButton": {
+        "property": "transform, background, color",
+        "durationMs": 150,
+        "easing": "ease"
+      },
+      "stampCardPress": {
+        "property": "transform",
+        "durationMs": 120,
+        "easing": "ease"
+      },
+      "seal": {
+        "property": "transform",
+        "durationMs": 300,
+        "easing": "cubic-bezier(.34,1.56,.64,1)"
+      },
+      "paperChip": {
+        "property": "display",
+        "durationMs": 0,
+        "easing": "linear"
+      }
+    },
+    "reducedMotion": {
+      "rootSelector": "html[data-motion=\"reduced\"]",
+      "disableAllAnimationsAndTransitions": true,
+      "hide": [
+        ".clouds",
+        ".birds",
+        ".ride-stars"
+      ],
+      "notes": "Ride mechanics still work; hint stops pulsing. Respect the Android system animator setting."
+    }
+  },
+  "zIndex": {
+    "terrain": 2,
+    "chartGrid": 1,
+    "rider": 5,
+    "rideHint": 9,
+    "rideHud": 10,
+    "rideFooter": 11,
+    "rideToast": 12,
+    "boardToast": 50
+  },
+  "opacity": {
+    "disabled": 0.55,
+    "mutedLabel": 0.85,
+    "mapGrain": 0.1,
+    "backHills": 0.55,
+    "barcode": 0.5,
+    "dayDotLabel": 0.62,
+    "youDotRing": 0.5
+  },
+  "components": {
+    "phone": {
+      "background": "surf2",
+      "border": "2px solid lineStrong",
+      "radius": 34,
+      "shadow": "phone"
+    },
+    "card": {
+      "background": "surf",
+      "border": "2px solid lineStrong",
+      "radius": 20,
+      "shadow": "card"
+    },
+    "button": {
+      "radius": 16,
+      "padding": 14,
+      "compactPadding": 11,
+      "primary": {
+        "background": "sun",
+        "ink": "invariant.sunButtonInk",
+        "shadow": "0 4px 0 lineStrong"
+      },
+      "forest": {
+        "background": "btnDarkBg",
+        "ink": "btnDarkInk",
+        "shadowDay": "0 4px 0 forest",
+        "shadowDusk": "0 4px 0 #5d6a52"
+      },
+      "clay": {
+        "background": "clay",
+        "ink": "btnClayInk",
+        "shadow": "0 4px 0 #7c3320"
+      },
+      "ghost": {
+        "background": "transparent",
+        "border": "2px dashed lineStrong",
+        "shadow": "none"
+      }
+    },
+    "sticker": {
+      "border": "1.5px solid lineStrong",
+      "radius": 4,
+      "paddingX": 8,
+      "paddingY": 5,
+      "rotationDeg": -2
+    },
+    "routeChip": {
+      "height": 26,
+      "paddingY": 8,
+      "radius": 10,
+      "selectedBackground": "chipOnBg",
+      "selectedInk": "chipOnInk"
+    },
+    "toggle": {
+      "width": 40,
+      "height": 23,
+      "knob": 15,
+      "border": "2px solid lineStrong",
+      "onBackground": "sun",
+      "offBackground": "line",
+      "knobOn": "forest",
+      "knobOff": "ink2"
+    },
+    "postcard": {
+      "radius": 20,
+      "padding": 12,
+      "stamp": {
+        "width": 58,
+        "height": 68,
+        "border": "2px dashed clay",
+        "rotationDeg": 3
+      }
+    },
+    "passport": {
+      "background": "passport",
+      "ink": "passportInk",
+      "border": "2px solid #10241a",
+      "radius": 18,
+      "padding": 12
+    },
+    "dock": {
+      "background": "dock",
+      "ink": "dockInk",
+      "active": "dockOn",
+      "topBorder": "3px solid lineStrong",
+      "radius": "22px 22px 0 0",
+      "goBackground": "sun",
+      "goInk": "#1f3b2c",
+      "goBorder": "2px solid #10241a",
+      "goShadow": "0 3px 0 #10241a"
+    }
+  },
+  "accessibility": {
+    "minimumTouchTargetDp": 44,
+    "notes": [
+      "The source uses divs with role=button and no focus styles. Implement semantic buttons/switches with visible focus.",
+      "Micro-labels at 6–8 px are below comfortable reading size. Keep the visual hierarchy but test and raise essential labels to 9–10 sp where possible.",
+      "Sun is an action colour, not a success colour; do not use it for positive market values.",
+      "Verify contrast for dusk ink2 on surf3, passportDim on passport, and clay on dusk surfaces.",
+      "Respect the system animator setting; reduced motion must remove drift, bird, star, flicker, bob and stamp animations."
+    ]
+  }
+}

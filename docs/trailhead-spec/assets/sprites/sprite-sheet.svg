@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="track" viewBox="0 0 320 100" preserveAspectRatio="none">
+    <path d="M0 64 L16 62 L32 55 L48 58 L64 47 L80 50 L96 38 L112 44 L128 31 L144 37 L160 25 L176 31 L192 20 L208 34 L224 27 L240 46 L256 40 L272 55 L288 48 L304 62 L320 58" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="track-up" viewBox="0 0 320 100" preserveAspectRatio="none">
+    <path d="M0 82 L26 78 L52 70 L78 72 L104 58 L130 60 L156 48 L182 44 L208 34 L234 30 L260 20 L286 24 L320 12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="track-dip" viewBox="0 0 320 100" preserveAspectRatio="none">
+    <path d="M0 30 L24 36 L48 28 L72 44 L96 38 L120 62 L144 54 L168 76 L192 58 L216 70 L240 44 L264 58 L288 38 L320 50" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="terrain-soft" viewBox="0 0 390 390">
+    <path d="M0 224 C24 218 42 208 66 212 S108 232 132 226 S180 204 204 210 S252 234 276 228 S324 206 348 212 S376 222 390 224 L390 390 L0 390 Z" fill="currentColor"/>
+    <g fill="currentColor">
+      <path d="M70 168 L60 192 L80 192 Z"/>
+      <path d="M70 182 L56 214 L84 214 Z"/>
+      <rect x="69" y="214" width="2" height="8"/>
+      <path d="M210 162 L199 188 L221 188 Z"/>
+      <path d="M210 176 L196 208 L224 208 Z"/>
+      <rect x="209" y="208" width="2" height="8"/>
+      <path d="M330 166 L320 190 L340 190 Z"/>
+      <path d="M330 180 L317 210 L343 210 Z"/>
+      <rect x="329" y="210" width="2" height="8"/>
+    </g>
+  </symbol>
+  <symbol id="ridge-soft" viewBox="0 0 320 100" preserveAspectRatio="none">
+    <path d="M0 90 C40 84 70 74 110 78 S180 96 220 90 S300 70 340 76 S420 98 460 92 S540 74 580 80 S620 88 640 90 L640 140 L0 140 Z" fill="currentColor"/>
+    <g fill="currentColor">
+      <path d="M120 52 L112 70 L128 70 Z"/>
+      <path d="M120 62 L110 78 L130 78 Z"/>
+      <rect x="119" y="78" width="2" height="6"/>
+      <path d="M332 58 L324 76 L340 76 Z"/>
+      <path d="M332 68 L322 84 L342 84 Z"/>
+      <rect x="331" y="84" width="2" height="6"/>
+      <path d="M520 54 L513 71 L527 71 Z"/>
+      <path d="M520 63 L511 79 L529 79 Z"/>
+      <rect x="519" y="79" width="2" height="6"/>
+    </g>
+  </symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20h-5.5v-5h-5v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-journal" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9h6M9 13h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 12.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-guide" viewBox="0 0 24 24"><path d="M12 5c-2-1.4-5-1.6-8-1v15c3-.6 6-.4 8 1 2-1.4 5-1.6 8-1V4c-3-.6-6-.4-8 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 5v15" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>

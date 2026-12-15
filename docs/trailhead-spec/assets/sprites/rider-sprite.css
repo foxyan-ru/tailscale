@@ -1,0 +1,17 @@
+/* Extracted verbatim from c-trailhead.html lines 391-403 and 483-485. */
+.rider-sprite { position: relative; width: 58px; height: 46px; animation: bob 1.6s ease-in-out infinite; }
+.rider-sprite .scarf { position: absolute; left: 6px; top: 12px; width: 13px; height: 6px; background: var(--clay, #c45a38); clip-path: polygon(100% 0, 100% 100%, 0 60%); transform-origin: 100% 50%; animation: flutter .7s ease-in-out infinite; }
+.rider-sprite .helm { position: absolute; left: 15px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--clay, #c45a38); border: 2px solid #1f3b2c; }
+.rider-sprite .helm::after { content:""; position:absolute; right: -3px; top: 4px; width: 4px; height: 3px; background: #1f3b2c; border-radius: 2px; }
+.rider-sprite .torso { position: absolute; left: 17px; top: 15px; width: 22px; height: 10px; background: #1f3b2c; border-radius: 6px; transform: rotate(-8deg); transform-origin: 0 100%; transition: transform .15s; }
+.rider-sprite .leg { position: absolute; left: 30px; top: 22px; width: 3.5px; height: 12px; background: #1f3b2c; border-radius: 2px; transform: rotate(14deg); }
+.rider-sprite .board { position: absolute; left: 7px; top: 35px; width: 44px; height: 5px; background: #1f3b2c; border-radius: 3px; }
+.rider-sprite .board::after { content:""; position:absolute; left: 8px; right: 8px; top: 1px; height: 1.5px; background: var(--sun, #f2b84b); border-radius: 1px; }
+.rider-sprite .wheel { position: absolute; top: 37px; width: 9px; height: 9px; border-radius: 50%; background: #1f3b2c; }
+.rider-sprite .wheel::after { content:""; position:absolute; left: 3px; top: 1px; width: 3px; height: 3px; border-radius: 50%; background: var(--sun, #f2b84b); }
+.rider-sprite .w1 { left: 14px; } .rider-sprite .w2 { left: 40px; }
+.rider-wrap.dive .torso { transform: rotate(-20deg); }
+.rider-wrap.dive .leg { transform: rotate(26deg); }
+
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes flutter { 0%,100% { transform: rotate(0deg) scaleX(1); } 50% { transform: rotate(-14deg) scaleX(.85); } }

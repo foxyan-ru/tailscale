@@ -1,0 +1,2896 @@
+{
+  "$meta": {
+    "name": "Tailride Trailhead layout specification",
+    "version": "2.1.0-clean",
+    "status": "Cleaned for gameplay safety. Supersedes 2.0.0 wherever they differ. See CHANGELOG.md and GAMEPLAY-GUARDRAILS.md.",
+    "source": ".artifacts/ui-demos/directions/c-trailhead.html",
+    "sourceTitle": "Tailride · C · Trailhead v2",
+    "sourceLines": 1561,
+    "sourceBytes": 97202,
+    "sourceSha256": "1D1AA89A754CE818A5E416DA2DB53386C3F3A36505A22BC91738BEECAFB62DD3",
+    "sourceEvidence": {
+      "tokensAndShell": "CSS lines 20–213",
+      "sharedComponents": "CSS lines 175–213",
+      "homeMarkup": "HTML lines 586–646",
+      "garageMarkup": "HTML lines 649–707",
+      "rideMarkup": "HTML lines 709–783",
+      "reportMarkup": "HTML lines 785–838",
+      "journalMarkup": "HTML lines 840–883",
+      "aboutMarkup": "HTML lines 885–928",
+      "interactions": "JS lines 934–1558"
+    },
+    "companions": {
+      "analysis": "reference-analysis.md",
+      "tokens": "design-tokens.json",
+      "assets": "asset-inventory.md"
+    },
+    "units": "CSS pixels in the source; at a 390dp app width 1 CSS px maps to 1dp. Percentages remain relative unless an explicit computed size is given.",
+    "scope": "Exact implementation reference for the six phone frames: structure, copy, geometry, interaction states, demo data and production gaps.",
+    "nonGoals": [
+      "No Kotlin implementation is included or implied by this file.",
+      "Do not copy the review board harness, phone frame, fake status bar, desktop tools, demo query hooks or static demo navigation into the app.",
+      "Do not replace the real market-data, wallet, sealing, paper-trade or deterministic ride systems with demo behaviour.",
+      "Do not implement the demo ride model, trail calls / forecasts, the +250 scoring, or the $-priced chart grid.",
+      "Do not reveal the identity of a mystery ride anywhere before the Report.",
+      "Do not add, change or bypass any game, wallet, data or scoring behaviour. This is a presentation layer only."
+    ],
+    "conventions": {
+      "bounds": "x/y/width/height unless otherwise stated; x is measured from the screen content edge and y from the top of the shadowed artboard.",
+      "auto": "intrinsic size; reproduce the stated padding, border, gap, typography and content rather than a guessed pixel height.",
+      "flow": "Screens are vertical flex/scroll layouts. Only Ride is a fixed, non-scrolling play surface.",
+      "absolute": "Use absolute positioning only where the source board explicitly uses layers, overlays, badges, map pins or pinned chrome.",
+      "token": "Colour, type, radius, shadow, motion and spacing values are defined in design-tokens.json; this file specifies structure, placement and exact copy.",
+      "copy": "Text in backticks is literal source copy. Values that the demo replaces at runtime are marked as bindings."
+    },
+    "cleaningLog": [
+      "Added gameplayGuardrails block and nonGoals (TH-01..TH-12).",
+      "Removed ride.forecast (trail calls) entirely. TH-01",
+      "Removed forecastFog, forecast and finish-toast layers. TH-01, TH-14",
+      "Removed \"0/2 calls\" from the score card. TH-01",
+      "Replaced ride interactions/demo constants with allowed-only interactions; added ride.endCard. TH-02, TH-05, TH-06, TH-14",
+      "Home: torn state no longer reveals identity; nicknames and hand-picked mini tracks removed. TH-07, TH-10",
+      "Garage: added mystery variant, real-course map, risk chips, daily range lock. TH-07, TH-22, GAM-5",
+      "Report: Pocket $50 -> Paper buy via existing sheet; message/verdict/leaderboard/seal rules. TH-11, TH-12",
+      "Rewrote acceptanceChecklist (old items 4 and 5 required the toy ride and forecasts). TH-17",
+      "Deleted the demo course (prices, constants, Catmull-Rom mapping, $-grid) and the demo interaction model. They live only in the original bundle. TH-02, TH-03, TH-08",
+      "v2.1.1: owner decisions applied: sound approved, \"Seal\" naming, UI-only renames; no-wallet sheet content kept per AGENTS.md."
+    ]
+  },
+  "gameplayGuardrails": {
+    "authority": "If anything elsewhere in this bundle conflicts with this block, this block wins. Full text: GAMEPLAY-GUARDRAILS.md",
+    "protectedLayers": [
+      "app/src/main/java/app/tailride/game/**",
+      "app/src/main/java/app/tailride/wallet/**",
+      "app/src/main/java/app/tailride/data/**",
+      "app/src/main/java/app/tailride/core/**",
+      "tailride-proxy/**",
+      "Room schema and migrations",
+      "existing unit tests"
+    ],
+    "doNotPortFromDemo": [
+      "speed lerp (target 1 / .22, dt*3.4)",
+      "dist += speed*dt*24",
+      "score += speed*dt*150",
+      "combo = 1 + floor(score/700)",
+      "offset = min(dist/700,1)*3190",
+      "Catmull-Rom smoothing of closes",
+      "yFor(price)=210+(62.40-price)*3.2",
+      "DAY_GAP/CHART_W/RIDER_X/Y_START/PX_PER_DOLLAR/DAYS/MAX_OFFSET/FINISH_X/COURSE",
+      "trail calls (forecast cards, fog, timer, +250, calls counter, Called/Missed stamps)",
+      "finish toast \"Finished the trail / Ride it again\" as the only end state",
+      "?demo= and ?theme= hooks",
+      "all demo data (APEX-FIX, Apex Layer, 7xKX...AsU, 2.0 SOL, No. 014, leaderboard rows, token P&L, five stamp rows)"
+    ],
+    "physicsAndScoring": "The rider position, angle, airborne state, speed, combo, points, perfect landings, checkpoints, stall and end reason all come from RideSession / Physics / Tuning exactly as RideScreen.kt reads them today. Fixed-step 1/120 s simulation and the input log must stay untouched.",
+    "mysteryRules": {
+      "appliesWhen": "daily.mystery == true, or the ride was launched with mystery=true",
+      "hideUntilReport": [
+        "asset name",
+        "symbol/ticker",
+        "logo",
+        "live price",
+        "price grid labels",
+        "absolute dates if they identify the asset"
+      ],
+      "homeTicket": "Tearing the ticket may reveal route facts only (hazard count, camp count). It must NOT reveal the asset.",
+      "garage": "Show \"?\" avatar, \"Mystery track\", \"The reveal comes at the finish\". Stats strip and risk-chip policy follow the existing Garage.",
+      "ride": "HUD sign reads \"MYSTERY · {range}\". No price, no $ labels.",
+      "report": "First place the asset is named."
+    },
+    "rideRenderMustPreserve": [
+      "slope colouring: rising vs falling terrain segments are distinguished by colour AND direction ticks (as RideScreen.kt does today); the single cream trail line is NOT acceptable as the only cue",
+      "hazard rendering: cliff, pump/launch ramp, mud, chasm gap, boost, checkpoint flags",
+      "hazard callout pills for all six hazard kinds",
+      "combo pill, points, perfect-landing feedback, crash flash/shake (suppressed by Reduce motion)",
+      "Rookie-assist-saved banner",
+      "airborne / grounded / crashed rider poses driven by RiderSnapshot",
+      "terrain drawn from the same polyline the physics uses (no smoothing, no re-sampling)"
+    ],
+    "defaultsThatMustNotChange": [
+      "Reduce motion default = off",
+      "Appearance default = \"light\"; stored values stay \"light\" | \"dark\" | \"system\" (Day = light, Dusk = dark)",
+      "Rookie assist default = on"
+    ],
+    "paperBuy": "Must open the existing PaperBuySheet (amount, live price, wallet requirement, disclaimer, optional Devnet memo). The word \"paper\" must be visible on the trigger.",
+    "seal": "Never simulate a signature. Sealed state only after the proxy confirms.",
+    "attribution": "Official CoinGecko lockup/link on every screen that shows market data (including Journal). GeckoTerminal wherever on-chain data is shown, including the share card.",
+    "sound": {
+      "status": "APPROVED by owner",
+      "rule": "Effects only, no music. Play pre-rendered WAVs from assets/sounds/rendered via SoundPool. Trigger from UI-layer event handlers or by reading RideSession fields in the existing HUD update, never inside stepFixed and never from game/. Edge-triggered only. Audio must never block signing, sealing, saving or ride completion.",
+      "setting": "One new boolean `sound_enabled` (default true) in SettingsDataStore with ViewModel plumbing is the ONLY permitted change under data/. Nothing else under data/ may change.",
+      "defaultsStillUnchanged": "Reduce motion remains default off."
+    },
+    "naming": {
+      "seal": "Use \"Seal\" everywhere (README/code term): \"Seal this ride\", \"Connect to seal\", \"Sealed\". \"Pin to log\" is retired.",
+      "uiOnlyRenames": "Training wheels = Rookie assist; camps = checkpoints. UI strings only; code identifiers and stored keys are unchanged."
+    },
+    "noWalletSheet": "Keep the existing no-wallet content required by AGENTS.md: install an MWA-compatible Solana wallet; for testing install Mock MWA Wallet; set a screen-lock PIN on the emulator; return and tap Connect."
+  },
+  "reviewBoard": {
+    "shipped": false,
+    "note": "The HTML file is a review board containing six phone frames. Only the contents of each .screen are product source of truth. The harness, .phone border, .statusbar, theme toolbar and sound/fun kits are review chrome.",
+    "body": {
+      "padding": "40px 24px 90px",
+      "maxWidth": "1080px",
+      "background": "page",
+      "color": "ink"
+    },
+    "harness": {
+      "h1Size": 64,
+      "h1Note": "Harness title and 'polish pass' annotation; do not ship.",
+      "paragraphSize": 13,
+      "controlsMarginTop": 18,
+      "kitMarginTop": 14
+    },
+    "frames": {
+      "display": "flex",
+      "wrap": true,
+      "gap": 40,
+      "justify": "center",
+      "align": "flex-start",
+      "frameWidth": 390,
+      "labelSize": 10,
+      "labelLetterSpacing": "0.14em",
+      "labelMarginBottom": 10
+    },
+    "phone": {
+      "width": 390,
+      "height": 844,
+      "border": "2px solid lineStrong",
+      "radius": 34,
+      "background": "surf2",
+      "overflow": "hidden",
+      "shadow": "0 30px 70px shadow2, 6px 6px 0 shadow",
+      "display": "flex",
+      "direction": "column"
+    },
+    "statusBar": {
+      "height": 32,
+      "padding": "0 22px",
+      "fontSize": 10,
+      "weight": 600,
+      "time": "9:41",
+      "rightGap": 8,
+      "signalBars": {
+        "count": 4,
+        "barWidth": 3,
+        "gap": 2,
+        "heights": [
+          4,
+          6,
+          8,
+          10
+        ],
+        "radius": 1
+      },
+      "battery": {
+        "width": 18,
+        "height": 9,
+        "border": "1.5px solid currentColor",
+        "radius": 3,
+        "fillInset": "1.5px 6px 1.5px 1.5px"
+      }
+    },
+    "screen": {
+      "height": 808,
+      "padding": "4px 16px 0",
+      "display": "flex",
+      "direction": "column",
+      "gap": 13,
+      "overflowY": "auto",
+      "scrollbar": "hidden"
+    },
+    "frameLabels": [
+      "01 · Home / Trailhead",
+      "02 · Garage / Base camp",
+      "03 · Ride / On trail · playable",
+      "04 · Report / Postcard",
+      "05 · My rides / Passport",
+      "06 · About / Field guide"
+    ]
+  },
+  "appShell": {
+    "artboard": {
+      "width": 390,
+      "height": 844,
+      "contentBox": "386×840 after the review border",
+      "statusBarHeight": 32,
+      "screenHeight": 808,
+      "screenPadding": "4px 16px 0",
+      "screenGap": 13
+    },
+    "production": {
+      "edgeToEdge": true,
+      "systemInsets": "Use WindowInsets for status bar and navigation bar; do not draw the fake 9:41 bar.",
+      "horizontalPadding": 16,
+      "topContentPadding": "systemTop + 4dp",
+      "bottomChrome": "Pin per-screen bottom chrome using navigation-bar insets. The dock spans the full width by cancelling the 16dp horizontal screen padding."
+    },
+    "screenOrder": [
+      "home",
+      "garage",
+      "ride",
+      "report",
+      "journal",
+      "about"
+    ],
+    "chromeByScreen": {
+      "home": {
+        "dock": true,
+        "activeDockItem": "Trailhead",
+        "attributionAfterDock": true,
+        "attribution": "left CoinGecko · market data; right Devnet"
+      },
+      "garage": {
+        "dock": false,
+        "attribution": "left CoinGecko · market data; right No real money"
+      },
+      "ride": {
+        "dock": false,
+        "rideFooter": true,
+        "rideFooterCopy": "left CoinGecko · daily closes; right Devnet"
+      },
+      "report": {
+        "dock": false,
+        "attribution": "left CoinGecko · GeckoTerminal; right Devnet"
+      },
+      "journal": {
+        "dock": true,
+        "activeDockItem": "Journal",
+        "attributionAfterDock": true,
+        "attribution": "left CoinGecko · market data; right Devnet"
+      },
+      "about": {
+        "order": "fine print, attribution, dock",
+        "dock": true,
+        "activeDockItem": "Guide",
+        "goColor": "sky",
+        "attribution": "left CoinGecko; right GeckoTerminal"
+      }
+    },
+    "theme": {
+      "rootAttribute": "data-theme",
+      "values": [
+        "day",
+        "dusk"
+      ],
+      "default": "day",
+      "storageKey": "tr-theme",
+      "preferenceValues": [
+        "day",
+        "dusk",
+        "system"
+      ],
+      "systemQuery": "(prefers-color-scheme: dark)",
+      "runtime": "Resolve system to day/dusk before writing data-theme; the About chips remember the preference, not the resolved value."
+    }
+  },
+  "sharedComponents": {
+    "appHeader": {
+      "selector": ".app-head",
+      "layout": {
+        "padding": "4px 2px 2px",
+        "display": "flex",
+        "justify": "space-between",
+        "align": "center"
+      },
+      "brand": {
+        "display": "flex",
+        "align": "center",
+        "gap": 9,
+        "mark": {
+          "width": 34,
+          "height": 34,
+          "radius": "50%",
+          "border": "2px solid lineStrong",
+          "background": "sun",
+          "glyph": "▲",
+          "glyphSize": 12,
+          "glyphColor": "#1f3b2c"
+        },
+        "title": {
+          "font": "display",
+          "size": 20,
+          "weight": 800,
+          "letterSpacing": "-0.02em"
+        },
+        "tagline": {
+          "display": "block",
+          "size": 8,
+          "weight": 600,
+          "letterSpacing": "0.14em",
+          "transform": "uppercase",
+          "color": "ink2"
+        }
+      },
+      "walletChip": {
+        "display": "flex",
+        "align": "center",
+        "gap": 5,
+        "fontSize": 9,
+        "weight": 600,
+        "border": "1.5px solid lineStrong",
+        "radius": 20,
+        "padding": "6px 9px",
+        "background": "surf",
+        "dot": {
+          "width": 6,
+          "height": 6,
+          "radius": "50%",
+          "background": "moss"
+        },
+        "label": "7xKX…AsU"
+      },
+      "usage": {
+        "home": {
+          "markTone": "sun",
+          "brand": "tailride",
+          "brandCase": "lowercase",
+          "tagline": "Pick a trail",
+          "walletChip": "7xKX…AsU"
+        },
+        "journal": {
+          "markTone": "clay",
+          "brand": "Journal",
+          "tagline": "Every trail you've taken",
+          "walletChip": null
+        },
+        "garage": {
+          "replacement": "pageHeader instead of appHeader",
+          "walletChip": "7xKX…AsU"
+        },
+        "about": {
+          "appHeader": null,
+          "note": "About starts with the guide hero; no wordmark header."
+        }
+      }
+    },
+    "pageHeader": {
+      "selector": ".page-head",
+      "layout": {
+        "display": "flex",
+        "align": "center",
+        "gap": 10
+      },
+      "back": {
+        "width": 36,
+        "height": 36,
+        "radius": "50%",
+        "border": "2px solid lineStrong",
+        "background": "surf",
+        "fontSize": 15,
+        "color": "ink",
+        "glyph": "←"
+      },
+      "titleBlock": {
+        "flex": 1,
+        "title": {
+          "font": "display",
+          "size": 19,
+          "weight": 800
+        },
+        "sub": {
+          "size": 8,
+          "weight": 600,
+          "letterSpacing": "0.14em",
+          "transform": "uppercase",
+          "color": "ink2"
+        }
+      },
+      "usage": {
+        "garage": {
+          "title": "Base camp",
+          "sub": "Pack your ride",
+          "walletChip": "7xKX…AsU"
+        }
+      }
+    },
+    "card": {
+      "selector": ".card",
+      "background": "surf",
+      "border": "2px solid lineStrong",
+      "radius": 20,
+      "shadow": "3px 4px 0 shadow",
+      "note": "Trail cards override radius to 16; ticket and postcard keep radius 20; passport uses its own 18 radius."
+    },
+    "label": {
+      "selector": ".label",
+      "fontSize": 8,
+      "weight": 700,
+      "letterSpacing": "0.16em",
+      "transform": "uppercase",
+      "color": "ink2"
+    },
+    "buttons": {
+      "base": {
+        "selector": ".btn",
+        "display": "flex",
+        "align": "center",
+        "justify": "center",
+        "gap": 7,
+        "font": "body",
+        "weight": 700,
+        "fontSize": 12,
+        "letterSpacing": "0.02em",
+        "radius": 16,
+        "padding": 14,
+        "border": "2px solid lineStrong",
+        "shadow": "0 4px 0 lineStrong",
+        "active": "translateY(3px); shadow 0 1px 0 lineStrong",
+        "transition": "transform 80ms ease, box-shadow 80ms ease"
+      },
+      "primary": {
+        "selector": ".btn-primary",
+        "background": "sun",
+        "color": "#1f3b2c"
+      },
+      "forest": {
+        "selector": ".btn-forest",
+        "background": "btnDarkBg",
+        "color": "btnDarkInk",
+        "shadow": "0 4px 0 forest",
+        "duskShadow": "0 4px 0 #5d6a52"
+      },
+      "clay": {
+        "selector": ".btn-clay",
+        "background": "clay",
+        "color": "btnClayInk",
+        "shadow": "0 4px 0 #7c3320"
+      },
+      "ghost": {
+        "selector": ".btn-ghost",
+        "background": "transparent",
+        "shadow": "none",
+        "borderStyle": "dashed",
+        "color": "ink"
+      },
+      "compact": {
+        "padding": 11,
+        "note": "Ticket action row and Report actions use padding 11px."
+      },
+      "usage": {
+        "home": "Reveal & ride = forest; primary action is deliberately forest, not sun.",
+        "garage": "⛰ Head out = primary, full width.",
+        "report": "Seal this ride = forest; Paper buy = ghost; ↻ Ride it again = primary, full width.",
+        "ride": "↻ Ride it again inside toast = small dark pill, not .btn."
+      }
+    },
+    "sticker": {
+      "selector": ".sticker",
+      "display": "inline-flex",
+      "align": "center",
+      "gap": 5,
+      "fontSize": 8,
+      "weight": 700,
+      "letterSpacing": "0.08em",
+      "transform": "uppercase",
+      "padding": "5px 8px",
+      "border": "1.5px solid lineStrong",
+      "radius": 4,
+      "background": "surf",
+      "rotate": -2,
+      "usage": {
+        "garageVolatile": "Volatile with color clay and border clay"
+      }
+    },
+    "verdictStamp": {
+      "selector": ".verdict-stamp",
+      "display": "inline-flex",
+      "align": "center",
+      "gap": 5,
+      "fontSize": 8,
+      "weight": 800,
+      "letterSpacing": "0.1em",
+      "transform": "uppercase",
+      "color": "clay",
+      "border": "2px solid clay",
+      "radius": 4,
+      "padding": "5px 8px",
+      "rotate": -2,
+      "usage": "Report badge row: Cliff diver"
+    },
+    "sealSticker": {
+      "selector": ".seal-sticker",
+      "position": "absolute",
+      "right": 14,
+      "bottom": 84,
+      "fontSize": 9,
+      "weight": 800,
+      "letterSpacing": "0.14em",
+      "transform": "uppercase",
+      "color": "clay",
+      "border": "2px solid clay",
+      "radius": 4,
+      "padding": "4px 7px",
+      "background": "surf",
+      "rotate": -9,
+      "hiddenScale": 0,
+      "shownScale": 1,
+      "copy": "Sealed"
+    },
+    "revealStamp": {
+      "selector": ".reveal-stamp",
+      "position": "absolute",
+      "right": 12,
+      "top": 44,
+      "fontSize": 8,
+      "weight": 800,
+      "letterSpacing": "0.14em",
+      "transform": "uppercase",
+      "color": "clay",
+      "border": "2px solid clay",
+      "radius": 4,
+      "padding": "4px 7px",
+      "rotate": 8,
+      "hiddenScale": 0,
+      "shownScale": 1,
+      "copy": "Revealed"
+    },
+    "search": {
+      "selector": ".search",
+      "layout": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "border": "2px solid lineStrong",
+        "radius": 16,
+        "background": "surf",
+        "padding": "11px 13px",
+        "shadow": "2px 3px 0 shadow"
+      },
+      "magnifier": {
+        "width": 13,
+        "height": 13,
+        "border": "2px solid ink",
+        "radius": "50%",
+        "handle": "2×5px at left 10 top 9, rotate -45deg"
+      },
+      "placeholder": {
+        "fontSize": 11,
+        "weight": 500,
+        "color": "ink2",
+        "copy": "Find your trail: coins, tokens, stocks…"
+      },
+      "interaction": "Demo only plays blip; production opens the asset search/selection flow."
+    },
+    "dock": {
+      "selector": ".dock",
+      "layout": {
+        "marginTop": "auto",
+        "marginLeft": -16,
+        "marginRight": -16,
+        "padding": "9px 14px 14px",
+        "background": "dock",
+        "borderTop": "3px solid lineStrong",
+        "display": "flex",
+        "justify": "space-around",
+        "align": "center",
+        "radius": "22px 22px 0 0",
+        "intrinsicHeightApprox": 60
+      },
+      "item": {
+        "display": "flex",
+        "direction": "column",
+        "align": "center",
+        "gap": 3,
+        "fontSize": 8,
+        "weight": 600,
+        "letterSpacing": "0.06em",
+        "color": "dockInk",
+        "width": 64,
+        "activeColor": "dockOn"
+      },
+      "icon": {
+        "width": 24,
+        "height": 24,
+        "radius": 8,
+        "border": "1.5px solid currentColor",
+        "svg": "15×15",
+        "display": "grid; place-items:center"
+      },
+      "go": {
+        "width": 52,
+        "height": 52,
+        "radius": "50%",
+        "background": "sun",
+        "border": "2px solid #10241a",
+        "color": "#1f3b2c",
+        "fontSize": 9,
+        "weight": 800,
+        "marginTop": -26,
+        "shadow": "0 3px 0 #10241a",
+        "text": "GO",
+        "aboutVariant": "background sky"
+      },
+      "order": [
+        "Trailhead",
+        "Journal",
+        "GO",
+        "Wallet",
+        "Guide"
+      ],
+      "icons": {
+        "Trailhead": "i-home",
+        "Journal": "i-journal",
+        "Wallet": "i-wallet",
+        "Guide": "i-guide"
+      },
+      "active": {
+        "home": "Trailhead",
+        "journal": "Journal",
+        "about": "Guide"
+      },
+      "production": "Pin to the bottom of each dock screen. Span the full width by extending 16dp past both screen edges; do not keep the dock inside the 16dp content padding."
+    },
+    "attribution": {
+      "selector": ".attr",
+      "layout": {
+        "display": "flex",
+        "justify": "space-between",
+        "align": "center",
+        "padding": "8px 2px 10px",
+        "fontSize": 8,
+        "weight": 600,
+        "letterSpacing": "0.06em",
+        "transform": "uppercase",
+        "color": "ink2"
+      },
+      "brand": {
+        "color": "ink",
+        "weight": 700
+      },
+      "copyByScreen": {
+        "home": {
+          "left": "CoinGecko · market data",
+          "right": "Devnet"
+        },
+        "garage": {
+          "left": "CoinGecko · market data",
+          "right": "No real money"
+        },
+        "report": {
+          "left": "CoinGecko · GeckoTerminal",
+          "right": "Devnet"
+        },
+        "journal": {
+          "left": "CoinGecko · market data",
+          "right": "Devnet"
+        },
+        "about": {
+          "left": "CoinGecko",
+          "right": "GeckoTerminal"
+        }
+      },
+      "production": "Use the real attribution lockups/links required by the product; preserve the exact text and ordering shown here when a dock is present."
+    },
+    "routeChips": {
+      "selector": ".route-chips",
+      "layout": {
+        "display": "flex",
+        "gap": 6
+      },
+      "chip": {
+        "flex": 1,
+        "textAlign": "center",
+        "fontSize": 9,
+        "weight": 700,
+        "padding": "8px 0",
+        "radius": 10,
+        "border": "1.5px solid lineStrong",
+        "color": "ink",
+        "background": "surf",
+        "activeBackground": "chipOnBg",
+        "activeColor": "chipOnInk"
+      },
+      "values": [
+        "7D",
+        "30D",
+        "90D",
+        "1Y",
+        "MAX"
+      ],
+      "active": "30D"
+    },
+    "toggle": {
+      "selector": ".toggle-s",
+      "width": 40,
+      "height": 23,
+      "radius": 20,
+      "background": "sun",
+      "border": "2px solid lineStrong",
+      "knob": {
+        "width": 15,
+        "height": 15,
+        "radius": "50%",
+        "background": "forest",
+        "right": 2,
+        "top": 2
+      },
+      "off": {
+        "background": "line",
+        "knobRight": 19,
+        "knobBackground": "ink2"
+      },
+      "semantics": "role=switch; aria-checked reflects on/off; production must add a 44dp touch target."
+    },
+    "mapBox": {
+      "selector": ".map-box",
+      "position": "relative",
+      "overflow": "hidden",
+      "radius": 14,
+      "border": "2px dashed dashSoft",
+      "background": "surf3",
+      "grain": {
+        "image": "radial-gradient(grain 1px, transparent 1px)",
+        "size": "14px 14px"
+      },
+      "track": {
+        "asset": "track.svg (symbol #track)",
+        "viewBox": "0 0 320 100",
+        "preserveAspectRatio": "none",
+        "color": "mapInk",
+        "position": "absolute inset 0",
+        "width": "100%",
+        "height": "100%"
+      },
+      "marker": {
+        "selector": ".marker-x",
+        "width": 20,
+        "height": 20,
+        "strokes": "two 2.5×20px clay bars, left 9 top 0, rotated ±45deg, radius 2",
+        "reportOverride": "container 14×14; the pseudo strokes remain 20px tall with left 9, so the X renders larger than its 14px box in the source. Preserve or normalize deliberately."
+      },
+      "flag": {
+        "width": 3,
+        "height": 14,
+        "background": "lineStrong",
+        "pennant": "9×6 clay triangle at left 3 top 0"
+      },
+      "campfire": {
+        "width": 12,
+        "height": 12,
+        "logs": "two 8×2.5 lineStrong bars rotated ±24deg at the bottom",
+        "flame": "7×9 gradient sun→clay at left 2.5 bottom 1.5; flicker 1.1s"
+      },
+      "youDot": {
+        "width": 8,
+        "height": 8,
+        "radius": "50%",
+        "background": "clay",
+        "border": "1.5px solid lineStrong",
+        "halo": "inset -5px, 1.5px clay border, opacity .5, pulse 1.8s"
+      },
+      "labels": {
+        "garageNote": {
+          "copy": "5 hazards · 4 camps",
+          "position": "absolute right 9 bottom 6",
+          "font": "hand",
+          "size": 15,
+          "color": "handInk"
+        }
+      }
+    },
+    "guideRow": {
+      "selector": ".guide-row",
+      "layout": {
+        "display": "flex",
+        "align": "center",
+        "justify": "space-between",
+        "padding": "9px 2px",
+        "borderBottom": "1.5px dashed line",
+        "gap": 10
+      },
+      "title": {
+        "font": "display",
+        "size": 13
+      },
+      "sub": {
+        "display": "block",
+        "size": 8,
+        "color": "ink2",
+        "marginTop": 1
+      },
+      "right": {
+        "fontSize": 9,
+        "weight": 700,
+        "color": "clay",
+        "whiteSpace": "nowrap"
+      },
+      "lastRow": "border-bottom:0",
+      "cardPadding": "2px 12px"
+    },
+    "stickyNote": {
+      "selector": ".sticky-note",
+      "padding": "9px 10px",
+      "radius": "4px 12px 4px 12px",
+      "border": "1.5px solid dashSoft",
+      "backgrounds": [
+        "sticky1",
+        "sticky2",
+        "sticky3",
+        "sticky4"
+      ],
+      "rotations": [
+        0,
+        0.6,
+        -0.7,
+        0.4
+      ],
+      "k": {
+        "size": 7,
+        "weight": 700,
+        "letterSpacing": "0.1em",
+        "transform": "uppercase",
+        "color": "ink2"
+      },
+      "v": {
+        "font": "display",
+        "size": 18,
+        "weight": 800,
+        "color": "ink",
+        "marginTop": 2
+      },
+      "s": {
+        "size": 7,
+        "color": "ink2",
+        "marginTop": 1
+      }
+    },
+    "stampCard": {
+      "selector": ".stamp-card",
+      "border": "1.5px dashed passportLine",
+      "radius": 9,
+      "padding": "7px 8px",
+      "position": "relative",
+      "active": "scale(.96)",
+      "st": {
+        "font": "display",
+        "size": 11,
+        "weight": 800,
+        "color": "sun"
+      },
+      "status": {
+        "sourceMarkup": "<small> is a sibling of .st",
+        "expectedStyle": "7px/600/0.08em uppercase passportMut, margin-top 1",
+        "sourceBug": "The selector .stamp-card .st small never matches the sibling. The literal render inherits roughly 12.8px body text. Implement the intended 7px style and keep this discrepancy documented."
+      },
+      "pc": {
+        "font": "display",
+        "size": 16,
+        "weight": 800,
+        "marginTop": 4
+      },
+      "dt": {
+        "size": 7,
+        "color": "passportDim",
+        "marginTop": 1
+      },
+      "sealed": {
+        "content": "SEALED",
+        "position": "absolute right 5 top 5",
+        "size": 6,
+        "weight": 800,
+        "letterSpacing": "0.08em",
+        "color": "#1f3b2c",
+        "background": "sun",
+        "padding": "2px 4px",
+        "radius": 3,
+        "rotate": 6
+      },
+      "stamped": "stampin 300ms cubic-bezier(.34,1.56,.64,1)"
+    },
+    "summaryPill": {
+      "selector": ".summary-pill",
+      "flex": 1,
+      "border": "2px solid lineStrong",
+      "radius": 12,
+      "background": "surf",
+      "padding": 8,
+      "textAlign": "center",
+      "v": {
+        "font": "display",
+        "size": 18,
+        "weight": 800,
+        "color": "ink"
+      },
+      "k": {
+        "size": 7,
+        "weight": 700,
+        "letterSpacing": "0.1em",
+        "transform": "uppercase",
+        "color": "ink2"
+      }
+    },
+    "tokenCard": {
+      "selector": ".token-card",
+      "layout": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "padding": "9px 10px",
+        "borderBottom": "1.5px dashed line"
+      },
+      "last": "border-bottom:0",
+      "icon": {
+        "width": 26,
+        "height": 26,
+        "radius": "50%",
+        "background": "sun",
+        "border": "1.5px solid lineStrong",
+        "fontSize": 8,
+        "weight": 800,
+        "color": "#1f3b2c"
+      },
+      "name": {
+        "font": "display",
+        "size": 11,
+        "weight": 700
+      },
+      "sub": {
+        "size": 7,
+        "color": "ink2",
+        "weight": 600
+      },
+      "pl": {
+        "fontSize": 10,
+        "weight": 800,
+        "color": "moss"
+      }
+    },
+    "fieldNote": {
+      "selector": ".field-note",
+      "border": "1.5px solid lineStrong",
+      "radius": 10,
+      "padding": "7px 7px 6px",
+      "background": "surf3",
+      "k": {
+        "size": 7,
+        "weight": 700,
+        "letterSpacing": "0.1em",
+        "transform": "uppercase",
+        "color": "ink2"
+      },
+      "v": {
+        "font": "display",
+        "size": 15,
+        "weight": 800,
+        "marginTop": 2
+      }
+    },
+    "logRow": {
+      "selector": ".log-row",
+      "layout": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "padding": "6px 0",
+        "borderBottom": "1.5px dashed line",
+        "fontSize": 10
+      },
+      "last": "border-bottom:0",
+      "rank": {
+        "font": "display",
+        "size": 11,
+        "weight": 800,
+        "width": 16,
+        "color": "clay"
+      },
+      "address": {
+        "flex": 1,
+        "size": 9,
+        "color": "ink2",
+        "weight": 600
+      },
+      "points": {
+        "size": 9,
+        "weight": 700
+      },
+      "you": {
+        "background": "surf2",
+        "radius": 6,
+        "paddingLeft": 5,
+        "paddingRight": 5
+      }
+    },
+    "pocketChip": {
+      "selector": ".pocket-chip",
+      "display": "none",
+      "shownDisplay": "flex",
+      "align": "center",
+      "gap": 6,
+      "fontSize": 9,
+      "weight": 700,
+      "color": "moss",
+      "border": "1.5px dashed dashSoft",
+      "radius": 10,
+      "padding": "7px 10px",
+      "copy": "🪙 {SYMBOL} · ${amount} paper position saved locally"
+    },
+    "finePrint": {
+      "selector": ".fine",
+      "fontSize": 8,
+      "color": "ink2",
+      "textAlign": "center",
+      "lineHeight": 1.6
+    },
+    "appearanceChips": {
+      "selector": ".appearance-c",
+      "layout": "flex; gap 5px",
+      "chip": {
+        "fontSize": 8,
+        "weight": 700,
+        "border": "1.5px solid lineStrong",
+        "radius": 10,
+        "padding": "4px 7px",
+        "color": "ink2"
+      },
+      "active": {
+        "background": "chipOnBg",
+        "color": "chipOnInk"
+      },
+      "values": [
+        "Day",
+        "Dusk",
+        "System"
+      ]
+    },
+    "garageToast": {
+      "selector": ".garage-toast",
+      "position": "fixed",
+      "left": "50%",
+      "bottom": 26,
+      "transformHidden": "translateX(-50%) translateY(16px)",
+      "transformShown": "translateX(-50%) translateY(0)",
+      "background": "forest",
+      "color": "surf",
+      "fontSize": 11,
+      "weight": 600,
+      "padding": "9px 14px",
+      "radius": 20,
+      "border": "1.5px solid lineStrong",
+      "zIndex": 50,
+      "copy": "Route packed. Scroll to the Ride screen.",
+      "demoOnly": true
+    },
+    "riderSprite": {
+      "asset": "assets/sprites/rider-sprite.css",
+      "preview": "assets/sprites/rider-sprite.html",
+      "size": "58×46",
+      "note": "Seven CSS parts: scarf, helmet, torso, leg, board, two wheels. Use the exported CSS/DOM, not a raster image."
+    }
+  },
+  "screens": [
+    {
+      "id": "home",
+      "order": 1,
+      "label": "01 · Home / Trailhead",
+      "role": "Daily teaser and entry point",
+      "background": "page",
+      "scroll": true,
+      "dock": true,
+      "activeDockItem": "Trailhead",
+      "children": [
+        {
+          "type": "appHeader",
+          "markTone": "sun",
+          "brand": "tailride",
+          "tagline": "Pick a trail",
+          "walletChip": "7xKX…AsU"
+        },
+        {
+          "type": "ticket",
+          "selector": ".card.ticket",
+          "layout": {
+            "background": "linear-gradient(150deg, ticket1 0%, ticket2 100%)",
+            "position": "relative",
+            "overflow": "hidden"
+          },
+          "top": {
+            "transition": "transform 500ms cubic-bezier(.34,1.56,.64,1)",
+            "tornTransform": "translateY(-5px) rotate(-0.7deg)"
+          },
+          "strip": {
+            "display": "flex",
+            "justify": "space-between",
+            "align": "center",
+            "padding": "11px 14px 4px",
+            "badge": {
+              "copy": "Today's expedition",
+              "fontSize": 8,
+              "weight": 800,
+              "letterSpacing": "0.14em",
+              "transform": "uppercase",
+              "background": "clay",
+              "color": "#fff4ea",
+              "padding": "5px 8px",
+              "radius": 4
+            },
+            "label": "No. 014",
+            "labelProductionRule": "No data field exists for an edition number. Omit, or derive from the daily date only if the owner approves. (TH-24)"
+          },
+          "headline": {
+            "lines": [
+              "Mystery ride,",
+              "30 days."
+            ],
+            "emphasisLine": "30 days.",
+            "font": "display",
+            "size": 29,
+            "weight": 800,
+            "lineHeight": 1,
+            "letterSpacing": "-0.03em",
+            "padding": "4px 14px 0",
+            "color": "ink",
+            "emColor": "clay"
+          },
+          "sub": {
+            "copy": "No ticker. The reveal comes at the finish.",
+            "size": 10,
+            "color": "ink2",
+            "padding": "6px 14px 0",
+            "weight": 500
+          },
+          "art": {
+            "height": 100,
+            "position": "relative",
+            "marginTop": 4,
+            "color": "ticketHill",
+            "sun": {
+              "position": "absolute",
+              "right": 26,
+              "top": 10,
+              "width": 30,
+              "height": 30,
+              "radius": "50%",
+              "background": "sun",
+              "border": "2px solid lineStrong"
+            },
+            "ridge": {
+              "asset": "ridge-soft.svg (symbol #ridge-soft)",
+              "viewBox": "0 0 320 100",
+              "preserveAspectRatio": "none",
+              "position": "absolute",
+              "left": 0,
+              "right": 0,
+              "bottom": 0,
+              "height": 62,
+              "width": "100%"
+            },
+            "rider": {
+              "component": "riderSprite",
+              "position": "absolute",
+              "left": "32%",
+              "bottom": 16,
+              "scale": 0.9
+            }
+          },
+          "revealStamp": {
+            "component": "revealStamp",
+            "hidden": true
+          },
+          "perforation": {
+            "borderTop": "2px dashed dashSoft",
+            "margin": "2px 10px",
+            "tornBorderColor": "clay",
+            "notches": {
+              "width": 16,
+              "height": 16,
+              "radius": "50%",
+              "background": "surf2",
+              "border": "2px solid lineStrong",
+              "top": -9,
+              "left": -19,
+              "right": -19
+            }
+          },
+          "actions": {
+            "layout": {
+              "display": "flex",
+              "align": "center",
+              "gap": 8,
+              "padding": "10px 12px 8px"
+            },
+            "button": {
+              "variant": "forest",
+              "copy": "Reveal & ride",
+              "flex": 1,
+              "padding": 11
+            },
+            "streak": {
+              "font": "hand",
+              "size": 16,
+              "color": "ink",
+              "lineHeight": 1,
+              "rotate": -3,
+              "paddingLeft": 6,
+              "copy": "6 days",
+              "small": {
+                "copy": "streak",
+                "font": "body",
+                "size": 7,
+                "weight": 700,
+                "letterSpacing": "0.1em",
+                "transform": "uppercase",
+                "color": "ink2"
+              },
+              "flame": {
+                "position": "absolute",
+                "left": -8,
+                "top": 2,
+                "width": 9,
+                "height": 13,
+                "background": "linear-gradient(180deg, sun, clay)",
+                "radius": "50% 50% 50% 50% / 62% 62% 38% 38%",
+                "animation": "flicker 1.1s ease-in-out infinite"
+              }
+            }
+          },
+          "barcode": {
+            "height": 16,
+            "margin": "0 12px 10px",
+            "background": "repeating-linear-gradient(90deg, ink 0 2px, transparent 2px 3px, ink 3px 4px, transparent 4px 7px, ink 7px 9px, transparent 9px 10px)",
+            "opacity": 0.5,
+            "radius": 2
+          },
+          "states": {
+            "default": {
+              "badge": "Today's expedition",
+              "headline": [
+                "Mystery ride,",
+                "30 days."
+              ],
+              "sub": "No ticker. The reveal comes at the finish.",
+              "button": "Reveal & ride",
+              "revealStampVisible": false
+            },
+            "torn": {
+              "trigger": "Ticket tap",
+              "mystery": {
+                "badge": "Trail opened",
+                "headline": [
+                  "Mystery ride,",
+                  "30 days."
+                ],
+                "sub": "{hazards} hazards · {camps} camps",
+                "button": "Head out",
+                "revealStampVisible": true,
+                "revealStampCopy": "Opened",
+                "ticketTopTransform": "translateY(-5px) rotate(-0.7deg)",
+                "perfBorder": "clay",
+                "pressAgain": "Navigate to Garage (daily range fixed)."
+              },
+              "named": {
+                "note": "daily.mystery == false: the asset is already public, so the ticket shows its real name from the start. Tear is pure ritual.",
+                "badge": "Trail opened",
+                "headline": [
+                  "{assetName},",
+                  "{range}."
+                ],
+                "sub": "{hazards} hazards · {camps} camps",
+                "button": "Head out"
+              },
+              "rule": "Identity is never revealed on Home for a mystery ride. The old copy (\"Apex Layer\", \"Riding APEX-FIX\", \"volatile route\") is removed. (TH-07)"
+            }
+          },
+          "demoAudio": [
+            "tear at tap",
+            "chime at +220ms",
+            "whoosh on repeat tap"
+          ],
+          "bindings": {
+            "badge": "selectedCourse or daily teaser state",
+            "headline": "featured course name + selected range",
+            "sub": "hazard/camp/volatility summary for the featured course",
+            "streak": "saved daily streak",
+            "button": "Reveal action"
+          }
+        },
+        {
+          "type": "search",
+          "component": "search"
+        },
+        {
+          "type": "sectionHead",
+          "layout": {
+            "display": "flex",
+            "align": "center",
+            "justify": "space-between"
+          },
+          "label": {
+            "copy": "Trail markers",
+            "letterSpacing": "0.18em"
+          },
+          "right": {
+            "font": "hand",
+            "size": 17,
+            "color": "handInk",
+            "copy": "fresh today →"
+          }
+        },
+        {
+          "type": "trailRow",
+          "layout": {
+            "display": "flex",
+            "gap": 10,
+            "overflow": "hidden"
+          },
+          "cards": [
+            {
+              "selector": ".card.trail-card",
+              "flex": 1,
+              "padding": 10,
+              "gap": 6,
+              "radius": 16,
+              "active": "scale(.98)",
+              "mini": {
+                "height": 42,
+                "radius": 9,
+                "background": "surf2",
+                "color": "mapInk",
+                "asset": "track-up.svg (symbol #track-up)"
+              },
+              "title": {
+                "copy": "Steady Climber",
+                "font": "display",
+                "size": 12,
+                "weight": 700,
+                "singleLineEllipsis": true
+              },
+              "detail": {
+                "copy": "CLMB · Coin",
+                "size": 8,
+                "weight": 600,
+                "letterSpacing": "0.05em",
+                "transform": "uppercase",
+                "color": "ink2"
+              },
+              "go": {
+                "copy": "Explore →",
+                "size": 9,
+                "weight": 700,
+                "color": "clay"
+              }
+            },
+            {
+              "selector": ".card.trail-card",
+              "flex": 1,
+              "padding": 10,
+              "gap": 6,
+              "radius": 16,
+              "active": "scale(.98)",
+              "mini": {
+                "height": 42,
+                "radius": 9,
+                "background": "surf2",
+                "color": "clay",
+                "asset": "track-dip.svg (symbol #track-dip)"
+              },
+              "title": {
+                "copy": "Calm Gold",
+                "font": "display",
+                "size": 12,
+                "weight": 700,
+                "singleLineEllipsis": true
+              },
+              "detail": {
+                "copy": "GOLD · Commodity",
+                "size": 8,
+                "weight": 600,
+                "letterSpacing": "0.05em",
+                "transform": "uppercase",
+                "color": "ink2"
+              },
+              "go": {
+                "copy": "Explore →",
+                "size": 9,
+                "weight": 700,
+                "color": "clay"
+              }
+            }
+          ],
+          "demoAudio": "blip on card tap",
+          "productionRule": "Real featured assets only: real name, symbol, kind. The mini track must be the real course shape or a neutral track.svg. Never imply a performance claim (no \"Steady Climber\"/\"Calm Gold\" nicknames, no up/dip icon chosen by hand). (TH-10)"
+        },
+        {
+          "type": "dock",
+          "component": "dock",
+          "active": "Trailhead"
+        },
+        {
+          "type": "attribution",
+          "component": "attribution",
+          "screen": "home"
+        }
+      ]
+    },
+    {
+      "id": "garage",
+      "order": 2,
+      "label": "02 · Garage / Base camp",
+      "role": "Course preview and ride setup",
+      "background": "page",
+      "scroll": true,
+      "dock": false,
+      "children": [
+        {
+          "type": "pageHeader",
+          "back": "←",
+          "title": "Base camp",
+          "sub": "Pack your ride",
+          "walletChip": "7xKX…AsU"
+        },
+        {
+          "type": "campHero",
+          "selector": ".card.camp-hero",
+          "padding": 12,
+          "campId": {
+            "display": "flex",
+            "align": "center",
+            "gap": 10,
+            "marginBottom": 9,
+            "avatar": {
+              "width": 40,
+              "height": 40,
+              "radius": 13,
+              "background": "clay",
+              "color": "#fff4ea",
+              "font": "display",
+              "size": 14,
+              "weight": 800,
+              "border": "2px solid lineStrong",
+              "copy": "AX"
+            },
+            "name": {
+              "copy": "Apex Layer",
+              "font": "display",
+              "size": 15
+            },
+            "sub": {
+              "copy": "APEX-FIX is your trail",
+              "size": 8,
+              "weight": 600,
+              "letterSpacing": "0.08em",
+              "transform": "uppercase",
+              "color": "ink2"
+            },
+            "sticker": {
+              "copy": "Volatile",
+              "color": "clay",
+              "borderColor": "clay"
+            }
+          },
+          "map": {
+            "height": 128,
+            "marker": {
+              "left": "24%",
+              "top": "26%"
+            },
+            "verticalRule": {
+              "left": "58%",
+              "top": 0,
+              "bottom": 0,
+              "borderLeft": "2px dashed dashSoft"
+            },
+            "flags": [
+              {
+                "left": "40%",
+                "top": "34%"
+              },
+              {
+                "left": "72%",
+                "top": "46%"
+              }
+            ],
+            "campfire": {
+              "left": "70%",
+              "top": "52%"
+            },
+            "youDot": {
+              "left": "55%",
+              "top": "42%"
+            },
+            "note": {
+              "copy": "5 hazards · 4 camps",
+              "position": "absolute right 9 bottom 6",
+              "font": "hand",
+              "size": 15,
+              "color": "handInk"
+            }
+          },
+          "fieldNotes": {
+            "layout": {
+              "display": "grid",
+              "columns": "repeat(3, 1fr)",
+              "gap": 7,
+              "marginTop": 10
+            },
+            "notes": [
+              {
+                "k": "Return",
+                "v": "−12%",
+                "vColor": "clay"
+              },
+              {
+                "k": "Worst dip",
+                "v": "−34%",
+                "vColor": "clay"
+              },
+              {
+                "k": "Best move",
+                "v": "+8.4%",
+                "vColor": "moss"
+              }
+            ],
+            "note": "There is no separate return row; all three values sit inside the three-column field notes."
+          },
+          "bindings": {
+            "avatar": "asset symbol/ticker initials",
+            "name": "asset name",
+            "sub": "course ticker + 'is your trail'",
+            "sticker": "volatility classification",
+            "mapNote": "hazard and camp count",
+            "fieldNotes": "full selected-range statistics"
+          }
+        },
+        {
+          "type": "routeSection",
+          "label": {
+            "copy": "Route length",
+            "marginBottom": 6,
+            "letterSpacing": "0.14em"
+          },
+          "chips": {
+            "component": "routeChips",
+            "active": "30D"
+          }
+        },
+        {
+          "type": "assistCard",
+          "selector": ".card",
+          "row": {
+            "display": "flex",
+            "align": "center",
+            "gap": 10,
+            "padding": "11px 12px"
+          },
+          "title": {
+            "copy": "Training wheels",
+            "font": "display",
+            "size": 13
+          },
+          "sub": {
+            "copy": "Gentler landings and longer stall grace",
+            "size": 9,
+            "color": "ink2",
+            "marginTop": 1
+          },
+          "toggle": {
+            "component": "toggle",
+            "id": "assistToggle",
+            "initial": true
+          },
+          "binding": "Rookie assist setting; must map to the deterministic ride assistance flag."
+        },
+        {
+          "type": "tipCard",
+          "selector": ".card",
+          "layout": {
+            "display": "flex",
+            "gap": 9,
+            "align": "center",
+            "padding": "10px 12px"
+          },
+          "icon": {
+            "width": 30,
+            "height": 30,
+            "radius": "50%",
+            "background": "sun",
+            "border": "1.5px solid lineStrong",
+            "display": "grid",
+            "placeItems": "center",
+            "fontSize": 12,
+            "copy": "!"
+          },
+          "copy": [
+            {
+              "text": "Field tip.",
+              "weight": 700
+            },
+            {
+              "text": " Hold anywhere to dive, release to float over the gap."
+            }
+          ],
+          "fontSize": 10,
+          "lineHeight": 1.5,
+          "color": "ink"
+        },
+        {
+          "type": "pinWrap",
+          "layout": {
+            "position": "sticky",
+            "bottom": 0,
+            "padding": "8px 0 4px",
+            "background": "linear-gradient(180deg, transparent, surf2 35%)"
+          },
+          "button": {
+            "variant": "primary",
+            "copy": "⛰ Head out",
+            "width": "100%"
+          },
+          "demoStates": {
+            "packing": "Packing… for 700ms",
+            "after": "Head out restored; garage toast shows for 2200ms"
+          }
+        },
+        {
+          "type": "attribution",
+          "component": "attribution",
+          "screen": "garage"
+        }
+      ],
+      "productionRules": {
+        "mystery": "If mystery: avatar \"?\", name \"Mystery track\", sub \"The reveal comes at the finish\"; no asset name anywhere.",
+        "sticker": "\"Volatile\" is not an existing verdict. Bind the sticker to the existing verdict title or remove it.",
+        "mapBox": "The map must be a miniature of the real course (real terrain, real hazard flags, real checkpoint campfires). The demo pin/X/you-dot coordinates are decoration only. The you-dot sits at the start, not mid-course.",
+        "existingFeaturesToKeep": [
+          "Risk chips (RiskChipBuilder) with tap-to-expand detail",
+          "Snapshot/offline banner",
+          "Loading, error and Retry states with the range chips still visible on error",
+          "Range lock when launched from the Daily",
+          "Stats over the selected range"
+        ],
+        "rangeOnDaily": "When launched from the Daily, the range is fixed (practice mode if the player wants another). A different range is a different course and silently loses daily credit."
+      }
+    },
+    {
+      "id": "ride",
+      "order": 3,
+      "label": "03 · Ride / On trail · playable",
+      "role": "Playable hold-to-dive ride",
+      "background": "rideSky2",
+      "scroll": false,
+      "dock": false,
+      "layout": {
+        "padding": 0,
+        "gap": 0,
+        "position": "relative",
+        "overflow": "hidden",
+        "touchAction": "none",
+        "userSelect": "none",
+        "cursor": "pointer"
+      },
+      "layers": [
+        {
+          "type": "sky",
+          "selector": ".ride-sky",
+          "position": "absolute inset 0",
+          "background": "linear-gradient(180deg, rideSky1 0%, rideSky2 35%, rideSky3 65%, rideSky4 100%)"
+        },
+        {
+          "type": "stars",
+          "selector": ".ride-stars",
+          "position": "absolute inset 0 0 40% 0",
+          "visibility": "dusk only",
+          "count": 6,
+          "positions": [
+            {
+              "left": "12%",
+              "top": "18%",
+              "delay": 0
+            },
+            {
+              "left": "28%",
+              "top": "32%",
+              "delay": -0.8
+            },
+            {
+              "left": "44%",
+              "top": "12%",
+              "delay": -1.6
+            },
+            {
+              "left": "66%",
+              "top": "26%",
+              "delay": -0.4
+            },
+            {
+              "left": "82%",
+              "top": "14%",
+              "delay": -2
+            },
+            {
+              "left": "58%",
+              "top": "40%",
+              "delay": -1.2
+            }
+          ],
+          "star": {
+            "width": 2,
+            "height": 2,
+            "radius": "50%",
+            "background": "#f3ead6",
+            "animation": "twinkle 2.6s ease-in-out infinite"
+          }
+        },
+        {
+          "type": "sun",
+          "selector": ".ride-sun",
+          "position": "absolute",
+          "right": "18%",
+          "top": "15%",
+          "width": 58,
+          "height": 58,
+          "radius": "50%",
+          "background": "rideSun",
+          "shadow": "0 0 40px rideSunGlow"
+        },
+        {
+          "type": "clouds",
+          "selector": ".clouds",
+          "position": "absolute inset 0 0 45% 0",
+          "pointerEvents": "none",
+          "clouds": [
+            {
+              "class": "c2",
+              "width": 34,
+              "height": 13,
+              "top": "26%",
+              "left": "12%",
+              "duration": "34s",
+              "delay": "-8s",
+              "opacity": 0.8
+            },
+            {
+              "class": "c3",
+              "width": 56,
+              "height": 13,
+              "top": "12%",
+              "left": "55%",
+              "duration": "40s",
+              "delay": "-20s",
+              "opacity": 0.5
+            }
+          ],
+          "baseStyle": {
+            "radius": 20,
+            "background": "rgba(255,250,240,.55)",
+            "shadow": "10px 4px 0 -2px rgba(255,250,240,.45)",
+            "animation": "drift 26s linear infinite"
+          },
+          "dusk": {
+            "background": "rgba(243,234,214,.12)",
+            "shadow": "10px 4px 0 -2px rgba(243,234,214,.08)"
+          }
+        },
+        {
+          "type": "birds",
+          "selector": ".birds",
+          "position": "absolute",
+          "top": "22%",
+          "left": "18%",
+          "visibility": "day only",
+          "bird": {
+            "width": 14,
+            "height": 6,
+            "marginBottom": 8,
+            "animation": "birdfly 9s ease-in-out infinite"
+          }
+        },
+        {
+          "type": "backTerrain",
+          "selector": ".terrain",
+          "inline": {
+            "height": 390,
+            "opacity": 0.55
+          },
+          "track": {
+            "id": "terrainBack",
+            "width": "200%",
+            "height": "100%",
+            "svgs": 2,
+            "asset": "terrain-soft.svg (symbol #terrain-soft)",
+            "viewBox": "0 0 390 390",
+            "color": "hillsBack",
+            "parallax": "translateX(-(offset × .35 mod screenWidth))"
+          },
+          "note": "The CSS .hills-back height of 250px is unused because the inline layer sets height 390px."
+        },
+        {
+          "type": "chartGrid",
+          "selector": ".chart-grid",
+          "position": "absolute inset 0",
+          "zIndex": 1,
+          "pointerEvents": "none",
+          "lines": [
+            {
+              "bottom": 110,
+              "label": null,
+              "dash": "1.5px dashed gridLine"
+            },
+            {
+              "bottom": 78,
+              "label": null,
+              "dash": "1.5px dashed gridLine"
+            },
+            {
+              "bottom": 46,
+              "label": null,
+              "dash": "1.5px dashed gridLine"
+            }
+          ],
+          "label": null,
+          "note": "Decorative faint lines only. The $62/$52/$42 labels were demo values on an invented linear price scale and are REMOVED (TH-08).",
+          "productionRule": "No price text on the grid. Lines are decoration and must not imply a scale."
+        },
+        {
+          "type": "frontTerrain",
+          "selector": "#terrainFront",
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "bottom": 0,
+          "height": 320,
+          "overflow": "hidden",
+          "zIndex": 2,
+          "track": {
+            "id": "terrainTrack",
+            "width": 3600,
+            "svg": {
+              "id": "priceChart",
+              "viewBox": "0 0 3600 320",
+              "width": 3600,
+              "height": 320,
+              "preserveAspectRatio": "none"
+            }
+          },
+          "productionRule": "Draw the SAME polyline the physics uses (course.x/y via TerrainLookup). No smoothing, no resampling, no price-to-pixel mapping. Restyle only: fill, stroke, glow, slope colouring, hazards. (TH-03, TH-13)"
+        },
+        {
+          "type": "rider",
+          "selector": ".rider-wrap",
+          "position": "absolute",
+          "left": "30%",
+          "zIndex": 5,
+          "cssDefaultBottom": 118,
+          "runtimeBottom": "320 - yAtX(RIDER_X + offset) - 2; initially 108 because yAtX(117) = 210",
+          "diveTransform": "translateY(2px)",
+          "component": "riderSprite",
+          "productionRule": "Position, angle and pose come from RiderSnapshot (px, py, angleDeg, grounded) and end state. Never derive from terrain height. Airborne, landing and crash poses must exist. (TH-04)"
+        },
+        {
+          "type": "hud",
+          "selector": ".ride-hud",
+          "position": "relative",
+          "zIndex": 10,
+          "height": "100%",
+          "display": "flex",
+          "direction": "column",
+          "padding": "10px 14px 14px",
+          "pointerEvents": "none",
+          "exitPointerEvents": "auto"
+        },
+        {
+          "type": "hint",
+          "selector": ".ride-hint",
+          "position": "absolute",
+          "bottom": 40,
+          "left": "50%",
+          "transform": "translateX(-50%)",
+          "font": "hand",
+          "size": 17,
+          "color": "rideInk",
+          "textShadow": "0 1px 2px rgba(31,59,44,.6)",
+          "zIndex": 9,
+          "copy": "hold to dive · release to float",
+          "hide": "opacity 0 after first hold +2400ms"
+        },
+        {
+          "type": "rideFooter",
+          "selector": ".ride-footer",
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "bottom": 0,
+          "padding": "7px 14px 11px",
+          "background": "rgba(31,59,44,.9)",
+          "color": "#d7e3d4",
+          "fontSize": 7,
+          "weight": 600,
+          "letterSpacing": "0.08em",
+          "transform": "uppercase",
+          "zIndex": 11,
+          "leftCopy": "CoinGecko · daily closes",
+          "rightCopy": "Devnet"
+        }
+      ],
+      "hud": {
+        "top": {
+          "display": "flex",
+          "align": "center",
+          "gap": 8,
+          "exit": {
+            "width": 34,
+            "height": 34,
+            "radius": "50%",
+            "background": "rgba(255,250,240,.92)",
+            "border": "2px solid #1f3b2c",
+            "fontSize": 14,
+            "color": "#1f3b2c",
+            "copy": "←"
+          },
+          "sign": {
+            "flex": 1,
+            "background": "#fdf4e2",
+            "border": "2px solid #1f3b2c",
+            "radius": 10,
+            "padding": "6px 9px",
+            "shadow": "2px 3px 0 rgba(31,59,44,.35)",
+            "color": "#1f3b2c",
+            "rows": [
+              {
+                "left": "APEX-FIX · 30D",
+                "right": "0%",
+                "rightBinding": "ridePct",
+                "mysteryLeft": "MYSTERY · {range}",
+                "productionRule": "Named rides: \"{SYMBOL} · {range}\". Mystery rides: mysteryLeft."
+              },
+              {
+                "left": "$62.40",
+                "right": "day 1 of 30",
+                "leftBinding": "ridePrice",
+                "rightBinding": "rideDay",
+                "mysteryLeft": null,
+                "productionRule": "Named rides: live price exactly as RideScreen.kt formats it today. Mystery rides: hide the price. \"day N of M\" only if it can be derived from the course without exposing the asset."
+              }
+            ],
+            "row": {
+              "display": "flex",
+              "justify": "space-between",
+              "fontSize": 8,
+              "weight": 700,
+              "letterSpacing": "0.08em",
+              "transform": "uppercase"
+            },
+            "progress": {
+              "height": 6,
+              "radius": 4,
+              "background": "#e6d4b4",
+              "marginTop": 5,
+              "fill": {
+                "background": "clay",
+                "widthBinding": "rideFraction",
+                "transition": "width 200ms linear"
+              },
+              "checkpoints": [
+                {
+                  "left": "20%"
+                },
+                {
+                  "left": "40%"
+                },
+                {
+                  "left": "60%"
+                },
+                {
+                  "left": "80%"
+                }
+              ],
+              "checkpointStyle": "1.5px wide, full height, #1f3b2c, opacity .5"
+            },
+            "secondRow": "margin-top 3; color #6f7767"
+          },
+          "score": {
+            "background": "#1f3b2c",
+            "color": "sun",
+            "radius": 10,
+            "padding": "5px 8px",
+            "textAlign": "center",
+            "border": "2px solid #10241a",
+            "minWidth": 58,
+            "value": {
+              "copy": "0",
+              "font": "display",
+              "size": 14,
+              "lineHeight": 1,
+              "binding": "rideScore"
+            },
+            "combo": {
+              "copy": "x1 combo",
+              "size": 7,
+              "weight": 700,
+              "letterSpacing": "0.08em",
+              "color": "#b9cbb9",
+              "binding": "rideCombo"
+            }
+          }
+        },
+        "woodSign": {
+          "alignSelf": "center",
+          "marginTop": 12,
+          "background": "#fdf4e2",
+          "border": "2px solid #1f3b2c",
+          "radius": 8,
+          "padding": "5px 12px",
+          "font": "hand",
+          "size": 18,
+          "color": "clay",
+          "rotate": -1.5,
+          "shadow": "2px 3px 0 rgba(31,59,44,.25)",
+          "copy": "sharp drop ahead"
+        },
+        "bottom": {
+          "marginTop": "auto",
+          "display": "flex",
+          "justify": "space-between",
+          "align": "flex-end",
+          "speed": {
+            "background": "rgba(253,244,226,.92)",
+            "border": "2px solid #1f3b2c",
+            "radius": 14,
+            "padding": "7px 12px",
+            "color": "#1f3b2c",
+            "value": {
+              "copy": "0",
+              "font": "display",
+              "size": 34,
+              "lineHeight": 0.9,
+              "tabular": true,
+              "binding": "rideSpeed"
+            },
+            "label": {
+              "copy": "speed",
+              "size": 8,
+              "weight": 700,
+              "letterSpacing": "0.12em",
+              "transform": "uppercase",
+              "color": "#6f7767"
+            }
+          },
+          "side": {
+            "textAlign": "right",
+            "fontSize": 9,
+            "weight": 700,
+            "color": "rideInk",
+            "textShadow": "0 1px 0 rgba(31,59,44,.5)",
+            "lineHeight": 1.7,
+            "tabular": true,
+            "lines": [
+              {
+                "copy": "camps {n} of 4",
+                "binding": "rideCamp",
+                "productionRule": "n = checkpoints already passed (0 at the start). A camp is a checkpoint flag; do not imply rest or save. Only Rookie assist revives from it. (TH-15)"
+              },
+              {
+                "copy": "0 m travelled",
+                "binding": "rideDist"
+              }
+            ]
+          },
+          "overlapNote": "The HUD's bottom row ends at the 14px HUD padding, but the 27px ride footer overlays the lower ~13px of the screen. In production, seat the bottom row above the footer instead of clipping it."
+        }
+      },
+      "interactions": {
+        "input": "Pointer down anywhere on the playfield (except Exit and end-card buttons) calls RideSession.setHeld(true); up/cancel calls setHeld(false), exactly as RideScreen.kt does today.",
+        "start": "Ride starts on the first press (a \"ready\" frame is allowed). The fixed-step loop must start from tick 0 with no pre-roll and no change to initial state. (TH-06)",
+        "hint": "\"hold to dive · release to float\" is shown while ready, then fades 2400 ms after the first press. UI only.",
+        "exit": "Exit opens a Pause overlay (Resume / Quit). While paused do NOT call stepFixed and do NOT call setHeld. On resume, require a fresh press. Quit discards the run exactly as Back does today. (TH-05)",
+        "reduceMotion": "Reduce motion removes decorative motion only (clouds, birds, stars, drift, flicker, bob). It never freezes terrain scroll or rider state, and keeps suppressing particles, shake and confetti as today."
+      },
+      "endCard": {
+        "rule": "Reuse the existing end-card content and actions from RideScreen.kt. Restyle in Trailhead tokens; do not invent copy or actions.",
+        "cases": [
+          {
+            "when": "survivalPct < 3",
+            "content": "That one ended at the start. Try again.",
+            "actions": [
+              "Ride again"
+            ]
+          },
+          {
+            "when": "finished",
+            "content": "outcome headline, verdict title, end message or verdict summary, \"You rode 100% of it. N points. M perfect landings.\"",
+            "actions": [
+              "See ride report"
+            ]
+          },
+          {
+            "when": "crash | chasm | stall",
+            "content": "outcome headline (Crashed / Dropped / Lost momentum at N%), verdict title, end message, \"You rode N% of it. N points. M perfect landings.\"",
+            "actions": [
+              "See ride report"
+            ]
+          }
+        ],
+        "position": "Docked low, reduced height, so the end point stays visible (see ux-audit GAM-8).",
+        "persistence": "The ride is saved when it ends, before any tap. Do not move that call. (TH-14)"
+      }
+    },
+    {
+      "id": "report",
+      "order": 4,
+      "label": "04 · Report / Postcard",
+      "role": "Outcome-first postcard and market recap",
+      "background": "page",
+      "scroll": true,
+      "dock": false,
+      "children": [
+        {
+          "type": "postcard",
+          "selector": ".card.postcard",
+          "layout": {
+            "position": "relative",
+            "padding": 12,
+            "background": "surf",
+            "overflow": "hidden"
+          },
+          "stamp": {
+            "position": "absolute",
+            "right": 12,
+            "top": 12,
+            "width": 58,
+            "height": 68,
+            "border": "2px dashed clay",
+            "radius": 3,
+            "display": "flex",
+            "direction": "column",
+            "align": "center",
+            "justify": "center",
+            "gap": 2,
+            "color": "clay",
+            "rotate": 3,
+            "background": "rgba(196,90,56,.06)",
+            "value": "62",
+            "valueNote": "Displayed without a percent sign.",
+            "valueStyle": "display 20, line-height 1",
+            "label": "Tailride\npost",
+            "labelStyle": "6px/700/0.12em uppercase center"
+          },
+          "to": {
+            "copy": "Ride report · Apex Layer · 30 days",
+            "size": 8,
+            "weight": 700,
+            "letterSpacing": "0.16em",
+            "transform": "uppercase",
+            "color": "ink2"
+          },
+          "headline": {
+            "lines": [
+              "Crashed at",
+              "62%."
+            ],
+            "emphasisLine": "62%.",
+            "font": "display",
+            "size": 27,
+            "weight": 800,
+            "letterSpacing": "-0.03em",
+            "lineHeight": 1.02,
+            "marginTop": 6,
+            "maxWidth": 250,
+            "color": "ink",
+            "emColor": "clay"
+          },
+          "message": {
+            "copy": "You rode 62% of it. 2,180 points, four perfect landings. The last drop came out of nowhere.",
+            "font": "hand",
+            "size": 18,
+            "lineHeight": 1.15,
+            "color": "handInk",
+            "marginTop": 8,
+            "maxWidth": 260
+          },
+          "signature": {
+            "copy": "— the tiny rider",
+            "font": "hand",
+            "size": 17,
+            "color": "clay",
+            "textAlign": "right",
+            "marginTop": 4
+          },
+          "map": {
+            "height": 84,
+            "marginTop": 8,
+            "border": "1.5px solid lineStrong",
+            "radius": 10,
+            "marker": {
+              "left": "62%",
+              "top": "40%",
+              "width": 14,
+              "height": 14,
+              "sourceBug": "The X strokes remain 20px tall because .marker-x::before/after are not scaled."
+            }
+          },
+          "figureCaption": {
+            "copy": "Your run against the whole course. The X is where you stopped; the rest of the trail is what you missed.",
+            "size": 8,
+            "weight": 500,
+            "color": "ink2",
+            "lineHeight": 1.5,
+            "marginTop": 5
+          },
+          "seal": {
+            "component": "sealSticker",
+            "hidden": true,
+            "shownBy": "Seal this ride"
+          },
+          "bindings": {
+            "stampValue": "progress percent, no % suffix",
+            "to": "outcome context + asset name + selected range",
+            "headline": "outcome-first label from RidePresentation",
+            "message": "ridden progress + points + hazard/landing recap + player-facing prose",
+            "mapMarker": "ridden progress position",
+            "figureCaption": "must distinguish ridden portion from full selected range"
+          }
+        },
+        {
+          "type": "badgeRow",
+          "layout": {
+            "display": "flex",
+            "align": "center",
+            "gap": 8
+          },
+          "verdict": {
+            "component": "verdictStamp",
+            "copy": "Cliff diver"
+          },
+          "hand": {
+            "copy": "the market was wild",
+            "font": "hand",
+            "size": 16,
+            "color": "ink2"
+          },
+          "binding": "verdict from full-range market stats; hand copy may be player-facing flavour."
+        },
+        {
+          "type": "fieldNotes",
+          "label": {
+            "copy": "Field notes · full range",
+            "marginBottom": 6,
+            "letterSpacing": "0.14em"
+          },
+          "layout": {
+            "display": "grid",
+            "columns": "1fr 1fr",
+            "gap": 8
+          },
+          "notes": [
+            {
+              "k": "Return",
+              "v": "−12%",
+              "s": "over 30 days"
+            },
+            {
+              "k": "Worst dip",
+              "v": "−34%",
+              "s": "from the peak"
+            },
+            {
+              "k": "Best move",
+              "v": "+8.4%",
+              "s": "in one stretch"
+            },
+            {
+              "k": "Below start",
+              "v": "62%",
+              "s": "of the range"
+            }
+          ],
+          "note": "These are full-selected-range statistics, not statistics recomputed from the ridden portion. New RideResults use course.stats; legacy rows remain flagged as not full-range."
+        },
+        {
+          "type": "actionRow",
+          "layout": {
+            "display": "flex",
+            "gap": 7
+          },
+          "actions": [
+            {
+              "id": "pinBtn",
+              "variant": "forest",
+              "copy": "Seal this ride",
+              "flex": 1,
+              "padding": 11,
+              "pressed": {
+                "copy": "Sealed",
+                "disabled": true,
+                "opacity": 0.7,
+                "showsSeal": true,
+                "audio": "stamp"
+              }
+            },
+            {
+              "id": "pocketBtn",
+              "variant": "ghost",
+              "copy": "Paper buy",
+              "flex": 1,
+              "padding": 11,
+              "pressed": {
+                "copy": "Paper buy saved",
+                "disabled": true,
+                "opacity": 0.7,
+                "showsPocketChip": true,
+                "audio": "coin"
+              },
+              "productionRule": "Opens the existing PaperBuySheet. One tap must never create a position. (TH-11)"
+            }
+          ]
+        },
+        {
+          "type": "pocketChip",
+          "component": "pocketChip",
+          "hidden": true
+        },
+        {
+          "type": "againButton",
+          "variant": "primary",
+          "copy": "↻ Ride it again",
+          "width": "100%",
+          "padding": 11,
+          "demoPress": "Text becomes '↻ Packing the trail…' for 900ms, then restores.",
+          "production": "Starts a new ride with the same course, subject to the real reset flow."
+        },
+        {
+          "type": "leaderboard",
+          "selector": ".card",
+          "padding": "5px 11px",
+          "header": {
+            "display": "flex",
+            "justify": "space-between",
+            "align": "center",
+            "padding": "7px 0",
+            "borderBottom": "1.5px dashed line",
+            "label": {
+              "copy": "Other travellers",
+              "letterSpacing": "0.12em"
+            },
+            "hand": {
+              "copy": "this trail",
+              "font": "hand",
+              "size": 15,
+              "color": "ink2"
+            }
+          },
+          "rows": [
+            {
+              "rank": "1",
+              "address": "7xKX…9fQm",
+              "points": "100% · 4820",
+              "you": false
+            },
+            {
+              "rank": "2",
+              "address": "9WzD…WWM",
+              "points": "91% · 4110",
+              "you": false
+            },
+            {
+              "rank": "4",
+              "address": "You · 7xKX…AsU",
+              "points": "62% · 2180",
+              "you": true
+            }
+          ],
+          "note": "The demo skips rank 3; preserve the data-driven rank when wiring the real leaderboard.",
+          "component": "logRow"
+        },
+        {
+          "type": "finePrint",
+          "copy": "Not financial advice. Past rides do not predict future prices."
+        },
+        {
+          "type": "attribution",
+          "component": "attribution",
+          "screen": "report"
+        }
+      ],
+      "productionRules": {
+        "outcomeFirst": "Headline must lead with the outcome copy; market pattern/verdict follows.",
+        "earlyEnd": "Below 3% progress show only `That one ended at the start. Try again.` and `Ride again`; hide stats, hazard count, leaderboard, sealing and paper-buy.",
+        "fullRange": "Label stats over the full selected range and show ridden progress separately (`You rode 62% of it.`).",
+        "noDock": "Report has no dock in the source.",
+        "message": "The postcard message must be built from RideSession.endMessage and the shared outcome helpers. The demo sentence \"The last drop came out of nowhere\" is demo copy.",
+        "verdictLine": "\"the market was wild\" is demo copy. Vary by verdict or remove.",
+        "stampNumber": "The postcard stamp number equals survivalPct (no % sign).",
+        "leaderboard": "Show the \"You\" row only after the ride is sealed and the proxy returned a rank.",
+        "seal": "Connect-then-seal must resume automatically, like paper buy. Button copy while disconnected: \"Connect to seal\". Add one line stating what sealing does (joins this trail's leaderboard, free, no SOL).",
+        "hazardRecap": "Keep the existing hazard recap; do not show it when total == 0.",
+        "mapBox": "The X and track are the real terrain with the end point from RideResult.terrainX/Y and endBinIndex. If terrain cannot be reloaded offline, omit the map."
+      }
+    },
+    {
+      "id": "journal",
+      "order": 5,
+      "label": "05 · My rides / Passport",
+      "role": "Ride history, passport and paper positions",
+      "background": "page",
+      "scroll": true,
+      "dock": true,
+      "activeDockItem": "Journal",
+      "beats": [
+        "appHeader",
+        "summaryRow",
+        "passport",
+        "pocketCard",
+        "dock",
+        "attribution"
+      ],
+      "children": [
+        {
+          "type": "appHeader",
+          "markTone": "clay",
+          "brand": "Journal",
+          "tagline": "Every trail you've taken",
+          "walletChip": null,
+          "note": "The header has only the brand; justify-content: space-between has no second child."
+        },
+        {
+          "type": "summaryRow",
+          "layout": {
+            "display": "flex",
+            "gap": 7
+          },
+          "pills": [
+            {
+              "value": "5",
+              "label": "Rides",
+              "valueColor": "ink"
+            },
+            {
+              "value": "100%",
+              "label": "Best",
+              "valueColor": "moss"
+            },
+            {
+              "value": "6.2K",
+              "label": "Points",
+              "valueColor": "clay"
+            }
+          ],
+          "component": "summaryPill",
+          "note": "The source spec's 28 rides, 63 rides and 3 pocket tokens were invented. The demo shows 5 rides, 100% best, 6.2K points and 2 positions."
+        },
+        {
+          "type": "passport",
+          "selector": ".passport",
+          "layout": {
+            "position": "relative",
+            "padding": 12,
+            "background": "passport",
+            "color": "passportInk",
+            "radius": 18,
+            "border": "2px solid #10241a"
+          },
+          "head": {
+            "display": "flex",
+            "justify": "space-between",
+            "align": "center",
+            "borderBottom": "1.5px dashed passportLine",
+            "paddingBottom": 7,
+            "title": {
+              "copy": "Trail passport",
+              "font": "display",
+              "size": 15,
+              "letterSpacing": "0.04em"
+            },
+            "right": {
+              "copy": "Stamped runs",
+              "size": 7,
+              "letterSpacing": "0.18em",
+              "transform": "uppercase",
+              "color": "passportMut"
+            }
+          },
+          "grid": {
+            "display": "grid",
+            "columns": "1fr 1fr",
+            "gap": 9,
+            "marginTop": 10
+          },
+          "cards": [
+            {
+              "title": "Apex Layer",
+              "status": "Finished",
+              "percent": "100%",
+              "date": "14 Dec · 4820 pts",
+              "sealed": true,
+              "percentColor": "passportInk"
+            },
+            {
+              "title": "Steady Climber",
+              "status": "Crashed",
+              "percent": "62%",
+              "date": "13 Dec · 2180 pts",
+              "sealed": false,
+              "percentColor": "passportInk"
+            },
+            {
+              "title": "Calm Gold",
+              "status": "Dropped",
+              "percent": "41%",
+              "date": "12 Dec · 1490 pts",
+              "sealed": false,
+              "percentColor": "passportInk"
+            },
+            {
+              "title": "Volatile Crash",
+              "status": "Stalled",
+              "percent": "27%",
+              "date": "11 Dec · 860 pts",
+              "sealed": false,
+              "percentColor": "passportInk"
+            },
+            {
+              "title": "Apex Layer",
+              "status": "Saved stats",
+              "percent": "88%",
+              "date": "07 Dec · 3405 pts",
+              "sealed": false,
+              "percentColor": "passportMut"
+            },
+            {
+              "title": null,
+              "placeholder": "next trail?",
+              "style": "display:grid; place-items:center; border-style:dotted; min-height:62px",
+              "status": "empty",
+              "percentColor": "passportMut"
+            }
+          ],
+          "component": "stampCard",
+          "interaction": "Tap reruns stampin animation and plays stamp; no navigation in the demo.",
+          "dataNote": "Statuses must map to EndReason/outcome semantics in production, not demo labels."
+        },
+        {
+          "type": "pocketCard",
+          "selector": ".card",
+          "header": {
+            "display": "flex",
+            "justify": "space-between",
+            "align": "center",
+            "padding": "8px 10px 0",
+            "label": "Pocket tokens",
+            "right": "2"
+          },
+          "tokens": [
+            {
+              "symbol": "AX",
+              "name": "APEX-FIX",
+              "sub": "$50 paper · Devnet memo",
+              "pl": "+$3.56",
+              "background": "sun"
+            },
+            {
+              "symbol": "CL",
+              "name": "CLMB",
+              "sub": "$10 paper · saved locally",
+              "pl": "+$0.38",
+              "background": "sky"
+            }
+          ],
+          "component": "tokenCard",
+          "note": "Exactly two positions in the demo; one has a Devnet memo, one is local-only."
+        },
+        {
+          "type": "dock",
+          "component": "dock",
+          "active": "Journal",
+          "goColor": "sun"
+        },
+        {
+          "type": "attribution",
+          "component": "attribution",
+          "screen": "journal"
+        }
+      ],
+      "productionRules": {
+        "names": "Stamp titles are the real asset names. \"Steady Climber\", \"Calm Gold\", \"Volatile Crash\" are demo nicknames.",
+        "preserve": "Keep: Paper positions tab, filters (appear at 5+ rides), Sealed only, Newest/Best sort, tap a stamp to open its Report, true zero-ride state.",
+        "attribution": "Journal shows market-derived data and must carry the CoinGecko lockup/link (and GeckoTerminal when relevant).",
+        "badge": "Show \"Devnet\" only when a memo signature exists; otherwise \"Local\".",
+        "logos": "Logos are not persisted; use the existing monogram fallback."
+      }
+    },
+    {
+      "id": "about",
+      "order": 6,
+      "label": "06 · About / Field guide",
+      "role": "Guide, settings, data sources and wallet summary",
+      "background": "page",
+      "scroll": true,
+      "dock": true,
+      "activeDockItem": "Guide",
+      "beats": [
+        "guideHero",
+        "guideCard",
+        "settingsCard",
+        "walletCard",
+        "finePrint",
+        "attribution",
+        "dock"
+      ],
+      "children": [
+        {
+          "type": "guideHero",
+          "layout": {
+            "textAlign": "center",
+            "padding": "8px 0 2px"
+          },
+          "compass": {
+            "width": 58,
+            "height": 58,
+            "radius": "50%",
+            "border": "2px solid lineStrong",
+            "margin": "0 auto 8px",
+            "position": "relative",
+            "background": "surf",
+            "innerRing": "inset 6px, 1.5px dashed dashSoft",
+            "north": {
+              "copy": "N",
+              "position": "absolute top 3 left 50%",
+              "transform": "translateX(-50%)",
+              "size": 8,
+              "weight": 800,
+              "color": "clay",
+              "zIndex": 2
+            },
+            "needle": {
+              "width": 13,
+              "height": 30,
+              "rotate": 20,
+              "topHalf": "clay triangle",
+              "bottomHalf": "lineStrong triangle"
+            }
+          },
+          "title": {
+            "copy": "Field guide",
+            "font": "display",
+            "size": 24,
+            "weight": 800,
+            "letterSpacing": "-0.02em"
+          },
+          "sub": {
+            "copy": "ride the shape of a real market",
+            "font": "hand",
+            "size": 18,
+            "color": "handInk",
+            "marginTop": 2
+          },
+          "note": "No app header and no wallet chip at the top of About."
+        },
+        {
+          "type": "guideCard",
+          "selector": ".card",
+          "padding": "2px 12px",
+          "rows": [
+            {
+              "title": "CoinGecko",
+              "sub": "Market data for every course",
+              "right": "Open ↗"
+            },
+            {
+              "title": "GeckoTerminal",
+              "sub": "On-chain Solana data",
+              "right": "Open ↗"
+            },
+            {
+              "title": "Solana Devnet",
+              "sub": "Wallet, seals and paper tokens",
+              "right": "Connected",
+              "rightColor": "moss"
+            },
+            {
+              "title": "How to play",
+              "sub": "Controls, hazards, what a seal means",
+              "right": "Read ⌄",
+              "last": true
+            }
+          ],
+          "component": "guideRow",
+          "production": "Open links must point to the real CoinGecko/GeckoTerminal pages; How to play should open the actual guide."
+        },
+        {
+          "type": "settingsCard",
+          "selector": ".card",
+          "padding": "2px 12px",
+          "rows": [
+            {
+              "title": "Sound",
+              "sub": "Chimes, stamps and trail ambience",
+              "control": "toggle",
+              "initial": true,
+              "storageKey": "tr-sound"
+            },
+            {
+              "title": "Reduce motion",
+              "sub": "Calmer particles and transitions",
+              "control": "toggle",
+              "initial": true,
+              "storageKey": "tr-motion"
+            },
+            {
+              "title": "Appearance",
+              "sub": "How the trail looks",
+              "control": "appearanceChips",
+              "values": [
+                "Day",
+                "Dusk",
+                "System"
+              ],
+              "selected": "Day",
+              "storageKey": "tr-theme",
+              "last": true
+            }
+          ],
+          "component": "guideRow",
+          "note": "Settings rows use a dashed bottom border except the last row. The demo uses role=switch and no extra chevron."
+        },
+        {
+          "type": "walletCard",
+          "selector": ".card",
+          "layout": {
+            "display": "flex",
+            "justify": "space-between",
+            "align": "center",
+            "padding": "10px 12px"
+          },
+          "left": {
+            "label": "Wallet",
+            "labelStyle": "0.12em",
+            "value": "7xKX…AsU",
+            "valueStyle": "11px/700; margin-top 3"
+          },
+          "right": {
+            "label": "Balance",
+            "value": "2.0 SOL",
+            "valueColor": "moss",
+            "valueStyle": "12px/800; margin-top 3",
+            "textAlign": "right"
+          },
+          "production": "This is a static summary. The real wallet states, connect sheet and signature flows are separate required screens and are not demonstrated here."
+        },
+        {
+          "type": "finePrint",
+          "copy": "Not financial advice. Past rides do not predict future prices.\nTailride v1.0 · made for Seeker",
+          "lineBreak": "Use a line break before the version line."
+        },
+        {
+          "type": "attribution",
+          "component": "attribution",
+          "screen": "about"
+        },
+        {
+          "type": "dock",
+          "component": "dock",
+          "active": "Guide",
+          "goColor": "sky"
+        }
+      ],
+      "note": "The source spec invented separate CoinGecko/GeckoTerminal attribution card titles; the actual About screen uses one guide card with four rows and a single attribution line before the dock.",
+      "productionRules": {
+        "defaults": "Reduce motion default is OFF (the demo shows it on). Appearance default is \"light\". Stored values stay light/dark/system; Day=light, Dusk=dark.",
+        "howToPlay": "Must be real content: controls, hazards, what ends a ride, checkpoints/camps, what a seal and a paper buy are.",
+        "version": "Read from BuildConfig, not \"v1.0\"."
+      }
+    }
+  ],
+  "stateMatrix": {
+    "global": {
+      "theme": {
+        "default": "day",
+        "dusk": "data-theme=dusk; stars visible, birds hidden, clouds use dusk fills",
+        "system": "Resolve from prefers-color-scheme and keep the stored preference 'system'",
+        "queryOverride": "?theme=day|dusk writes tr-theme; demo-only"
+      },
+      "motion": {
+        "storageKey": "tr-motion",
+        "on": "data-motion=full",
+        "off": "data-motion=reduced; all animation/transition none; clouds/birds/stars hidden"
+      },
+      "sound": {
+        "storageKey": "tr-sound",
+        "on": "default",
+        "off": "mutex; no effects play"
+      }
+    },
+    "home": {
+      "default": "Teaser ticket intact; Reveal & ride forest; streak visible.",
+      "torn": "Ticket lifts/rotates; badge, title, sub and action swap; Revealed stamp scales in; perforation turns clay.",
+      "scroll": "Content scrolls; dock and attribution at the end of the screen.",
+      "emptyOrError": "Not demonstrated. Production needs a real empty/error treatment without losing the ticket metaphor."
+    },
+    "garage": {
+      "default": "30D selected; Training wheels on; Head out primary.",
+      "assistOff": "Toggle slides left and turns line/ink2; copy unchanged.",
+      "rangeChange": "Choose a chip; only one selected; demo plays blip. Production refetches/builds the course.",
+      "headOut": "Demo shows Packing… and a toast; production opens the ride."
+    },
+    "ride": {
+      "idle": "Ready frame: 0%, score 0, x1 combo, speed 0, camps 0 of 4, 0 m; hint visible. Named ride also shows symbol and price; mystery ride shows MYSTERY and no price.",
+      "holding": "Speed climbs; rider dives 2px; hint hides after 2400ms.",
+      "finished": "Real end card per ride.endCard.",
+      "exit": "Pause overlay (Resume / Quit). No engine calls while paused.",
+      "ended": "Crash, chasm, stall and early-end variants per ride.endCard."
+    },
+    "report": {
+      "default": "Seal hidden; Paper chip hidden; actions enabled.",
+      "sealed": "Pin becomes Sealed, disabled, opacity .7; Sealed sticker appears.",
+      "again": "Demo packing label for 900ms; production starts a new ride.",
+      "earlyEnd": "Below 3% show only the early-ending sentence and Ride again; no stats, seals, leaderboard or paper-buy.",
+      "paperBought": "Paper buy confirmed in the existing sheet; button becomes \"Paper buy saved\", disabled, opacity .7; local paper chip appears."
+    },
+    "journal": {
+      "default": "Five filled stamps plus next slot; one sealed; two pocket tokens.",
+      "stampPress": "Stamp card scales and stampin animation replays with stamp sound.",
+      "empty": "The dotted next trail? slot is the only empty cue; production needs a true zero-ride state."
+    },
+    "about": {
+      "default": "Day preference selected; Sound on; Reduce motion on; wallet 7xKX…AsU / 2.0 SOL.",
+      "dusk": "Dusk preference selected; star field on Ride; birds hidden.",
+      "soundOff": "Toggle off; no effects.",
+      "motionReduced": "Toggle off; animations off and ambient particles hidden."
+    }
+  },
+  "implementationGaps": [
+    "This source is a visual review board, not production navigation. None of the screens link to one another; production must wire real routes.",
+    "The status bar is fake review chrome. Use edge-to-edge insets instead.",
+    "The ticket 'Reveal & ride' only mutates local DOM. It must run the real asset/course reveal, loading, error and ride-start flow.",
+    "Garage Head out only shows Packing… and a toast. It must build/fetch the course and enter Ride.",
+    "Ride is a toy parallax curve, not the deterministic ride simulation. Use CourseBuilder, Physics, RideSession, Tuning and real end conditions.",
+    "Report and Journal contain hard-coded demo results. Replace with real RideResult, course stats, fullRangeStats, leaderboard and paper positions.",
+    "Seal this ride, Paper buy and Ride it again are local DOM effects. Wire real persistence, the existing PaperBuySheet, optional Devnet Memo and a fresh ride session.",
+    "No loading, empty or error frames exist. Add them using the same tokens and voice.",
+    "No wallet connection sheet, no-wallet guidance, airdrop, signing or failure states are demonstrated. Build them from the product rules; never simulate a successful signature.",
+    "The dock uses negative horizontal margins to span the content box. In production pin it to the screen bottom and respect navigation-bar insets.",
+    "The Ride HUD's bottom row is partially covered by the 27px footer. Seat it above the footer in production.",
+    "The Report marker's 14×14 inline override does not scale the 20px X pseudo strokes. Normalize deliberately or reproduce the source overflow.",
+    "The Journal stamp status bug (`.stamp-card .st small`) leaves the status at body size in the literal demo. Implement the intended 7px style and record the discrepancy.",
+    "The Ride `.hills-back` 250px CSS height is unused because the actual back terrain layer is 390px inline.",
+    "The demo uses static addresses and balances. Use the connected wallet state and shortened-address rules.",
+    "The demo has no accessible 44dp targets for tiny chips/toggles/dock items. Extend hit areas without changing visual geometry.",
+    "The source documentation/legal copy must be preserved: CoinGecko attribution on market screens, GeckoTerminal where on-chain data appears, Devnet only, no financial advice.",
+    "Demo query hooks `?demo=finish` and `?theme=` and the review board must not ship.",
+    "The demo has no mystery variant for Garage or Ride and reveals the asset on Home. See gameplayGuardrails.mysteryRules.",
+    "The demo ride has no hazards, slope colouring, airborne rider or crash states. See gameplayGuardrails.rideRenderMustPreserve and ride.endCard.",
+    "The demo has no Pause. See ride.interactions.exit.",
+    "The demo omits Garage risk chips, Journal filters/sort/paper tab, hazard recap and golden-rider labelling. They must be preserved.",
+    "Micro-labels at 6-8 px: raise essential ones to 10 sp; keep composition.",
+    "Fonts (Bricolage Grotesque, Inter, Caveat) must be bundled, OFL licence files included."
+  ],
+  "acceptanceChecklist": [
+    "Six screens render in the documented order with the documented hierarchy; demo copy replaced by real bindings where marked.",
+    "No file under game/, wallet/, data/, core/, tailride-proxy/ or the Room schema is modified; existing unit tests pass unchanged.",
+    "Ride: simulation loop untouched; rider, terrain polyline, hazards, checkpoints, combo, points and end state all come from RideSession as today.",
+    "Ride shows slope colouring + direction ticks and every hazard kind; a single trail colour is not accepted.",
+    "Ride starts on first press; hint fades 2400 ms later; Exit opens Pause (no engine calls while paused).",
+    "Ride has real end cards for finished, crash, chasm, stall and <3% with the existing actions; the ride is saved at end.",
+    "No trail calls, forecasts, fog, timer, +250, calls counter, price grid labels or toast-only finish exist anywhere.",
+    "Mystery rides never show the asset name, symbol, logo or price before the Report, on Home, Garage or Ride.",
+    "Home ticket ritual works; torn state shows route facts only for mystery rides; trail markers use real data.",
+    "Garage: real-course map, stats, risk chips, range chips (locked on Daily), Rookie assist (labelled Training wheels), sticky Head out; loading/error states keep the range chips.",
+    "Report: outcome first; real terrain map with end marker; four full-range notes kept separate from ridden %; Paper buy opens the existing sheet; seal resumes after connect; leaderboard \"You\" row only after sealing; early end <3% unchanged.",
+    "Journal: passport stamps with real data; filters, sort, Sealed only, Paper positions tab and zero-ride state preserved.",
+    "About: real links, real How to play, Reduce motion default off, stored appearance values unchanged.",
+    "Dusk shows stars and hides birds; reduced motion removes decorative motion only; Ride HUD stays cream/ink in both themes.",
+    "CoinGecko lockup/link on every market screen incl. Journal; GeckoTerminal wherever on-chain data shows, incl. the share card; Devnet only; no financial advice.",
+    "Touch targets >= 44 dp, semantic buttons/switches with roles and selected state, essential micro-labels >= 10 sp.",
+    "No demo query hook, fake status bar, review harness or static demo success path ships."
+  ]
+}

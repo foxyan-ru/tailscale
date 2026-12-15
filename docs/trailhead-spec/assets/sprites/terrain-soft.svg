@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 390">
+  <path d="M0 224 C24 218 42 208 66 212 S108 232 132 226 S180 204 204 210 S252 234 276 228 S324 206 348 212 S376 222 390 224 L390 390 L0 390 Z" fill="currentColor"/>
+  <g fill="currentColor">
+    <path d="M70 168 L60 192 L80 192 Z"/>
+    <path d="M70 182 L56 214 L84 214 Z"/>
+    <rect x="69" y="214" width="2" height="8"/>
+    <path d="M210 162 L199 188 L221 188 Z"/>
+    <path d="M210 176 L196 208 L224 208 Z"/>
+    <rect x="209" y="208" width="2" height="8"/>
+    <path d="M330 166 L320 190 L340 190 Z"/>
+    <path d="M330 180 L317 210 L343 210 Z"/>
+    <rect x="329" y="210" width="2" height="8"/>
+  </g>
+</svg>
