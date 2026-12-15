@@ -2,6 +2,7 @@ package app.tailride.ui.theme
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.SpringSpec
@@ -13,6 +14,47 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+
+/** Trailhead motion tokens from design-tokens.json. */
+object TrailheadMotion {
+  const val INSTANT_MS = 80
+  const val FAST_MS = 120
+  const val SHORT_MS = 150
+  const val BASE_MS = 180
+  const val MEDIUM_MS = 200
+  const val TOAST_MS = 250
+  const val STAMP_MS = 300
+  const val FADE_MS = 400
+  const val TICKET_MS = 500
+  const val THEME_MS = 350
+
+  const val FLICKER_MS = 1100
+  const val BOB_MS = 1600
+  const val FLUTTER_MS = 700
+  const val PULSE_MS = 1800
+  const val DRIFT_MS = 26_000
+  const val BIRDFLY_MS = 9000
+  const val TWINKLE_MS = 2600
+  const val HINT_PULSE_MS = 2000
+  const val POP_MS = 300
+  const val STAMP_IN_MS = 300
+
+  const val HINT_HIDE_DELAY_MS = 2400L
+  const val CHIME_DELAY_MS = 220L
+
+  val BackOut: Easing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+  val Standard: Easing = FastOutSlowInEasing
+  val Linear: Easing = CubicBezierEasing(0f, 0f, 1f, 1f)
+  val EaseInOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+  fun <T> trailTween(durationMs: Int = BASE_MS, easing: Easing = Standard): TweenSpec<T> =
+    androidx.compose.animation.core.tween(durationMillis = durationMs, easing = easing)
+
+  fun ticketTween(): TweenSpec<Float> =
+    androidx.compose.animation.core.tween(durationMillis = TICKET_MS, easing = BackOut)
+
+  fun stampSpring(): SpringSpec<Float> = spring(dampingRatio = 0.55f, stiffness = 400f)
+}
 
 object MotionTokens {
   const val DURATION_FAST_MS = 120
