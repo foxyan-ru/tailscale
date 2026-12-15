@@ -2,7 +2,7 @@ name: CI/CD
 
 on:
   push:
-    branches: ["assistant/work"]
+    branches: ["assistant/work", "trailhead-ui"]
   pull_request:
     branches: ["main", "master", "dev"]
   workflow_dispatch:
