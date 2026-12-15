@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.tailride.core.AssetKind
 import app.tailride.core.AssetRef
 import app.tailride.core.EndReason
@@ -170,7 +172,6 @@ fun ReportScreen(
     onRideAgain = {
       onRideAgain(result.asset.assetKey, result.range.code, result.rookieAssist)
     },
-    onDone = onDone,
     modifier = modifier,
   )
 }
@@ -186,7 +187,6 @@ private fun ReportContent(
   onPaperBuy: suspend (Double, Double) -> PaperBuyOutcome,
   hasGoldenRiderUnlocked: Boolean,
   onRideAgain: () -> Unit,
-  onDone: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -309,8 +309,6 @@ private fun ReportContent(
 
   Box(modifier = modifier.fillMaxSize().background(tokens.page)) {
     Column(modifier = Modifier.fillMaxSize()) {
-      ReportTopBar(isSharing = isSharing, onClose = onDone, onShare = shareRide)
-
       Column(
         modifier =
           Modifier
@@ -318,7 +316,7 @@ private fun ReportContent(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 4.dp, bottom = 24.dp),
+            .padding(top = 12.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Column(
@@ -333,7 +331,12 @@ private fun ReportContent(
             )
           }
 
-          PostcardCard(result = result, isSealed = isSealed)
+          PostcardCard(
+            result = result,
+            isSealed = isSealed,
+            isSharing = isSharing,
+            onShare = shareRide,
+          )
 
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -342,7 +345,7 @@ private fun ReportContent(
           ) {
             TrailheadVerdictStamp(result.verdict.title)
             Text(
-              if (result.fullRangeStats) "full range" else "saved stats",
+              flavorFor(result),
               style = TrailheadType.handNote,
               color = tokens.ink2,
             )
@@ -354,16 +357,13 @@ private fun ReportContent(
             HazardRecap(result = result)
           }
 
-          SealSection(
+          ReportActions(
             walletState = walletState,
             isSealed = isSealed,
             isSealing = isSealing,
             sealedRank = sealedRank,
             sealError = sealError,
-            onAction = sealRide,
-          )
-
-          PaperBuySection(
+            onSeal = sealRide,
             selectedUsd = selectedPaperUsd,
             onSelectUsd = {
               sound?.play(TrailheadSound.BLIP)
@@ -377,8 +377,9 @@ private fun ReportContent(
             PocketChip(position = position)
           }
 
-          TailrideButton(
-            text = "↻ Ride it again",
+          TrailheadButton(
+            text = "Ride it again",
+            leadingIcon = Icons.Rounded.Refresh,
             onClick = {
               sound?.play(TrailheadSound.WHOOSH)
               onRideAgain()
@@ -437,62 +438,12 @@ private fun ReportContent(
 }
 
 @Composable
-private fun ReportTopBar(
+private fun PostcardCard(
+  result: RideResult,
+  isSealed: Boolean,
   isSharing: Boolean,
-  onClose: () -> Unit,
   onShare: () -> Unit,
 ) {
-  val tokens = TailColors.tokens
-  Box(
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Row(
-      modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Box(
-        modifier =
-          Modifier
-            .size(36.dp)
-            .minTouchTarget()
-            .clip(CircleShape)
-            .background(tokens.surf)
-            .border(2.dp, tokens.lineStrong, CircleShape)
-            .clickable(
-              role = androidx.compose.ui.semantics.Role.Button,
-              onClickLabel = "Close ride report",
-              onClick = onClose,
-            )
-            .semantics { contentDescription = "Close ride report" },
-        contentAlignment = Alignment.Center,
-      ) {
-        Text("←", style = TrailheadType.button, color = tokens.ink)
-      }
-      Text(
-        text = stringResource(R.string.report_title),
-        style = TrailheadType.pageTitle,
-        color = tokens.ink,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.weight(1f),
-      )
-      IconButton(
-        onClick = onShare,
-        enabled = !isSharing,
-        modifier = Modifier.size(44.dp).testTag("report_share_button"),
-      ) {
-        Icon(
-          Icons.Rounded.Share,
-          contentDescription = stringResource(R.string.report_share),
-          tint = if (isSharing) tokens.ink2 else tokens.ink,
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun PostcardCard(result: RideResult, isSealed: Boolean) {
   val tokens = TailColors.tokens
   val shape = RoundedCornerShape(TrailheadRadii.card)
   val kicker =
@@ -505,6 +456,10 @@ private fun PostcardCard(result: RideResult, isSealed: Boolean) {
     "You rode ${result.survivalPct}% of it. " +
       "${pointCountLabel(result.points)}, ${perfectLandingLabel(result.perfectLandings)}. " +
       (result.endMessage ?: result.verdict.summary)
+  val headline = result.outcomeHeadline()
+  val headlineMatch = Regex("""^(.*?)(\d+%)$""").find(headline)
+  val headlineLead = headlineMatch?.groupValues?.get(1)?.trimEnd() ?: headline
+  val headlineValue = headlineMatch?.groupValues?.get(2)?.let { "$it." }
 
   Box(
     modifier =
@@ -528,13 +483,35 @@ private fun PostcardCard(result: RideResult, isSealed: Boolean) {
     ) {
       Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(modifier = Modifier.weight(1f)) {
-          Text(kicker.uppercase(), style = TrailheadType.postcardKicker, color = tokens.ink2)
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+              kicker.uppercase(),
+              style = TrailheadType.postcardKicker,
+              color = tokens.ink2,
+              modifier = Modifier.weight(1f),
+            )
+            IconButton(
+              onClick = onShare,
+              enabled = !isSharing,
+              modifier = Modifier.size(44.dp).testTag("report_share_button"),
+            ) {
+              Icon(
+                Icons.Rounded.Share,
+                contentDescription = stringResource(R.string.report_share),
+                tint = if (isSharing) tokens.ink2 else tokens.ink,
+                modifier = Modifier.size(18.dp),
+              )
+            }
+          }
           Text(
-            result.outcomeHeadline(),
+            headlineLead,
             style = TrailheadType.postcardHeadline,
             color = tokens.ink,
-            modifier = Modifier.padding(top = 6.dp).testTag("report_verdict_title"),
+            modifier = Modifier.testTag("report_verdict_title"),
           )
+          if (headlineValue != null) {
+            Text(headlineValue, style = TrailheadType.postcardHeadline, color = tokens.clay)
+          }
         }
         PostcardStamp(
           percent = result.survivalPct,
@@ -594,12 +571,11 @@ private fun PostcardCard(result: RideResult, isSealed: Boolean) {
           modifier = Modifier.padding(top = 5.dp),
         )
       }
-
-      TrailheadSealSticker(
-        visible = isSealed,
-        modifier = Modifier.align(Alignment.End).padding(top = 6.dp),
-      )
     }
+    TrailheadSealSticker(
+      visible = isSealed,
+      modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+    )
   }
 }
 
@@ -617,14 +593,32 @@ private fun PostcardStamp(percent: Int, modifier: Modifier = Modifier) {
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
-    Text("$percent", style = TrailheadType.postcardStampNumber, color = tokens.clay)
     Text(
-      "Tailride\npost",
+      "$percent",
+      style = TrailheadType.postcardStampNumber.copy(fontSize = 24.sp),
+      color = tokens.clay,
+    )
+    Text(
+      "TAILRIDE\nPOST",
       style = TrailheadType.postcardStampLabel,
       color = tokens.clay,
       textAlign = TextAlign.Center,
     )
   }
+}
+
+private fun flavorFor(result: RideResult): String {
+  val lead =
+    when {
+      result.endReason == EndReason.CRASH || result.verdict == RideVerdict.CLIFF_DIVER -> "the market was wild"
+      result.endReason == EndReason.CHASM -> "the floor gave way"
+      result.endReason == EndReason.STALL -> "the climb got steep"
+      result.verdict == RideVerdict.RUG_SHAPED -> "it slipped from under you"
+      result.verdict == RideVerdict.ROLLERCOASTER -> "plenty of airtime"
+      result.verdict == RideVerdict.BUMPY -> "a choppy little run"
+      else -> "smooth riding all the way"
+    }
+  return lead
 }
 
 @Composable
@@ -638,7 +632,7 @@ private fun FullRangeNotes(result: RideResult) {
   Column(modifier = Modifier.fillMaxWidth()) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
       Text(
-        if (result.fullRangeStats) "Field notes · full range" else "Saved stats from this ride",
+        (if (result.fullRangeStats) "Field notes · full range" else "Saved stats from this ride").uppercase(),
         style = TrailheadType.label,
         color = tokens.ink2,
         modifier = Modifier.weight(1f),
@@ -732,86 +726,13 @@ private fun HazardRecap(result: RideResult) {
 }
 
 @Composable
-private fun SealSection(
+private fun ReportActions(
   walletState: WalletState,
   isSealed: Boolean,
   isSealing: Boolean,
   sealedRank: Int?,
   sealError: String?,
-  onAction: () -> Unit,
-) {
-  val tokens = TailColors.tokens
-  val shape = RoundedCornerShape(TrailheadRadii.cardCompact)
-  Column(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .clip(shape)
-        .background(tokens.surf)
-        .border(2.dp, tokens.lineStrong, shape)
-        .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(stringResource(R.string.report_seal_title), style = TrailheadType.toggleTitle, color = tokens.ink)
-      Box(
-        modifier =
-          Modifier
-            .clip(RoundedCornerShape(TrailheadRadii.stamp))
-            .background(tokens.sun.copy(alpha = 0.22f))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-      ) {
-        Text(
-          stringResource(R.string.report_message_signature),
-          style = TrailheadType.stampStatus,
-          color = tokens.ink,
-        )
-      }
-    }
-    Text(
-      "Joins this trail's leaderboard. Free, no SOL needed.",
-      style = TrailheadType.toggleSub,
-      color = tokens.ink2,
-    )
-    if (isSealed) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.testTag("report_seal_badge"),
-      ) {
-        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(tokens.moss))
-        Text(stringResource(R.string.report_sealed), color = tokens.moss, style = TrailheadType.stampStatus)
-        sealedRank?.let { rank ->
-          Text(stringResource(R.string.report_rank, rank), color = tokens.moss, style = TrailheadType.stampStatus)
-        }
-      }
-    } else {
-      TrailheadButton(
-        text =
-          when {
-            isSealing -> stringResource(R.string.report_signing)
-            walletState is WalletState.Connected -> stringResource(R.string.report_seal_action)
-            else -> "Connect to seal"
-          },
-        onClick = onAction,
-        enabled = !isSealing,
-        variant = TrailheadButtonVariant.FOREST,
-        testTag = "report_seal_button",
-      )
-    }
-    sealError?.let { error ->
-      Text(
-        error,
-        style = TrailheadType.guideRowSub,
-        color = tokens.clay,
-        modifier = Modifier.testTag("report_seal_error"),
-      )
-    }
-  }
-}
-
-@Composable
-private fun PaperBuySection(
+  onSeal: () -> Unit,
   selectedUsd: Double,
   onSelectUsd: (Double) -> Unit,
   paperPriceState: PaperPriceResult?,
@@ -829,30 +750,88 @@ private fun PaperBuySection(
         .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text(stringResource(R.string.report_paper_buy_title), style = TrailheadType.toggleTitle, color = tokens.ink)
-    Text(
-      stringResource(R.string.report_paper_buy_body),
-      style = TrailheadType.toggleSub,
-      color = tokens.ink2,
-    )
-    TrailheadRouteChips(
-      values = listOf("$10", "$50", "$100"),
-      selected = "$${selectedUsd.toInt()}",
-      onSelected = { label -> label.removePrefix("$").toDoubleOrNull()?.let(onSelectUsd) },
-    )
-    TrailheadButton(
-      text =
-        when (paperPriceState) {
-          null -> stringResource(R.string.report_paper_checking)
-          is PaperPriceResult.Available ->
-            stringResource(R.string.report_paper_buy_cta, selectedUsd.toInt())
-          is PaperPriceResult.Unavailable -> stringResource(R.string.report_paper_unavailable)
-        },
-      onClick = onOpenSheet,
-      enabled = paperPriceState is PaperPriceResult.Available,
-      variant = TrailheadButtonVariant.GHOST,
-      testTag = "report_buy_button",
-    )
+    Text("Keep this ride", style = TrailheadType.toggleTitle, color = tokens.ink)
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.Top,
+    ) {
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        if (isSealed) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.testTag("report_seal_badge"),
+          ) {
+            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(tokens.moss))
+            Text(stringResource(R.string.report_sealed), color = tokens.moss, style = TrailheadType.stampStatus)
+            sealedRank?.let { rank ->
+              Text(stringResource(R.string.report_rank, rank), color = tokens.moss, style = TrailheadType.stampStatus)
+            }
+          }
+        } else {
+          TrailheadButton(
+            text =
+              when {
+                isSealing -> stringResource(R.string.report_signing)
+                walletState is WalletState.Connected -> stringResource(R.string.report_seal_action)
+                else -> "Connect to seal"
+              },
+            onClick = onSeal,
+            enabled = !isSealing,
+            variant = TrailheadButtonVariant.PRIMARY,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "report_seal_button",
+          )
+          Text(
+            "Free · no SOL needed",
+            style = TrailheadType.finePrint,
+            color = tokens.ink2,
+          )
+        }
+      }
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        TrailheadButton(
+          text =
+            when (paperPriceState) {
+              null -> stringResource(R.string.report_paper_checking)
+              is PaperPriceResult.Available -> "Pocket $${selectedUsd.toInt()}"
+              is PaperPriceResult.Unavailable -> stringResource(R.string.report_paper_unavailable)
+            },
+          onClick = onOpenSheet,
+          enabled = paperPriceState is PaperPriceResult.Available,
+          variant = TrailheadButtonVariant.GHOST,
+          modifier = Modifier.fillMaxWidth(),
+          testTag = "report_buy_button",
+        )
+        Text(
+          "Paper trade · simulated",
+          style = TrailheadType.finePrint,
+          color = tokens.ink2,
+        )
+      }
+    }
+    if (paperPriceState is PaperPriceResult.Available) {
+      TrailheadRouteChips(
+        values = listOf("$10", "$50", "$100"),
+        selected = "$${selectedUsd.toInt()}",
+        onSelected = { label -> label.removePrefix("$").toDoubleOrNull()?.let(onSelectUsd) },
+      )
+    }
+    sealError?.let { error ->
+      Text(
+        error,
+        style = TrailheadType.guideRowSub,
+        color = tokens.clay,
+        modifier = Modifier.testTag("report_seal_error"),
+      )
+    }
     (paperPriceState as? PaperPriceResult.Unavailable)?.let { unavailable ->
       Text(
         stringResource(R.string.report_paper_disabled, unavailable.message),
@@ -986,7 +965,6 @@ private fun RideReportPreview() {
         onPaperBuy = { _, _ -> PaperBuyOutcome.Failure("Preview") },
         hasGoldenRiderUnlocked = false,
         onRideAgain = {},
-        onDone = {},
       )
     }
   }

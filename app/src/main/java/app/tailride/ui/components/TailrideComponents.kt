@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import app.tailride.core.RiskChipData
 import app.tailride.core.RiskTone
 import app.tailride.core.TailrideConstants
@@ -262,6 +263,7 @@ fun SampleSnapshotBanner(
   }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun AssetLogoAvatar(
   logoUrl: String?,
@@ -270,20 +272,21 @@ fun AssetLogoAvatar(
   size: Dp = 40.dp,
   modifier: Modifier = Modifier,
 ) {
+  val tokens = TailColors.tokens
   val monogram: @Composable () -> Unit = {
     Box(
       modifier =
         Modifier
           .size(size)
           .clip(CircleShape)
-          .background(accent.copy(alpha = 0.24f))
-          .border(1.dp, accent.copy(alpha = 0.45f), CircleShape),
+          .background(tokens.surf)
+          .border(1.5.dp, tokens.lineStrong, CircleShape),
       contentAlignment = Alignment.Center,
     ) {
       Text(
-        text = symbol.take(2).ifBlank { "?" },
+        text = symbol.take(2).ifBlank { "?" }.uppercase(),
         style = MaterialTheme.typography.labelMedium,
-        color = TailColors.textPrimary,
+        color = tokens.ink,
       )
     }
   }
@@ -306,8 +309,8 @@ fun AssetLogoAvatar(
         modifier
           .size(size)
           .clip(CircleShape)
-          .background(TailColors.surfaceAlt)
-          .border(1.dp, TailColors.outline, CircleShape),
+          .background(tokens.surf)
+          .border(1.5.dp, tokens.lineStrong, CircleShape),
     )
   }
 }
@@ -512,12 +515,17 @@ fun AttributionFooter(
     ) {
       AttributionLink(
         logoRes = R.drawable.cg_logo,
-        label = "CoinGecko",
+        label = if (showGeckoTerminal) "CoinGecko" else "CoinGecko · Market data",
         description = attributionText,
         url = TailrideConstants.COINGECKO_ATTRIBUTION_URL,
         testTag = "coingecko_attribution_link",
       )
       if (showGeckoTerminal) {
+        Text(
+          "·",
+          style = app.tailride.ui.theme.TrailheadType.attribution.copy(letterSpacing = 0.12.em),
+          color = tokens.ink2,
+        )
         AttributionLink(
           logoRes = R.drawable.gt_logo,
           label = "GeckoTerminal",
@@ -530,7 +538,7 @@ fun AttributionFooter(
     if (rightLabel != null) {
       Text(
         rightLabel.uppercase(),
-        style = app.tailride.ui.theme.TrailheadType.attribution,
+        style = app.tailride.ui.theme.TrailheadType.attribution.copy(letterSpacing = 0.12.em),
         color = tokens.ink2,
         maxLines = 1,
       )
@@ -564,8 +572,8 @@ private fun AttributionLink(
       modifier = Modifier.size(14.dp),
     )
     Text(
-      label,
-      style = app.tailride.ui.theme.TrailheadType.attribution,
+      label.uppercase(),
+      style = app.tailride.ui.theme.TrailheadType.attribution.copy(letterSpacing = 0.12.em),
       color = TailColors.textSecondary,
       maxLines = 1,
     )

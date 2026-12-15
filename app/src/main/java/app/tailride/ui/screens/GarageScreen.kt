@@ -5,8 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.tailride.core.Course
+import app.tailride.core.HazardType
 import app.tailride.core.LoadedCourse
 import app.tailride.core.TailrideConstants
 import app.tailride.core.TimeRange
@@ -50,7 +51,6 @@ import app.tailride.ui.components.AssetLogoAvatar
 import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseErrorCard
 import app.tailride.ui.components.CourseTerrainPreview
-import app.tailride.ui.components.RiskChip
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TrailheadButton
 import app.tailride.ui.components.TrailheadFieldNote
@@ -70,7 +70,6 @@ import app.tailride.ui.theme.hardOffsetShadow
 import com.example.R
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GarageScreen(
   assetKey: String,
@@ -170,13 +169,6 @@ fun GarageScreen(
             isSeekerHolder = isSeekerHolder,
             accent = accent,
           )
-          FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().testTag("garage_risk_chips"),
-          ) {
-            result.loaded.riskChips.forEach { chip -> RiskChip(data = chip) }
-          }
         }
       }
 
@@ -224,7 +216,8 @@ fun GarageScreen(
           .padding(top = 8.dp),
     ) {
       TrailheadButton(
-        text = "⛰ Head out",
+        text = "Head out",
+        leadingIcon = Icons.Rounded.Terrain,
         onClick = {
           sound?.play(TrailheadSound.WHOOSH)
           onStartRide(assetKey, selectedRange, rookieAssist, hideIdentity)
@@ -312,11 +305,19 @@ private fun CampHero(
         )
       }
       if (hasGoldenRiderUnlocked) {
-        Text(
-          if (isSeekerHolder) "Seeker Genesis" else "Golden rider",
-          style = TrailheadType.trailCardAction,
-          color = tokens.clay,
-        )
+        Column(
+          horizontalAlignment = Alignment.End,
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          RiskPill(label = volatilityLabel(course))
+          Text(
+            if (isSeekerHolder) "Seeker Genesis" else "Golden rider",
+            style = TrailheadType.trailCardAction,
+            color = tokens.clay,
+          )
+        }
+      } else {
+        RiskPill(label = volatilityLabel(course), modifier = Modifier.align(Alignment.Top))
       }
     }
 
@@ -349,7 +350,13 @@ private fun CampHero(
         "${course.hazards.size} hazards · ${course.checkpoints.size} camps",
         style = TrailheadType.handNote,
         color = tokens.handInk,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+        modifier =
+          Modifier
+            .align(Alignment.BottomEnd)
+            .padding(6.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(tokens.surf)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
       )
     }
 
@@ -364,7 +371,7 @@ private fun CampHero(
         key = "Return",
         value = signedPercentLabel(stats.returnPct),
         sub = "over range",
-        background = tokens.sticky1,
+        background = tokens.surf,
         valueColor = if (stats.returnPct >= 0) tokens.moss else tokens.clay,
         modifier = Modifier.weight(1f),
       )
@@ -372,21 +379,49 @@ private fun CampHero(
         key = "Worst dip",
         value = if (stats.maxDrawdownPct == 0.0) "0%" else "-${stats.maxDrawdownPct.roundToInt()}%",
         sub = "from peak",
-        background = tokens.sticky3,
+        background = tokens.surf,
         rotation = 0.6f,
-        valueColor = tokens.clay,
+        valueColor = if (stats.maxDrawdownPct == 0.0) tokens.ink else tokens.clay,
         modifier = Modifier.weight(1f),
       )
       TrailheadFieldNote(
         key = "Best move",
         value = signedPercentLabel(stats.bestBinMovePct),
         sub = "one stretch",
-        background = tokens.sticky2,
+        background = tokens.surf,
         rotation = -0.7f,
-        valueColor = tokens.moss,
+        valueColor = if (stats.bestBinMovePct >= 0) tokens.moss else tokens.clay,
         modifier = Modifier.weight(1f),
       )
     }
+  }
+}
+
+@Composable
+private fun RiskPill(label: String, modifier: Modifier = Modifier) {
+  val tokens = TailColors.tokens
+  val shape = RoundedCornerShape(TrailheadRadii.pill)
+  Box(
+    modifier =
+      modifier
+        .clip(shape)
+        .background(tokens.surf)
+        .border(1.5.dp, tokens.clay, shape)
+        .padding(horizontal = 8.dp, vertical = 3.dp),
+  ) {
+    Text(label.uppercase(), style = TrailheadType.label, color = tokens.clay, maxLines = 1)
+  }
+}
+
+private fun volatilityLabel(course: Course): String {
+  val sharpDrops =
+    course.hazards.count {
+      it.type == HazardType.CLIFF || it.type == HazardType.CHASM || it.type == HazardType.END_OF_LINE
+    }
+  return when {
+    course.stats.maxDrawdownPct >= 45 || sharpDrops >= 4 -> "Volatile"
+    course.stats.maxDrawdownPct >= 20 || sharpDrops >= 2 -> "Bumpy"
+    else -> "Steady"
   }
 }
 

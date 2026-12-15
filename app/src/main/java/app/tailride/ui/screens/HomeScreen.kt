@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -149,15 +150,14 @@ fun HomeScreen(
         item { SampleSnapshotBanner() }
       }
 
-      item {
-        SearchBarField(
-          query = uiState.searchQuery,
-          onQueryChanged = onSearchQueryChanged,
-          focusRequest = focusSearchRequest,
-        )
-      }
-
       if (isSearching) {
+        item {
+          SearchBarField(
+            query = uiState.searchQuery,
+            onQueryChanged = onSearchQueryChanged,
+            focusRequest = focusSearchRequest,
+          )
+        }
         item {
           SectionHead(left = "Search results", right = null)
         }
@@ -212,6 +212,14 @@ fun HomeScreen(
         }
 
         item {
+          SearchBarField(
+            query = uiState.searchQuery,
+            onQueryChanged = onSearchQueryChanged,
+            focusRequest = focusSearchRequest,
+          )
+        }
+
+        item {
           SectionHead(left = "Trail markers", right = "fresh today →")
         }
 
@@ -220,10 +228,13 @@ fun HomeScreen(
             state = uiState.featuredState,
             onRetry = onRetryHome,
             onAssetClick = onAssetClick,
+            loadCourse = loadCourse,
           )
         }
       }
     }
+
+    Spacer(modifier = Modifier.height(26.dp))
 
     AttributionFooter(showGeckoTerminal = hasOnchainOnScreen)
   }
@@ -329,6 +340,7 @@ private fun DailyTicket(
     } else {
       sub
     }
+  val ticketNumber = dayOfYearOf(daily.date)
 
   LaunchedEffect(torn, daily.key, daily.range, daily.mystery) {
     if (!torn) {
@@ -398,12 +410,28 @@ private fun DailyTicket(
             color = tokens.btnClayInk,
           )
         }
-        if (hasGoldenRiderUnlocked) {
-          Text(
-            if (isSeekerHolder) "Seeker Genesis" else "Golden rider",
-            style = TrailheadType.trailCardAction,
-            color = tokens.clay,
-          )
+        if (ticketNumber != null || hasGoldenRiderUnlocked) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            if (hasGoldenRiderUnlocked) {
+              Text(
+                if (isSeekerHolder) "Seeker Genesis" else "Golden rider",
+                style = TrailheadType.trailCardAction,
+                color = tokens.clay,
+                maxLines = 1,
+              )
+            }
+            if (ticketNumber != null) {
+              Text(
+                "No. ${ticketNumber.toString().padStart(3, '0')}",
+                style = TrailheadType.ticketBadge,
+                color = tokens.ink2,
+                maxLines = 1,
+              )
+            }
+          }
         }
       }
 
@@ -518,18 +546,17 @@ private fun StreakFlame(modifier: Modifier = Modifier) {
       label = "flame_flicker",
     )
   val flicker = if (reduceMotion) 1f else flickerRaw
-  Box(
+  Icon(
+    imageVector = Icons.Rounded.LocalFireDepartment,
+    contentDescription = null,
+    tint = TailColors.tokens.clay,
     modifier =
       modifier
-        .size(width = 9.dp, height = 13.dp)
+        .size(15.dp)
         .graphicsLayer {
           scaleY = flicker
           transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-        }
-        .background(
-          Brush.verticalGradient(listOf(TailColors.tokens.sun, TailColors.tokens.clay)),
-          RoundedCornerShape(50),
-        ),
+        },
   )
 }
 
@@ -597,6 +624,7 @@ private fun FeaturedTrailsRow(
   state: RemoteState<List<AssetRef>>,
   onRetry: () -> Unit,
   onAssetClick: (AssetRef) -> Unit,
+  loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
 ) {
   when (state) {
     is RemoteState.Loading -> {
@@ -630,6 +658,7 @@ private fun FeaturedTrailsRow(
           TrailMarkerCard(
             asset = asset,
             onClick = { onAssetClick(asset) },
+            loadCourse = loadCourse,
             modifier = Modifier.weight(1f),
           )
         }
@@ -642,11 +671,26 @@ private fun FeaturedTrailsRow(
 private fun TrailMarkerCard(
   asset: AssetRef,
   onClick: () -> Unit,
+  loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
   modifier: Modifier = Modifier,
 ) {
   val tokens = TailColors.tokens
   val sound = LocalTrailheadSound.current
   val shape = RoundedCornerShape(TrailheadRadii.cardCompact)
+  val accent = assetAccentForKey(asset.assetKey)
+  var sparkline by remember(asset.assetKey) { mutableStateOf<FloatArray?>(null) }
+  LaunchedEffect(asset.assetKey) {
+    val result = loadCourse(asset.assetKey, TimeRange.D30, false)
+    if (result is CourseLoadResult.Success) {
+      val prices = result.loaded.course.binPrices
+      sparkline =
+        if (prices.size >= 2) {
+          FloatArray(prices.size) { prices[it].toFloat() }
+        } else {
+          result.loaded.course.y
+        }
+    }
+  }
   Column(
     modifier =
       modifier
@@ -675,28 +719,73 @@ private fun TrailMarkerCard(
           .background(tokens.surf2),
       contentAlignment = Alignment.Center,
     ) {
-      Image(
-        painter = androidx.compose.ui.res.painterResource(R.drawable.track_neutral),
-        contentDescription = null,
-        contentScale = ContentScale.FillBounds,
-        colorFilter = ColorFilter.tint(tokens.mapInk),
-        modifier = Modifier.fillMaxWidth().height(42.dp),
-      )
+      Canvas(modifier = Modifier.fillMaxWidth().height(42.dp)) {
+        val points = sparkline
+        if (points == null || points.size < 2) {
+          drawLine(
+            color = tokens.ink2.copy(alpha = 0.28f),
+            start = Offset(8.dp.toPx(), size.height / 2f),
+            end = Offset(size.width - 8.dp.toPx(), size.height / 2f),
+            strokeWidth = 1.5.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+          )
+        } else {
+          var min = Float.POSITIVE_INFINITY
+          var max = Float.NEGATIVE_INFINITY
+          points.forEach {
+            min = minOf(min, it)
+            max = maxOf(max, it)
+          }
+          val span = (max - min).coerceAtLeast(1e-4f)
+          val padX = 8.dp.toPx()
+          val padY = 7.dp.toPx()
+          val width = (size.width - padX * 2f).coerceAtLeast(1f)
+          val height = (size.height - padY * 2f).coerceAtLeast(1f)
+          val path = Path()
+          points.forEachIndexed { index, value ->
+            val px = padX + width * index / (points.size - 1)
+            val py = padY + height * (1f - (value - min) / span)
+            if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
+          }
+          drawPath(
+            path = path,
+            color = if (points.last() >= points.first()) tokens.moss else tokens.clay,
+            style = Stroke(
+              width = 2.dp.toPx(),
+              cap = StrokeCap.Round,
+              join = StrokeJoin.Round,
+            ),
+          )
+        }
+      }
     }
-    Text(
-      asset.name,
-      style = TrailheadType.trailCardTitle,
-      color = tokens.ink,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
-    Text(
-      "${asset.symbol} · ${asset.kind.displayLabel}".uppercase(),
-      style = TrailheadType.trailCardMeta,
-      color = tokens.ink2,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+      AssetLogoAvatar(
+        logoUrl = asset.logoUrl,
+        symbol = asset.symbol,
+        accent = accent,
+        size = 32.dp,
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          asset.name,
+          style = TrailheadType.trailCardTitle,
+          color = tokens.ink,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          "${asset.symbol} · ${asset.kind.displayLabel}".uppercase(),
+          style = TrailheadType.trailCardMeta,
+          color = tokens.ink2,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
     Text("Explore →", style = TrailheadType.trailCardAction, color = tokens.clay)
   }
 }
@@ -721,11 +810,12 @@ private fun SearchBarField(
     modifier =
       Modifier
         .fillMaxWidth()
+        .defaultMinSize(minHeight = 48.dp)
         .hardOffsetShadow(tokens.shadow, 16.dp, 2.dp, 3.dp)
         .clip(shape)
         .background(tokens.surf)
         .border(2.dp, tokens.lineStrong, shape)
-        .padding(start = TrailheadSpacing.searchX, end = 6.dp)
+        .padding(start = 16.dp, end = if (query.isNotEmpty()) 4.dp else 16.dp)
         .testTag("home_search_field"),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -803,7 +893,7 @@ private fun SearchResultCard(
       logoUrl = asset.logoUrl,
       symbol = asset.symbol,
       accent = accent,
-      size = 42.dp,
+      size = 32.dp,
     )
     Column(modifier = Modifier.weight(1f)) {
       Text(
@@ -817,7 +907,13 @@ private fun SearchResultCard(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(asset.symbol, style = TrailheadType.trailCardMeta, color = tokens.ink2, maxLines = 1)
+        Text(
+          "${asset.symbol} · ${asset.kind.displayLabel}".uppercase(),
+          style = TrailheadType.trailCardMeta,
+          color = tokens.ink2,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
         val addr = asset.address
         if (!addr.isNullOrBlank() && addr.length > 10) {
           Text(
@@ -835,6 +931,21 @@ private fun SearchResultCard(
       color = accent,
     )
   }
+}
+
+private fun dayOfYearOf(date: String): Int? {
+  val parsed =
+    runCatching {
+      java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        .apply {
+          isLenient = false
+          timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
+        .parse(date.take(10))
+    }.getOrNull() ?: return null
+  return java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+    time = parsed
+  }.get(java.util.Calendar.DAY_OF_YEAR)
 }
 
 @Composable

@@ -23,6 +23,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -46,7 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.tailride.core.WalletState
 import app.tailride.ui.theme.LocalReduceMotion
 import app.tailride.ui.theme.TailColors
@@ -148,7 +151,12 @@ fun TrailheadAppHeader(
             .border(2.dp, TailColors.tokens.lineStrong, CircleShape),
         contentAlignment = Alignment.Center,
       ) {
-        Text("▲", color = TailColors.tokens.lineStrong, fontSize = 12.sp)
+        Icon(
+          imageVector = Icons.Rounded.Terrain,
+          contentDescription = null,
+          tint = TailColors.tokens.lineStrong,
+          modifier = Modifier.size(16.dp),
+        )
       }
       Column {
         Text(brand, style = TrailheadType.brand, color = TailColors.tokens.ink, maxLines = 1)
@@ -167,6 +175,46 @@ fun TrailheadAppHeader(
   }
 }
 
+/** Round back control shared by Garage, Ride and Report. */
+@Composable
+fun TrailBackButton(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  contentDescription: String = "Back",
+  testTag: String = "trail_back_button",
+) {
+  Box(
+    modifier =
+      modifier
+        .size(44.dp)
+        .minTouchTarget()
+        .hardOffsetShadow(
+          color = TailColors.tokens.shadow,
+          cornerRadius = 999.dp,
+          offsetX = TrailheadElevation.cardX,
+          offsetY = TrailheadElevation.cardY,
+        )
+        .clip(CircleShape)
+        .background(TailColors.tokens.surf)
+        .border(2.dp, TailColors.tokens.lineStrong, CircleShape)
+        .clickable(
+          role = Role.Button,
+          onClickLabel = contentDescription,
+          onClick = onClick,
+        )
+        .semantics { this.contentDescription = contentDescription }
+        .testTag(testTag),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+      contentDescription = null,
+      tint = TailColors.tokens.ink,
+      modifier = Modifier.size(20.dp),
+    )
+  }
+}
+
 /** Back button, title, subtitle and optional wallet chip. */
 @Composable
 fun TrailheadPageHeader(
@@ -182,20 +230,7 @@ fun TrailheadPageHeader(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Box(
-      modifier =
-        Modifier
-          .minTouchTarget()
-          .clip(CircleShape)
-          .background(TailColors.tokens.surf)
-          .border(2.dp, TailColors.tokens.lineStrong, CircleShape)
-          .clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack)
-          .padding(10.dp)
-          .semantics { contentDescription = "Back" },
-      contentAlignment = Alignment.Center,
-    ) {
-      Text("←", style = TrailheadType.pageTitle, color = TailColors.tokens.ink)
-    }
+    TrailBackButton(onClick = onBack)
     Column(modifier = Modifier.weight(1f)) {
       Text(title, style = TrailheadType.pageTitle, color = TailColors.tokens.ink, maxLines = 1)
       Text(
@@ -225,6 +260,7 @@ fun TrailheadButton(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   variant: TrailheadButtonVariant = TrailheadButtonVariant.PRIMARY,
+  leadingIcon: ImageVector? = null,
   testTag: String = "trailhead_button",
 ) {
   val interaction = remember { MutableInteractionSource() }
@@ -296,6 +332,15 @@ fun TrailheadButton(
       horizontalArrangement = Arrangement.Center,
       verticalAlignment = Alignment.CenterVertically,
     ) {
+      if (leadingIcon != null) {
+        Icon(
+          imageVector = leadingIcon,
+          contentDescription = null,
+          tint = foreground,
+          modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+      }
       Text(
         text = text,
         style = TrailheadType.button,

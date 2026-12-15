@@ -6,13 +6,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import app.tailride.core.Hazard
 import app.tailride.core.HazardType
 import app.tailride.ui.theme.BoostAmber
-import app.tailride.ui.theme.HazardRed
 import app.tailride.ui.theme.MoonLight
 import app.tailride.ui.theme.MoonNight
 import app.tailride.ui.theme.StarDust7
@@ -123,27 +124,54 @@ fun CourseTerrainPreview(
     )
     drawPath(contour, color = MoonLight.copy(alpha = 0.10f), style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
     drawPath(ridge, color = accent.copy(alpha = 0.24f), style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round))
-    drawPath(ridge, color = accent, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-
-    hazards.forEach { hazard ->
-      val marker = point(hazard.binIndex.coerceIn(0, count - 1))
-      val tint = when (hazard.type) {
-        HazardType.CLIFF, HazardType.CHASM, HazardType.END_OF_LINE -> HazardRed
-        HazardType.PUMP -> BoostAmber
-        HazardType.BOOST -> TerrainBlue
-        HazardType.MUD -> TerrainViolet
+    if (progressFraction == null) {
+      drawPath(ridge, color = accent, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+    } else {
+      drawPath(
+        ridge,
+        color = accent.copy(alpha = 0.38f),
+        style =
+          Stroke(
+            width = 2.dp.toPx(),
+            cap = StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+          ),
+      )
+      val marker = point((progressFraction.coerceIn(0f, 1f) * (count - 1)).toInt())
+      clipRect(right = marker.x) {
+        drawPath(ridge, color = accent, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
       }
-      drawCircle(MoonNight, radius = 6.dp.toPx(), center = marker)
-      drawCircle(tint, radius = 4.dp.toPx(), center = marker)
-      if (hazard.type == HazardType.CLIFF || hazard.type == HazardType.CHASM || hazard.type == HazardType.END_OF_LINE) {
-        val flag = Path().apply {
-          moveTo(marker.x, marker.y - 8.dp.toPx())
-          lineTo(marker.x + 5.dp.toPx(), marker.y + 2.dp.toPx())
-          lineTo(marker.x - 5.dp.toPx(), marker.y + 2.dp.toPx())
+    }
+
+    var lastHazardX = Float.NEGATIVE_INFINITY
+    val minHazardGap = 8.dp.toPx()
+    hazards.sortedBy { it.binIndex }.forEach { hazard ->
+      val marker = point(hazard.binIndex.coerceIn(0, count - 1))
+      if (marker.x - lastHazardX < minHazardGap) return@forEach
+      lastHazardX = marker.x
+      val tint =
+        when (hazard.type) {
+          HazardType.PUMP -> BoostAmber
+          HazardType.BOOST -> TerrainBlue
+          HazardType.MUD -> TerrainViolet
+          HazardType.CLIFF, HazardType.CHASM, HazardType.END_OF_LINE -> campClay
+        }
+      val poleTop = marker.y - 9.dp.toPx()
+      drawLine(
+        tint,
+        Offset(marker.x, marker.y),
+        Offset(marker.x, poleTop),
+        strokeWidth = 1.5.dp.toPx(),
+        cap = StrokeCap.Round,
+      )
+      val flag =
+        Path().apply {
+          moveTo(marker.x, poleTop)
+          lineTo(marker.x + 6.dp.toPx(), poleTop + 3.dp.toPx())
+          lineTo(marker.x, poleTop + 6.dp.toPx())
           close()
         }
-        drawPath(flag, tint)
-      }
+      drawPath(flag, tint)
     }
 
     checkpoints.forEach { bin ->
@@ -176,12 +204,25 @@ fun CourseTerrainPreview(
     progressFraction?.let { raw ->
       val index = (raw.coerceIn(0f, 1f) * (count - 1)).toInt()
       val marker = point(index)
-      val markerColor = if (crashAtProgress) HazardRed else MoonLight
-      drawCircle(MoonNight, radius = 9.dp.toPx(), center = marker)
-      drawCircle(markerColor, radius = 6.dp.toPx(), center = marker)
       if (crashAtProgress) {
-        drawLine(markerColor, Offset(marker.x - 3.dp.toPx(), marker.y - 3.dp.toPx()), Offset(marker.x + 3.dp.toPx(), marker.y + 3.dp.toPx()), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(markerColor, Offset(marker.x + 3.dp.toPx(), marker.y - 3.dp.toPx()), Offset(marker.x - 3.dp.toPx(), marker.y + 3.dp.toPx()), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        val arm = 7.dp.toPx()
+        drawLine(
+          campClay,
+          Offset(marker.x - arm, marker.y - arm),
+          Offset(marker.x + arm, marker.y + arm),
+          strokeWidth = 2.5.dp.toPx(),
+          cap = StrokeCap.Round,
+        )
+        drawLine(
+          campClay,
+          Offset(marker.x + arm, marker.y - arm),
+          Offset(marker.x - arm, marker.y + arm),
+          strokeWidth = 2.5.dp.toPx(),
+          cap = StrokeCap.Round,
+        )
+      } else {
+        drawCircle(MoonNight, radius = 9.dp.toPx(), center = marker)
+        drawCircle(MoonLight, radius = 6.dp.toPx(), center = marker)
       }
     }
   }

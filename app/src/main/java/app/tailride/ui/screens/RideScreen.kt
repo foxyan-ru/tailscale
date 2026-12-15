@@ -2,6 +2,7 @@ package app.tailride.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -26,10 +27,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -59,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -84,6 +87,7 @@ import app.tailride.ui.components.AttributionFooter
 import app.tailride.ui.components.CourseErrorCard
 import app.tailride.ui.components.SampleSnapshotBanner
 import app.tailride.ui.components.TailrideButton
+import app.tailride.ui.components.TrailBackButton
 import app.tailride.ui.components.TrailheadButton
 import app.tailride.ui.components.TrailheadButtonVariant
 import app.tailride.ui.sound.LocalTrailheadSound
@@ -93,7 +97,6 @@ import app.tailride.ui.theme.TrailheadInvariant
 import app.tailride.ui.theme.TrailheadRadii
 import app.tailride.ui.theme.TrailheadType
 import app.tailride.ui.theme.hardOffsetShadow
-import app.tailride.ui.theme.minTouchTarget
 import app.tailride.ui.theme.Amber
 import app.tailride.ui.theme.BrightGreen
 import app.tailride.ui.theme.GeckoGreen
@@ -158,6 +161,7 @@ private class CourseRenderCache(course: Course, terrain: app.tailride.game.Terra
   val chasms: List<ChasmVisual>
   val boosts: List<BoostVisual>
   val checkpoints: List<CheckpointVisual>
+  val startInChasm: Boolean
   val starXNorm: FloatArray
   val starYNorm: FloatArray
   val starRadius: FloatArray
@@ -175,7 +179,8 @@ private class CourseRenderCache(course: Course, terrain: app.tailride.game.Terra
       if (cy < minCanvasY) minCanvasY = cy
       if (cy > maxCanvasY) maxCanvasY = cy
     }
-    val bottomY = maxCanvasY + 1400f
+    val bottomY = maxCanvasY + 8000f
+    startInChasm = n > 0 && terrain.chasmIndexAt(xs[0]) >= 0
 
     val cliffBins = BooleanArray(n)
     val pumpBins = BooleanArray(n)
@@ -244,8 +249,15 @@ private class CourseRenderCache(course: Course, terrain: app.tailride.game.Terra
         }
 
         if (!fillingSubpath) {
-          subpathStartX = x0
-          fillPath.moveTo(x0, y0)
+          if (i == startBin && startBin > 0) {
+            val overlapX = x0 - 4f
+            subpathStartX = overlapX
+            fillPath.moveTo(overlapX, y0)
+            fillPath.lineTo(x0, y0)
+          } else {
+            subpathStartX = x0
+            fillPath.moveTo(x0, y0)
+          }
           fillingSubpath = true
         }
         fillPath.lineTo(x1, y1)
@@ -507,6 +519,15 @@ private fun RidePlayfield(
   var paused by remember { mutableStateOf(false) }
   var hintVisible by remember { mutableStateOf(true) }
   var firstPressHandled by remember { mutableStateOf(false) }
+
+  val zoomLevels = remember { floatArrayOf(1.0f, 0.75f, 0.5f, 0.36f) }
+  var zoomStep by rememberSaveable(course.courseHash) { mutableStateOf(0) }
+  val userZoom by
+    animateFloatAsState(
+      targetValue = zoomLevels[zoomStep.coerceIn(0, zoomLevels.lastIndex)],
+      animationSpec = tween(durationMillis = if (reduceMotion) 0 else 200),
+      label = "ride_zoom",
+    )
 
   LaunchedEffect(firstPressHandled) {
     if (firstPressHandled) {
@@ -824,10 +845,12 @@ private fun RidePlayfield(
         )
       }
 
-      // Camera: 35% look-ahead and slight zoom-out with speed & altitude
+      // Camera: 35% look-ahead and slight zoom-out with speed & altitude.
+      // The user zoom control only scales the render camera; physics stays untouched.
       val speedRatio = ((visualState.snapshot.speed - 140f) / 450f).coerceIn(0f, 1f)
       val altRatio = (visualState.snapshot.py / 600f).coerceIn(0f, 1f)
-      val zoom = (1.0f - speedRatio * 0.18f - altRatio * 0.10f).coerceIn(0.68f, 1.0f)
+      val baseZoom = (1.0f - speedRatio * 0.18f - altRatio * 0.10f).coerceIn(0.68f, 1.0f)
+      val zoom = (baseZoom * userZoom).coerceIn(0.22f, 1.0f)
 
       val shakeOffsetX =
         if (!reduceMotion && visualState.crashFlashTimer > 0f) {
@@ -849,6 +872,26 @@ private fun RidePlayfield(
         scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
         translate(left = -cameraWorldX, top = -cameraWorldY)
       }) {
+        // Draw-only extension so zooming out never exposes empty space left of the course start.
+        val firstChunk = renderCache.chunks.firstOrNull()
+        if (firstChunk != null && firstChunk.startX > visibleMinX && !renderCache.startInChasm) {
+          val surfaceY = -course.y[0]
+          val leftX = visibleMinX - 120f
+          drawRect(
+            color = tokens.hills,
+            topLeft = Offset(leftX, surfaceY),
+            size = Size(firstChunk.startX - leftX, 8000f),
+          )
+          val firstRising = course.y.getOrElse(1) { course.y[0] } >= course.y[0]
+          drawLine(
+            color = if (firstRising) tokens.moss else tokens.clay,
+            start = Offset(leftX, surfaceY),
+            end = Offset(firstChunk.startX, surfaceY),
+            strokeWidth = 5f,
+            cap = StrokeCap.Round,
+          )
+        }
+
         // Draw visible precomputed terrain chunks ONLY
         val chunks = renderCache.chunks
         for (i in chunks.indices) {
@@ -902,7 +945,7 @@ private fun RidePlayfield(
           drawRect(
             color = tokens.forest,
             topLeft = Offset(ch.startX, ch.canvasRimY),
-            size = Size(w, 1200f),
+            size = Size(w, 8000f),
           )
           drawLine(
             color = tokens.clay,
@@ -1170,29 +1213,11 @@ private fun RidePlayfield(
         val price = course.binPrices.getOrNull(hudBin) ?: course.stats.startPrice
         val hudTitleSymbol = if (loaded.isMystery) "MYSTERY" else loaded.asset.symbol
 
-        Box(
-          modifier =
-            Modifier
-              .size(34.dp)
-              .minTouchTarget()
-              .clip(CircleShape)
-              .background(TrailheadInvariant.signSurface)
-              .border(2.dp, TrailheadInvariant.signInk, CircleShape)
-              .clickable(
-                role = androidx.compose.ui.semantics.Role.Button,
-                onClickLabel = "Pause ride",
-              ) { paused = true }
-              .testTag("ride_back_button")
-              .semantics { contentDescription = "Pause ride" },
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "Pause ride",
-            tint = TrailheadInvariant.signInk,
-            modifier = Modifier.size(18.dp),
-          )
-        }
+        TrailBackButton(
+          onClick = { paused = true },
+          contentDescription = "Pause ride",
+          testTag = "ride_back_button",
+        )
 
         Column(
           modifier =
@@ -1330,6 +1355,28 @@ private fun RidePlayfield(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
           )
         }
+      }
+    }
+
+    if (finishedResult == null) {
+      Column(
+        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        RideHudCircleButton(
+          icon = Icons.Rounded.Add,
+          contentDescription = "Zoom in",
+          enabled = zoomStep > 0,
+          onClick = { zoomStep = (zoomStep - 1).coerceAtLeast(0) },
+          testTag = "ride_zoom_in",
+        )
+        RideHudCircleButton(
+          icon = Icons.Rounded.Remove,
+          contentDescription = "Zoom out",
+          enabled = zoomStep < zoomLevels.lastIndex,
+          onClick = { zoomStep = (zoomStep + 1).coerceAtMost(zoomLevels.lastIndex) },
+          testTag = "ride_zoom_out",
+        )
       }
     }
 
@@ -1560,6 +1607,75 @@ private fun RideProgressBar(
         start = Offset(x, 0f),
         end = Offset(x, size.height),
         strokeWidth = 1.5.dp.toPx(),
+      )
+    }
+  }
+}
+
+@Composable
+private fun RideHudCircleButton(
+  icon: ImageVector,
+  contentDescription: String,
+  onClick: () -> Unit,
+  testTag: String,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
+  Box(
+    modifier =
+      modifier
+        .size(48.dp)
+        .clickable(
+          interactionSource = remember { MutableInteractionSource() },
+          indication = null,
+          enabled = enabled,
+          role = androidx.compose.ui.semantics.Role.Button,
+          onClickLabel = contentDescription,
+          onClick = onClick,
+        )
+        .testTag(testTag)
+        .semantics { this.contentDescription = contentDescription },
+    contentAlignment = Alignment.Center,
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .size(44.dp)
+          .hardOffsetShadow(
+            color = TrailheadInvariant.signShadow,
+            cornerRadius = 999.dp,
+            offsetX = 2.dp,
+            offsetY = 3.dp,
+          )
+          .clip(CircleShape)
+          .background(
+            if (enabled) {
+              TrailheadInvariant.signSurface
+            } else {
+              TrailheadInvariant.signSurface.copy(alpha = 0.55f)
+            },
+          )
+          .border(
+            2.dp,
+            if (enabled) {
+              TrailheadInvariant.signInk
+            } else {
+              TrailheadInvariant.signInk.copy(alpha = 0.4f)
+            },
+            CircleShape,
+          ),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint =
+          if (enabled) {
+            TrailheadInvariant.signInk
+          } else {
+            TrailheadInvariant.signInk.copy(alpha = 0.35f)
+          },
+        modifier = Modifier.size(20.dp),
       )
     }
   }
