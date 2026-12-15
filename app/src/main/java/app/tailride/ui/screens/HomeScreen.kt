@@ -5,9 +5,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,13 +32,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,49 +47,58 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.tailride.core.AssetRef
 import app.tailride.core.DailyChallenge
 import app.tailride.core.TimeRange
 import app.tailride.core.WalletState
+import app.tailride.core.fullRangeLabel
+import app.tailride.data.CourseLoadResult
 import app.tailride.data.RemoteState
 import app.tailride.ui.MainUiState
 import app.tailride.ui.components.AssetLogoAvatar
 import app.tailride.ui.components.AttributionFooter
-import app.tailride.ui.components.ConnectWalletChip
 import app.tailride.ui.components.SampleSnapshotBanner
+import app.tailride.ui.components.TrailheadAppHeader
+import app.tailride.ui.components.TrailheadButton
+import app.tailride.ui.components.TrailheadButtonVariant
+import app.tailride.ui.components.TrailheadRevealStamp
+import app.tailride.ui.components.TrailheadRider
 import app.tailride.ui.components.TransportStateCard
-import app.tailride.ui.components.TailrideGlyph
-import app.tailride.ui.theme.TailColors
-import app.tailride.ui.theme.GeckoGreen
-import app.tailride.ui.theme.JetBrainsMonoFontFamily
-import app.tailride.ui.theme.Lambo
 import app.tailride.ui.theme.LocalReduceMotion
-import app.tailride.ui.theme.MoonNight
-import app.tailride.ui.theme.MotionTokens
-import app.tailride.ui.theme.Sky
+import app.tailride.ui.theme.TailColors
+import app.tailride.ui.theme.TrailheadElevation
+import app.tailride.ui.theme.TrailheadRadii
+import app.tailride.ui.theme.TrailheadSpacing
+import app.tailride.ui.theme.TrailheadType
 import app.tailride.ui.theme.assetAccentForKey
-import app.tailride.ui.theme.tabular
+import app.tailride.ui.theme.dashedRoundBorder
+import app.tailride.ui.theme.hardOffsetShadow
+import app.tailride.ui.theme.minTouchTarget
 import com.example.BuildConfig
 import com.example.R
-import kotlinx.coroutines.delay
-import java.util.Calendar
 import java.util.Locale
-import java.util.TimeZone
 
 @Composable
 fun HomeScreen(
@@ -106,6 +113,9 @@ fun HomeScreen(
   onDailyClick: (key: String, range: TimeRange, mystery: Boolean) -> Unit,
   onAssetClick: (AssetRef) -> Unit,
   focusSearchRequest: Int = 0,
+  loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult = { _, _, _ ->
+    CourseLoadResult.Offline
+  },
   modifier: Modifier = Modifier,
 ) {
   val isSeekerHolder = (walletState as? WalletState.Connected)?.isSeekerHolder == true
@@ -116,41 +126,24 @@ fun HomeScreen(
       ((uiState.dailyState as? RemoteState.Success)?.data?.asset?.isOnchain == true)
 
   Column(
-    modifier = modifier.fillMaxSize().background(TailColors.background),
+    modifier = modifier.fillMaxSize().background(TailColors.tokens.page),
   ) {
     LazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth(),
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+      contentPadding = PaddingValues(horizontal = TrailheadSpacing.screenX, vertical = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(TrailheadSpacing.screenGap),
     ) {
       item {
-        Row(
-          modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            TailrideGlyph(modifier = Modifier.size(26.dp, 20.dp))
-            Text(
-              text = stringResource(R.string.app_name).lowercase(),
-              style = MaterialTheme.typography.headlineSmall,
-              color = TailColors.textPrimary,
-            )
-          }
-          ConnectWalletChip(
-            walletState = walletState,
-            onClick = onWalletClick,
-          )
-        }
+        TrailheadAppHeader(
+          brand = stringResource(R.string.app_name).lowercase(),
+          tagline = "Pick a trail",
+          walletState = walletState,
+          onWalletClick = onWalletClick,
+        )
       }
 
       if (BuildConfig.USE_FIXTURES) {
-        item {
-          SampleSnapshotBanner()
-        }
+        item { SampleSnapshotBanner() }
       }
 
       item {
@@ -163,23 +156,18 @@ fun HomeScreen(
 
       if (isSearching) {
         item {
-          Text(
-            text = "Search results",
-            style = MaterialTheme.typography.titleMedium,
-            color = TailColors.textPrimary,
-          )
+          SectionHead(left = "Search results", right = null)
         }
-
         when (val searchState = uiState.searchState) {
           null,
           is RemoteState.Loading -> {
             item {
               Box(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 contentAlignment = Alignment.Center,
               ) {
                 CircularProgressIndicator(
-                  color = Sky,
+                  color = TailColors.tokens.sky,
                   modifier = Modifier.testTag("search_loading_indicator"),
                 )
               }
@@ -209,73 +197,481 @@ fun HomeScreen(
         }
       } else {
         item {
-          DailyRideSection(
+          DailyTicketSection(
             dailyState = uiState.dailyState,
-            dailyStreakCount = dailyStreakCount,
+            streakCount = dailyStreakCount,
             isSeekerHolder = isSeekerHolder,
             hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
             onRetry = onRetryHome,
-            onClick = onDailyClick,
+            onOpenGarage = onDailyClick,
+            loadCourse = loadCourse,
           )
         }
 
         item {
-          Text(
-            text = stringResource(R.string.featured_rides_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = TailColors.textPrimary,
-            modifier = Modifier.padding(top = 4.dp),
-          )
+          SectionHead(left = "Trail markers", right = "fresh today →")
         }
 
-        when (val featured = uiState.featuredState) {
-          is RemoteState.Loading -> {
-            item {
-              Box(
-                modifier = Modifier.fillMaxWidth().height(140.dp),
-                contentAlignment = Alignment.Center,
-              ) {
-                CircularProgressIndicator(
-                  color = Sky,
-                  modifier = Modifier.testTag("featured_loading_indicator"),
-                )
-              }
-            }
-          }
-          is RemoteState.Empty,
-          is RemoteState.Offline,
-          is RemoteState.RateLimited,
-          is RemoteState.ServerError -> {
-            item {
-              TransportStateCard(
-                state = featured,
-                emptyMessage = "No featured rides are available right now.",
-                onRetry = onRetryHome,
-                testTag = "featured_transport_state",
-              )
-            }
-          }
-          is RemoteState.Success -> {
-            item {
-              LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(end = 8.dp),
-                modifier = Modifier.fillMaxWidth().testTag("featured_rides_row"),
-              ) {
-                items(featured.data, key = { it.assetKey }) { asset ->
-                  FeaturedRideCard(
-                    asset = asset,
-                    onClick = { onAssetClick(asset) },
-                  )
-                }
-              }
-            }
-          }
+        item {
+          FeaturedTrailsRow(
+            state = uiState.featuredState,
+            onRetry = onRetryHome,
+            onAssetClick = onAssetClick,
+          )
         }
       }
     }
 
     AttributionFooter(showGeckoTerminal = hasOnchainOnScreen)
+  }
+}
+
+@Composable
+private fun SectionHead(left: String, right: String?) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Text(
+      left.uppercase(),
+      style = TrailheadType.label.copy(letterSpacing = 1.8.sp),
+      color = TailColors.tokens.ink2,
+    )
+    if (right != null) {
+      Text(right, style = TrailheadType.handNote, color = TailColors.tokens.handInk)
+    }
+  }
+}
+
+@Composable
+private fun DailyTicketSection(
+  dailyState: RemoteState<DailyChallenge>,
+  streakCount: Int,
+  isSeekerHolder: Boolean,
+  hasGoldenRiderUnlocked: Boolean,
+  onRetry: () -> Unit,
+  onOpenGarage: (key: String, range: TimeRange, mystery: Boolean) -> Unit,
+  loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
+) {
+  when (dailyState) {
+    is RemoteState.Loading -> {
+      TicketLoading()
+    }
+    is RemoteState.Empty,
+    is RemoteState.Offline,
+    is RemoteState.RateLimited,
+    is RemoteState.ServerError -> {
+      TransportStateCard(
+        state = dailyState,
+        emptyMessage = "No daily challenge is available today.",
+        onRetry = onRetry,
+        testTag = "daily_transport_state",
+      )
+    }
+    is RemoteState.Success -> {
+      DailyTicket(
+        daily = dailyState.data,
+        streakCount = streakCount,
+        isSeekerHolder = isSeekerHolder,
+        hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
+        onOpenGarage = { onOpenGarage(dailyState.data.key, dailyState.data.range, dailyState.data.mystery) },
+        loadCourse = loadCourse,
+      )
+    }
+  }
+}
+
+@Composable
+private fun TicketLoading() {
+  Box(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .height(220.dp)
+        .clip(RoundedCornerShape(TrailheadRadii.card))
+        .background(TailColors.tokens.ticket1)
+        .border(2.dp, TailColors.tokens.lineStrong, RoundedCornerShape(TrailheadRadii.card)),
+    contentAlignment = Alignment.Center,
+  ) {
+    CircularProgressIndicator(color = TailColors.tokens.forest)
+  }
+}
+
+@Composable
+private fun DailyTicket(
+  daily: DailyChallenge,
+  streakCount: Int,
+  isSeekerHolder: Boolean,
+  hasGoldenRiderUnlocked: Boolean,
+  onOpenGarage: () -> Unit,
+  loadCourse: suspend (String, TimeRange, Boolean) -> CourseLoadResult,
+) {
+  val tokens = TailColors.tokens
+  var torn by remember(daily.key, daily.mystery) { mutableStateOf(false) }
+  var routeFacts by remember(daily.key, torn) { mutableStateOf<String?>(null) }
+  val shape = RoundedCornerShape(TrailheadRadii.card)
+  val headline = if (daily.mystery) "Mystery ride," else "${daily.asset.name},"
+  val emphasis = "${daily.range.fullRangeLabel()}."
+  val sub =
+    if (daily.mystery) {
+      "No ticker. The reveal comes at the finish."
+    } else {
+      "${daily.asset.symbol} · ${daily.asset.kind.displayLabel}"
+    }
+  val tornSub =
+    if (torn) {
+      routeFacts ?: "Route details in Base camp."
+    } else {
+      sub
+    }
+
+  LaunchedEffect(torn, daily.key, daily.range, daily.mystery) {
+    if (!torn) {
+      routeFacts = null
+    } else {
+      routeFacts =
+        when (val result = loadCourse(daily.key, daily.range, daily.mystery)) {
+          is CourseLoadResult.Success ->
+            "${result.loaded.course.hazards.size} hazards · ${result.loaded.course.checkpoints.size} camps"
+          else -> null
+        }
+    }
+  }
+
+  Box(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .testTag("daily_ride_card")
+        .hardOffsetShadow(
+          color = tokens.shadow,
+          cornerRadius = TrailheadRadii.card,
+          offsetX = 0.dp,
+          offsetY = TrailheadElevation.cardY,
+        ),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .clip(shape)
+          .background(Brush.linearGradient(listOf(tokens.ticket1, tokens.ticket2)))
+          .border(2.dp, tokens.lineStrong, shape),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Box(
+          modifier =
+            Modifier
+              .clip(RoundedCornerShape(TrailheadRadii.stamp))
+              .background(tokens.clay)
+              .padding(horizontal = 8.dp, vertical = 5.dp),
+        ) {
+          Text(
+            if (torn) "Trail opened" else "Today's expedition",
+            style = TrailheadType.ticketBadge,
+            color = tokens.btnClayInk,
+          )
+        }
+        if (hasGoldenRiderUnlocked) {
+          Text(
+            if (isSeekerHolder) "Seeker Genesis" else "Golden rider",
+            style = TrailheadType.trailCardAction,
+            color = tokens.clay,
+          )
+        }
+      }
+
+      Column(
+        modifier =
+          Modifier
+            .clickable {
+              if (!torn) torn = true else onOpenGarage()
+            }
+            .padding(start = 14.dp, end = 14.dp, top = 4.dp),
+      ) {
+        Text(
+          headline,
+          style = TrailheadType.ticketHeadline,
+          color = tokens.ink,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(emphasis, style = TrailheadType.ticketHeadline, color = tokens.clay)
+        Text(
+          tornSub,
+          style = TrailheadType.ticketSub,
+          color = tokens.ink2,
+          modifier = Modifier.padding(top = 6.dp),
+        )
+      }
+
+      Box(modifier = Modifier.fillMaxWidth().height(100.dp).padding(top = 4.dp)) {
+        Box(
+          modifier =
+            Modifier
+              .align(Alignment.TopEnd)
+              .padding(top = 10.dp, end = 26.dp)
+              .size(30.dp)
+              .clip(CircleShape)
+              .background(tokens.sun)
+              .border(2.dp, tokens.lineStrong, CircleShape),
+        )
+        Image(
+          painter = androidx.compose.ui.res.painterResource(R.drawable.ridge_soft),
+          contentDescription = null,
+          contentScale = ContentScale.FillBounds,
+          colorFilter = ColorFilter.tint(tokens.ticketHill),
+          modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(62.dp),
+        )
+        Row(
+          modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 6.dp),
+          verticalAlignment = Alignment.Bottom,
+        ) {
+          Spacer(modifier = Modifier.weight(0.32f))
+          TrailheadRider(modifier = Modifier.size(width = 52.dp, height = 42.dp))
+          Spacer(modifier = Modifier.weight(0.68f))
+        }
+        TrailheadRevealStamp(
+          visible = torn,
+          text = "Opened",
+          modifier = Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 12.dp),
+        )
+      }
+
+      TicketPerforation(torn = torn)
+
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        TrailheadButton(
+          text = if (torn) "Head out" else "Reveal & ride",
+          onClick = { if (!torn) torn = true else onOpenGarage() },
+          variant = TrailheadButtonVariant.FOREST,
+          modifier = Modifier.weight(1f),
+          testTag = "daily_ride_start_button",
+        )
+        StreakNote(count = streakCount)
+      }
+
+      TicketBarcode()
+    }
+  }
+}
+
+@Composable
+private fun StreakNote(count: Int) {
+  Column(
+    modifier = Modifier.rotate(-3f).padding(start = 6.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      StreakFlame()
+      Spacer(modifier = Modifier.width(2.dp))
+      Text(
+        "${count} ${if (count == 1) "day" else "days"}",
+        style = TrailheadType.streakValue,
+        color = TailColors.tokens.ink,
+      )
+    }
+    Text("streak", style = TrailheadType.streakLabel, color = TailColors.tokens.ink2)
+  }
+}
+
+@Composable
+private fun StreakFlame(modifier: Modifier = Modifier) {
+  val reduceMotion = LocalReduceMotion.current
+  val transition = rememberInfiniteTransition(label = "streak_flame")
+  val flickerRaw by
+    transition.animateFloat(
+      initialValue = 0.82f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(
+        animation = tween(durationMillis = 1100),
+        repeatMode = RepeatMode.Reverse,
+      ),
+      label = "flame_flicker",
+    )
+  val flicker = if (reduceMotion) 1f else flickerRaw
+  Box(
+    modifier =
+      modifier
+        .size(width = 9.dp, height = 13.dp)
+        .graphicsLayer {
+          scaleY = flicker
+          transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+        }
+        .background(
+          Brush.verticalGradient(listOf(TailColors.tokens.sun, TailColors.tokens.clay)),
+          RoundedCornerShape(50),
+        ),
+  )
+}
+
+@Composable
+private fun TicketPerforation(torn: Boolean) {
+  val tokens = TailColors.tokens
+  Canvas(modifier = Modifier.fillMaxWidth().height(16.dp)) {
+    val cy = size.height / 2f
+    val lineColor = if (torn) tokens.clay else tokens.dashSoft
+    drawLine(
+      color = lineColor,
+      start = Offset(10.dp.toPx(), cy),
+      end = Offset(size.width - 10.dp.toPx(), cy),
+      strokeWidth = 2.dp.toPx(),
+      pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+    )
+    drawCircle(color = tokens.surf2, radius = 8.dp.toPx(), center = Offset(0f, cy))
+    drawCircle(
+      color = tokens.lineStrong,
+      radius = 8.dp.toPx(),
+      center = Offset(0f, cy),
+      style = Stroke(width = 2.dp.toPx()),
+    )
+    drawCircle(color = tokens.surf2, radius = 8.dp.toPx(), center = Offset(size.width, cy))
+    drawCircle(
+      color = tokens.lineStrong,
+      radius = 8.dp.toPx(),
+      center = Offset(size.width, cy),
+      style = Stroke(width = 2.dp.toPx()),
+    )
+  }
+}
+
+@Composable
+private fun TicketBarcode() {
+  val ink = TailColors.tokens.ink
+  Canvas(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+        .height(16.dp),
+  ) {
+    val pattern = floatArrayOf(2f, 1f, 1f, 3f, 2f, 1f, 3f, 2f, 1f, 1f, 2f, 3f)
+    val unit = 1.dp.toPx()
+    var x = 0f
+    var index = 0
+    while (x < size.width) {
+      val barWidth = pattern[index % pattern.size] * unit
+      if (index % 2 == 0) {
+        drawRect(
+          color = ink.copy(alpha = 0.5f),
+          topLeft = Offset(x, 0f),
+          size = Size(barWidth.coerceAtMost(size.width - x), size.height),
+        )
+      }
+      x += barWidth
+      index++
+    }
+  }
+}
+
+@Composable
+private fun FeaturedTrailsRow(
+  state: RemoteState<List<AssetRef>>,
+  onRetry: () -> Unit,
+  onAssetClick: (AssetRef) -> Unit,
+) {
+  when (state) {
+    is RemoteState.Loading -> {
+      Box(
+        modifier = Modifier.fillMaxWidth().height(120.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        CircularProgressIndicator(
+          color = TailColors.tokens.sky,
+          modifier = Modifier.testTag("featured_loading_indicator"),
+        )
+      }
+    }
+    is RemoteState.Empty,
+    is RemoteState.Offline,
+    is RemoteState.RateLimited,
+    is RemoteState.ServerError -> {
+      TransportStateCard(
+        state = state,
+        emptyMessage = "No featured rides are available right now.",
+        onRetry = onRetry,
+        testTag = "featured_transport_state",
+      )
+    }
+    is RemoteState.Success -> {
+      Row(
+        modifier = Modifier.fillMaxWidth().testTag("featured_rides_row"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        state.data.take(2).forEach { asset ->
+          TrailMarkerCard(
+            asset = asset,
+            onClick = { onAssetClick(asset) },
+            modifier = Modifier.weight(1f),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun TrailMarkerCard(
+  asset: AssetRef,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val tokens = TailColors.tokens
+  val shape = RoundedCornerShape(TrailheadRadii.cardCompact)
+  Column(
+    modifier =
+      modifier
+        .minTouchTarget()
+        .clip(shape)
+        .background(tokens.surf)
+        .border(2.dp, tokens.lineStrong, shape)
+        .hardOffsetShadow(tokens.shadow, TrailheadRadii.cardCompact, 2.dp, 3.dp)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .padding(10.dp)
+        .testTag("featured_card_${asset.id}"),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .height(42.dp)
+          .clip(RoundedCornerShape(9.dp))
+          .background(tokens.surf2),
+      contentAlignment = Alignment.Center,
+    ) {
+      Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.track_neutral),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        colorFilter = ColorFilter.tint(tokens.mapInk),
+        modifier = Modifier.fillMaxWidth().height(42.dp),
+      )
+    }
+    Text(
+      asset.name,
+      style = TrailheadType.trailCardTitle,
+      color = tokens.ink,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+      "${asset.symbol} · ${asset.kind.displayLabel}".uppercase(),
+      style = TrailheadType.trailCardMeta,
+      color = tokens.ink2,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text("Explore →", style = TrailheadType.trailCardAction, color = tokens.clay)
   }
 }
 
@@ -293,54 +689,56 @@ private fun SearchBarField(
       keyboard?.show()
     }
   }
-  Surface(
-    shape = CircleShape,
-    color = TailColors.surface,
-    tonalElevation = 0.dp,
-    shadowElevation = 0.dp,
-    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("home_search_field"),
+  val tokens = TailColors.tokens
+  val shape = RoundedCornerShape(16.dp)
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .hardOffsetShadow(tokens.shadow, 16.dp, 2.dp, 3.dp)
+        .clip(shape)
+        .background(tokens.surf)
+        .border(2.dp, tokens.lineStrong, shape)
+        .padding(start = TrailheadSpacing.searchX, end = 6.dp)
+        .testTag("home_search_field"),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 6.dp),
-    ) {
-      Icon(
-        imageVector = Icons.Rounded.Search,
-        contentDescription = "Search",
-        tint = TailColors.textSecondary,
-        modifier = Modifier.size(20.dp),
-      )
-      Spacer(modifier = Modifier.width(12.dp))
-      Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-        if (query.isEmpty()) {
-          Text(
-            text = stringResource(R.string.search_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = TailColors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-        BasicTextField(
-          value = query,
-          onValueChange = onQueryChanged,
-          singleLine = true,
-          textStyle = MaterialTheme.typography.bodyMedium.copy(color = TailColors.textPrimary),
-          cursorBrush = SolidColor(Sky),
-          modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("home_search_input"),
+    Icon(
+      imageVector = Icons.Rounded.Search,
+      contentDescription = "Search",
+      tint = tokens.ink2,
+      modifier = Modifier.size(18.dp),
+    )
+    Spacer(modifier = Modifier.width(10.dp))
+    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+      if (query.isEmpty()) {
+        Text(
+          text = "Find your trail: coins, tokens, stocks…",
+          style = TrailheadType.search,
+          color = tokens.ink2,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
-      if (query.isNotEmpty()) {
-        IconButton(
-          onClick = { onQueryChanged("") },
-          modifier = Modifier.size(48.dp).testTag("home_search_clear"),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.Close,
-            contentDescription = "Clear search",
-            tint = TailColors.textSecondary,
-          )
-        }
+      BasicTextField(
+        value = query,
+        onValueChange = onQueryChanged,
+        singleLine = true,
+        textStyle = TrailheadType.search.copy(color = tokens.ink),
+        cursorBrush = SolidColor(tokens.clay),
+        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("home_search_input"),
+      )
+    }
+    if (query.isNotEmpty()) {
+      IconButton(
+        onClick = { onQueryChanged("") },
+        modifier = Modifier.size(44.dp).testTag("home_search_clear"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Close,
+          contentDescription = "Clear search",
+          tint = tokens.ink2,
+        )
       }
     }
   }
@@ -351,15 +749,20 @@ private fun SearchResultCard(
   asset: AssetRef,
   onClick: () -> Unit,
 ) {
+  val tokens = TailColors.tokens
   val accent = assetAccentForKey(asset.assetKey)
+  val shape = RoundedCornerShape(TrailheadRadii.cardCompact)
   Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .defaultMinSize(minHeight = 68.dp)
-      .clip(RoundedCornerShape(12.dp))
-      .clickable(onClick = onClick)
-      .testTag("search_result_${asset.assetKey}")
-      .padding(horizontal = 8.dp, vertical = 10.dp),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .minTouchTarget()
+        .clip(shape)
+        .background(tokens.surf)
+        .border(1.5.dp, tokens.lineStrong, shape)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .testTag("search_result_${asset.assetKey}")
+        .padding(horizontal = 10.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -372,8 +775,8 @@ private fun SearchResultCard(
     Column(modifier = Modifier.weight(1f)) {
       Text(
         text = asset.name,
-        style = MaterialTheme.typography.titleSmall,
-        color = TailColors.textPrimary,
+        style = TrailheadType.trailCardTitle,
+        color = tokens.ink,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -381,13 +784,13 @@ private fun SearchResultCard(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(asset.symbol, style = MaterialTheme.typography.bodySmall, color = TailColors.textSecondary, maxLines = 1)
+        Text(asset.symbol, style = TrailheadType.trailCardMeta, color = tokens.ink2, maxLines = 1)
         val addr = asset.address
         if (!addr.isNullOrBlank() && addr.length > 10) {
           Text(
             text = "${addr.take(4)}...${addr.takeLast(4)}",
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = TailColors.textSecondary,
+            style = TrailheadType.trailCardMeta,
+            color = tokens.ink2,
             maxLines = 1,
           )
         }
@@ -395,342 +798,9 @@ private fun SearchResultCard(
     }
     Text(
       text = asset.kind.displayLabel,
-      style = MaterialTheme.typography.labelSmall,
+      style = TrailheadType.trailCardAction,
       color = accent,
     )
-  }
-}
-
-@Composable
-private fun DailyRideSection(
-  dailyState: RemoteState<DailyChallenge>,
-  dailyStreakCount: Int,
-  isSeekerHolder: Boolean,
-  hasGoldenRiderUnlocked: Boolean,
-  onRetry: () -> Unit,
-  onClick: (key: String, range: TimeRange, mystery: Boolean) -> Unit,
-) {
-  when (dailyState) {
-    is RemoteState.Loading -> {
-      Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = TailColors.surface,
-            modifier = Modifier.fillMaxWidth().height(160.dp),
-      ) {
-        Box(contentAlignment = Alignment.Center) {
-          CircularProgressIndicator(color = TailColors.textPrimary)
-        }
-      }
-    }
-    is RemoteState.Empty,
-    is RemoteState.Offline,
-    is RemoteState.RateLimited,
-    is RemoteState.ServerError -> {
-      TransportStateCard(
-        state = dailyState,
-        emptyMessage = "No daily challenge is available today.",
-        onRetry = onRetry,
-        testTag = "daily_transport_state",
-      )
-    }
-    is RemoteState.Success -> {
-      val daily = dailyState.data
-      DailyRideCard(
-        daily = daily,
-        streakCount = dailyStreakCount,
-        isSeekerHolder = isSeekerHolder,
-        hasGoldenRiderUnlocked = hasGoldenRiderUnlocked,
-        onClick = { onClick(daily.key, daily.range, daily.mystery) },
-      )
-    }
-  }
-}
-
-@Composable
-private fun DailyRideCard(
-  daily: DailyChallenge,
-  streakCount: Int,
-  isSeekerHolder: Boolean,
-  hasGoldenRiderUnlocked: Boolean,
-  onClick: () -> Unit,
-) {
-  val reduceMotion = LocalReduceMotion.current
-  var isBobbingActive by remember { mutableStateOf(!reduceMotion) }
-  LaunchedEffect(isBobbingActive, reduceMotion) {
-    if (reduceMotion) isBobbingActive = false
-    else if (isBobbingActive) {
-      delay(MotionTokens.IDLE_BOB_LIMIT_MS)
-      isBobbingActive = false
-    }
-  }
-  val bobOffsetPx =
-    if (isBobbingActive && !reduceMotion) {
-      val transition = rememberInfiniteTransition(label = "daily_rider_bob")
-      val offset by transition.animateFloat(
-        initialValue = -3f, targetValue = 3f,
-        animationSpec = infiniteRepeatable(
-          animation = tween(durationMillis = 900, easing = MotionTokens.StandardEasing),
-          repeatMode = RepeatMode.Reverse,
-        ),
-        label = "daily_rider_bob_offset",
-      )
-      offset
-    } else 0f
-
-  Box(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .height(258.dp)
-        .clip(RoundedCornerShape(28.dp))
-        .clickable(onClick = onClick)
-        .testTag("daily_ride_card"),
-  ) {
-    MysteryHeroScene(bobOffsetPx = bobOffsetPx, modifier = Modifier.fillMaxSize())
-    Box(
-      modifier =
-        Modifier
-          .matchParentSize()
-          .background(
-            Brush.verticalGradient(
-              0f to Color.Transparent,
-              0.55f to Color.Transparent,
-              1f to Color(0xAA08120C),
-            ),
-          ),
-    )
-    Column(
-      modifier = Modifier.fillMaxWidth(0.74f).align(Alignment.TopStart).padding(20.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(shape = CircleShape, color = GeckoGreen.copy(alpha = 0.18f)) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-          ) {
-            Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(GeckoGreen))
-            Text(
-              if (daily.mystery) "Mystery ride" else "Daily ride",
-              style = MaterialTheme.typography.labelMedium,
-              color = Color.White,
-            )
-          }
-        }
-        if (hasGoldenRiderUnlocked) {
-          Text(
-            if (isSeekerHolder) "Seeker Genesis" else "Golden rider",
-            style = MaterialTheme.typography.labelSmall,
-            color = Lambo,
-          )
-        }
-      }
-      Text(
-        if (daily.mystery) "No ticker. Just reflexes." else "${daily.asset.name}, ${daily.range.label}.",
-        style = MaterialTheme.typography.headlineMedium,
-        color = Color.White,
-      )
-      Text(
-        if (daily.mystery) {
-          "The asset stays secret until you cross the line."
-        } else {
-          "A course built from real price moves. One thumb, one minute."
-        },
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.72f),
-      )
-    }
-    Row(
-      modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 20.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      Icon(
-        imageVector = Icons.Rounded.LocalFireDepartment,
-        contentDescription = null,
-        tint = GeckoGreen,
-        modifier = Modifier.size(16.dp),
-      )
-      Text("Streak", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
-      Text(
-        "$streakCount ${if (streakCount == 1) "day" else "days"}",
-        style = MaterialTheme.typography.labelMedium.tabular,
-        color = Color.White,
-      )
-    }
-    Surface(
-      shape = CircleShape,
-      color = Color.White,
-      modifier =
-        Modifier
-          .align(Alignment.BottomEnd)
-          .padding(end = 16.dp, bottom = 16.dp)
-          .clip(CircleShape)
-          .clickable(onClick = onClick)
-          .testTag("daily_ride_start_button"),
-    ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-      ) {
-        Text(
-          if (daily.mystery) "Reveal" else "Ride",
-          style = MaterialTheme.typography.labelLarge,
-          color = MoonNight,
-        )
-        Icon(
-          Icons.AutoMirrored.Rounded.ArrowForward,
-          contentDescription = null,
-          tint = MoonNight,
-          modifier = Modifier.size(14.dp),
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun MysteryHeroScene(
-  bobOffsetPx: Float,
-  modifier: Modifier = Modifier,
-) {
-  Canvas(modifier = modifier) {
-    val w = size.width
-    val h = size.height
-    drawRect(
-      Brush.verticalGradient(
-        0f to Color(0xFF16241A),
-        0.55f to Color(0xFF122018),
-        1f to Color(0xFF0E1A14),
-      ),
-    )
-    drawCircle(Color(0xFFEAFFCF).copy(alpha = 0.85f), radius = w * 0.067f, center = Offset(w * 0.816f, h * 0.225f))
-    drawCircle(Color(0xFFEAFFCF).copy(alpha = 0.12f), radius = w * 0.106f, center = Offset(w * 0.816f, h * 0.225f))
-
-    val sx = w / 358f
-    val sy = h / 240f
-    val ridgePoints =
-      listOf(
-        0f to 178f, 26f to 170f, 44f to 174f, 68f to 156f, 92f to 164f, 116f to 144f,
-        140f to 154f, 166f to 132f, 190f to 142f, 214f to 120f, 238f to 130f, 262f to 110f,
-        286f to 120f, 310f to 100f, 334f to 108f, 358f to 94f,
-      )
-    val ridge =
-      Path().apply {
-        moveTo(ridgePoints[0].first * sx, ridgePoints[0].second * sy)
-        for (i in 1 until ridgePoints.size) {
-          lineTo(ridgePoints[i].first * sx, ridgePoints[i].second * sy)
-        }
-      }
-    val fill =
-      Path().apply {
-        addPath(ridge)
-        lineTo(w, h)
-        lineTo(0f, h)
-        close()
-      }
-    drawPath(
-      fill,
-      Brush.verticalGradient(
-        listOf(Color(0xFF4BCC00).copy(alpha = 0.30f), Color(0xFF4BCC00).copy(alpha = 0f)),
-        startY = h * 0.35f,
-        endY = h,
-      ),
-    )
-    drawPath(
-      ridge,
-      Brush.horizontalGradient(
-        listOf(Color(0xFF4FE3C1), Color(0xFF8FDC63), Color(0xFF4BCC00), Color(0xFFB6F07A)),
-      ),
-      style = Stroke(width = 2.6f * sx, join = StrokeJoin.Round, cap = StrokeCap.Round),
-    )
-
-    val checkpoint = Offset(214f * sx, 120f * sy)
-    drawCircle(Color(0xFF0D1217), radius = 3.4f * sx, center = checkpoint)
-    drawCircle(GeckoGreen, radius = 3.4f * sx, center = checkpoint, style = Stroke(width = 1.8f * sx))
-
-    val s = (sx + sy) / 2f
-    val rider = Offset(238f * sx, 130f * sy + bobOffsetPx)
-    fun rp(dx: Float, dy: Float) = Offset(rider.x + dx * sx, rider.y + dy * sy)
-    drawCircle(Color.White, radius = 3.3f * s, center = rp(0f, -13f))
-    drawLine(Color.White, rp(-1f, -9f), rp(-6f, -1f), strokeWidth = 4f * s, cap = StrokeCap.Round)
-    drawLine(Color.White, rp(-2f, -7f), rp(7f, -4f), strokeWidth = 2.5f * s, cap = StrokeCap.Round)
-    drawLine(Color.White, rp(-5f, -2f), rp(-11f, 3f), strokeWidth = 2.5f * s, cap = StrokeCap.Round)
-    drawLine(Color.White, rp(-4f, -2f), rp(5f, 2f), strokeWidth = 2.5f * s, cap = StrokeCap.Round)
-    drawLine(GeckoGreen, rp(-14f, 5f), rp(9f, 3f), strokeWidth = 2.3f * s, cap = StrokeCap.Round)
-  }
-}
-
-private fun nextDailyCourseCountdown(nowMs: Long = System.currentTimeMillis()): String {
-  val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-    timeInMillis = nowMs
-    set(Calendar.HOUR_OF_DAY, 0)
-    set(Calendar.MINUTE, 5)
-    set(Calendar.SECOND, 0)
-    set(Calendar.MILLISECOND, 0)
-    if (timeInMillis <= nowMs) add(Calendar.DAY_OF_YEAR, 1)
-  }
-  val seconds = ((utc.timeInMillis - nowMs).coerceAtLeast(0L) / 1_000L)
-  val hours = seconds / 3_600L
-  val minutes = (seconds % 3_600L) / 60L
-  val remainder = seconds % 60L
-  return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, remainder)
-}
-
-@Composable
-private fun FeaturedRideCard(
-  asset: AssetRef,
-  onClick: () -> Unit,
-) {
-  val accent = assetAccentForKey(asset.assetKey)
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = TailColors.surface,
-    border = BorderStroke(1.dp, TailColors.outline),
-    modifier =
-      Modifier
-        .width(204.dp)
-        .clickable(onClick = onClick)
-        .testTag("featured_card_${asset.id}"),
-  ) {
-    Column(
-      modifier = Modifier.padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AssetLogoAvatar(logoUrl = asset.logoUrl, symbol = asset.symbol, accent = accent, size = 36.dp)
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            asset.name,
-            style = MaterialTheme.typography.titleSmall,
-            color = TailColors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            "${asset.symbol}, ${asset.kind.displayLabel}",
-            style = MaterialTheme.typography.bodySmall,
-            color = TailColors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Text("Ride", style = MaterialTheme.typography.labelMedium, color = TailColors.primary)
-        Icon(
-          Icons.AutoMirrored.Rounded.ArrowForward,
-          contentDescription = null,
-          tint = TailColors.primary,
-          modifier = Modifier.size(14.dp),
-        )
-      }
-    }
   }
 }
 

@@ -259,6 +259,7 @@ fun TailrideApp(viewModel: MainViewModel) {
               navController.navigate(TailrideRoutes.garage(asset.assetKey))
             },
             focusSearchRequest = focusSearchRequest,
+            loadCourse = viewModel::loadCourse,
           )
         }
 
