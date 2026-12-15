@@ -2,11 +2,11 @@ package app.tailride.ui.theme
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.drawOutline
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,19 +58,43 @@ object TrailheadElevation {
 
 /**
  * Draws a hard offset shadow behind the content. Unlike [Modifier.shadow] it is never
- * blurred. Use the same [shape] as the surface drawn on top.
+ * blurred. Pass the same corner radius as the surface drawn on top; a large radius
+ * (999dp) yields a pill or circle.
  */
 fun Modifier.hardOffsetShadow(
   color: Color,
-  shape: Shape = RectangleShape,
+  cornerRadius: Dp = TrailheadRadii.button,
   offsetX: Dp = TrailheadElevation.cardX,
   offsetY: Dp = TrailheadElevation.cardY,
 ): Modifier =
   drawBehind {
-    val outline = shape.createOutline(size, layoutDirection, this)
-    translate(left = offsetX.toPx(), top = offsetY.toPx()) {
-      drawOutline(outline, color = color)
-    }
+    drawRoundRect(
+      color = color,
+      topLeft = Offset(offsetX.toPx(), offsetY.toPx()),
+      size = size,
+      cornerRadius = CornerRadius(cornerRadius.toPx()),
+    )
+  }
+
+/** Dashed ink border used by ghost buttons and map boxes. */
+fun Modifier.dashedRoundBorder(
+  color: Color,
+  width: Dp = 2.dp,
+  cornerRadius: Dp = TrailheadRadii.button,
+  dash: Dp = 6.dp,
+  gap: Dp = 4.dp,
+): Modifier =
+  drawBehind {
+    drawRoundRect(
+      color = color,
+      size = size,
+      cornerRadius = CornerRadius(cornerRadius.toPx()),
+      style =
+        Stroke(
+          width = width.toPx(),
+          pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash.toPx(), gap.toPx())),
+        ),
+    )
   }
 
 /**
