@@ -1,4 +1,4 @@
-﻿package app.tailride.ui.screens
+package app.tailride.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -1186,7 +1186,12 @@ private fun RidePlayfield(
               .semantics { contentDescription = "Pause ride" },
           contentAlignment = Alignment.Center,
         ) {
-          Text("â†", style = TrailheadType.button, color = TrailheadInvariant.signInk)
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = "Pause ride",
+            tint = TrailheadInvariant.signInk,
+            modifier = Modifier.size(18.dp),
+          )
         }
 
         Column(
@@ -1207,7 +1212,7 @@ private fun RidePlayfield(
         ) {
           Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-              "$hudTitleSymbol Â· ${course.range.label}",
+              "$hudTitleSymbol · ${course.range.label}",
               style = TrailheadType.rideSign,
               color = TrailheadInvariant.signInk,
               maxLines = 1,
@@ -1316,7 +1321,7 @@ private fun RidePlayfield(
         ) {
           Text(
             text =
-              "tick=$debugTick  spd=$hudSpeed  ang=${debugAngle}Â°  grounded=$debugGrounded",
+              "tick=$debugTick  spd=$hudSpeed  ang=${debugAngle}°  grounded=$debugGrounded",
             style =
               MaterialTheme.typography.bodySmall.copy(
                 fontFamily = JetBrainsMonoFontFamily,
@@ -1382,7 +1387,7 @@ private fun RidePlayfield(
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp),
       ) {
         Text(
-          "hold to dive Â· release to float",
+          "hold to dive · release to float",
           style = TrailheadType.rideHint,
           color = TailColors.tokens.rideInk,
         )
